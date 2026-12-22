@@ -9,17 +9,21 @@ import type { Net } from './net.ts';
 import { BOT_NAMES, FACTION_TX, LEVEL } from './text.ts';
 import { DEEDS, keep, profile, rank, savedGame, today, type Outcome } from './store.ts';
 import { $, clock, h, img, isTouch, setText } from './ui.ts';
+import { local } from './storage.ts';
 
 export interface Host { sfx: Sfx; solo(seed: number, seats: Seat[], daily?: string, speed?: number): void; resume(s: Save): void; online(code?: string): Promise<Net | string>; leaveRoom(): void }
 const FI: Record<FactionId, string> = { palm: 'i/food', falcon: 'i/bow', mount: 'i/wall', storm: 'i/horse', river: 'i/gold', ember: 'i/swords' };
 const MODE: Record<TeamMode, string> = { ffa: 'الكل ضد الكل', teams: 'فريقين', coop: 'كلنا ضد الآلي' };
+
+/** A copy hosted without the game server: everything works except rooms. */
+const SOLO = import.meta.env?.MODE === 'solo';
 
 export class Menu {
   root = $('menu');
   setup = { foes: 1, lvl: 1 as 1 | 2 | 3, mode: 'ffa' as TeamMode, speed: 1 };
   private net: Net | null = null;
   private last = '';
-  constructor(private g: Host) { try { Object.assign(this.setup, JSON.parse(localStorage.getItem('rayat.setup') ?? '{}')); } catch { /* first visit */ } }
+  constructor(private g: Host) { try { Object.assign(this.setup, JSON.parse(local.getItem('rayat.setup') ?? '{}')); } catch { /* first visit */ } }
   hide() { this.root.classList.add('hide'); this.root.replaceChildren(); this.last = ''; }
   private page(cls: string, ...kids: Parameters<typeof h>[3][]) { this.root.className = `menu ${cls}`; this.root.replaceChildren(...(kids.filter(Boolean) as Node[])); this.root.scrollTop = 0; }
   private tap = (f: () => void) => () => { this.g.sfx.play('tap'); f(); };
@@ -32,7 +36,7 @@ export class Menu {
       h('div', 'stack', null,
         s ? h('button', 'big wood glow', { onclick: this.tap(() => this.g.resume(s)) }, img(icon('i/scroll')), h('span', '', null, 'كمّل معركتك', h('small', '', null, `الدقيقة ${clock(s.tick)} ضد ${s.seats.length - 1}`))) : null,
         h('button', 'big wood', { onclick: this.tap(() => this.solo()) }, img(icon('i/sword')), h('span', '', null, 'العب وحدك', h('small', '', null, 'ضد الكمبيوتر، من سهل لحد صعب'))),
-        h('button', 'big wood', { onclick: this.tap(() => this.friends()) }, img(icon('i/shields', 1)), h('span', '', null, 'العب ويا أصدقاءك', h('small', '', null, 'دز رابط واحد، لحد 8 لاعبين'))),
+        SOLO ? null : h('button', 'big wood', { onclick: this.tap(() => this.friends()) }, img(icon('i/shields', 1)), h('span', '', null, 'العب ويا أصدقاءك', h('small', '', null, 'دز رابط واحد، لحد 8 لاعبين'))),
         h('button', `big wood ${done ? 'done' : ''}`, { onclick: this.tap(() => this.daily()) }, img(icon('i/crown')), h('span', '', null, 'تحدي اليوم', h('small', '', null, done ? `فزت اليوم. ${profile.streak} أيام ورا بعض` : 'نفس الخريطة لكل الناس، ومرة باليوم')))),
       h('button', 'me parch', { onclick: this.tap(() => this.deeds()) }, img(icon('i/flag', 0)), h('span', '', null, h('b', '', null, profile.name || 'لاعب جديد'), h('small', '', null, `${r.name}: ${profile.xp} نقطة`)), h('u', '', null, h('i', '', { style: { width: `${r.to > r.from ? (100 * (profile.xp - r.from)) / (r.to - r.from) : 100}%` } }))),
       h('div', 'foot', null, h('button', '', { onclick: this.tap(() => this.help(() => this.title())) }, 'شلون ألعب؟'), h('button', '', { onclick: this.tap(() => this.settings(() => this.title())) }, 'الإعدادات')));
@@ -45,7 +49,7 @@ export class Menu {
 
   // ------------------------------------------------------------------ solo
   solo() {
-    const o = this.setup, re = () => { localStorage.setItem('rayat.setup', JSON.stringify(o)); const y = this.root.querySelector('.scroll')?.scrollTop ?? 0; this.solo(); this.root.querySelector('.scroll')!.scrollTop = y; };
+    const o = this.setup, re = () => { local.setItem('rayat.setup', JSON.stringify(o)); const y = this.root.querySelector('.scroll')?.scrollTop ?? 0; this.solo(); this.root.querySelector('.scroll')!.scrollTop = y; };
     if (o.foes === 1) o.mode = 'ffa';
     this.page('form', h('div', 'panel parch', null, h('header', '', null, this.back(() => this.title()), h('h2', '', null, 'العب وحدك')), h('div', 'scroll', null,
       h('label', '', null, 'قوة الخصم'), this.seg([[1, 'سهل'], [2, 'متوسط'], [3, 'صعب']], o.lvl, (v) => { o.lvl = v as 1; re(); }), h('p', 'dim', null, ['', 'هجومه متأخر، زين حتى تتعلم', 'يهجم من الدقيقة 6 تقريباً ويسيطر على المنارات', 'سريع وما يرحم. يبني أسوار ويجيب حصار'][o.lvl]!),
@@ -103,7 +107,7 @@ export class Menu {
   private deeds() { const r = rank(profile.xp); this.page('form', h('div', 'panel parch', null, h('header', '', null, this.back(() => this.title()), h('h2', '', null, r.name)), h('div', 'scroll', null, h('label', '', null, 'اسمك'), this.name(), h('div', 'nums', null, ([['معارك', profile.games], ['انتصارات', profile.wins], ['أعداء', profile.kills], ['نقاط', profile.xp]] as const).map(([a, b]) => h('span', '', null, h('b', '', null, b), a))), r.to > r.from ? h('p', 'dim', null, `باقي ${r.to - profile.xp} نقطة للرتبة الجاية`) : null, h('div', 'deeds', null, Object.entries(DEEDS).map(([k, [a, b]]) => h('div', profile.done.includes(k) ? 'on' : '', null, img(icon(profile.done.includes(k) ? 'i/crown' : 'i/scroll')), h('span', '', null, h('b', '', null, a), h('small', '', null, b)))))))); }
   help(back: () => void) {
     const li = (ic: string, a: string, b: string) => h('div', 'li', null, img(icon(ic, 0)), h('span', '', null, h('b', '', null, a), b));
-    this.modal('شلون ألعب؟', [li('b/hall', 'شلون تفوز', 'اهدم ديوان كل خصومك وأبنيتهم، أو سيطر على كل المنارات 4 دقايق.'), li('i/food', 'الموارد', isTouch ? 'اضغط على صورة المورد فوك، وكل ضغطة تدز عامل يجمعه.' : 'اختار العمال وكليك يمين على الشجر أو التوت أو الذهب.'), li('i/hammer', 'البناء', 'زر «بناء»، وبعدين المكان. البيت يزيد السكان، والمخزن يسرّع الجمع. السور تسحبه سحب.'),
+    this.modal('شلون ألعب؟', [li('b/hall', 'شلون تفوز', 'اهدم ديوان كل خصومك وأبنيتهم، أو سيطر على كل المنارات 5 دقايق.'), li('i/food', 'الموارد', isTouch ? 'اضغط على صورة المورد فوك، وكل ضغطة تدز عامل يجمعه.' : 'اختار العمال وكليك يمين على الشجر أو التوت أو الذهب.'), li('i/hammer', 'البناء', 'زر «بناء»، وبعدين المكان. البيت يزيد السكان، والمخزن يسرّع الجمع. السور تسحبه سحب.'),
       li('i/crown', 'العصور', 'ابنِ مبنيين من عصرك وبعدين طوّره من الديوان. كل عصر ينطيك مرسوم تختاره.'), li('u/spear', 'منو يغلب منو', 'الرمّاح يكسر الخيل، والخيل تصيد الرماة، والرماة يتعبون المشاة، والسيّاف يغلب الرمّاح. الأسوار يهدمها الكبش والمنجنيق.'),
       li('b/beacon', 'المنارات', 'كل منارة تسيطر عليها تنطيك ذهب طول المعركة.'), li('u/bearer', 'حامل الراية', 'خلّيه ويا جيشك: يقوّي اللي حواليه. لا تخسره.'),
       isTouch ? li('i/eye', 'اللمس', 'إصبع يحرّك الخريطة، إصبعين تكبير. ضغطة طويلة وسحب تختار مجموعة. ضغطتين على جندي تختار كل نوعه.') : li('i/eye', 'الماوس والكيبورد', 'يسار اختيار وسحب مجموعة، يمين أمر، العجلة تكبير. Ctrl+رقم يحفظ مجموعة. نقطة: عامل فاضي، فاصلة: الجيش، H: الديوان.')], back);

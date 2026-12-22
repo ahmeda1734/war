@@ -71,7 +71,7 @@ export class Hud {
   private drawFight() { this.fight.classList.toggle('on', this.play.aggressive); (this.fight.firstChild as HTMLImageElement).src = icon(this.play.aggressive ? 'i/sword' : 'i/boot', this.col()); }
 
   toast(s: string, k = '') { this.toastEl.className = `toast ${k}`; setText(this.toastEl, s); clearTimeout(this.toastT); this.toastT = window.setTimeout(() => this.toastEl.classList.add('hide'), 2200); }
-  banner(a: string, b = '', ic = '') { const e = this.big; e.className = 'bigmsg'; e.replaceChildren(...(ic ? [img(ic)] : []), h('b', '', null, a), h('span', '', null, b)); void e.offsetWidth; e.classList.add('go'); window.setTimeout(() => e.classList.add('hide'), 3600); }
+  banner(a: string, b = '', ic = '') { const e = this.big; e.className = 'bigmsg'; e.replaceChildren(...(ic ? [img(ic)] : []), h('b', '', null, a), h('span', '', null, b)); void e.offsetWidth; e.classList.add('show'); window.setTimeout(() => e.classList.add('hide'), 3600); }
   say(who: number, s: string) { const p = this.sim.players[who]; this.line(h('span', '', null, h('b', '', { style: { color: COLORS[p?.color ?? 0]! } }, `${p?.name ?? ''}: `), s)); }
   private line(e: Node, x = -1, y = -1) { const l = h('button', 'line', { onclick: () => { if (x >= 0) this.w.look(x, y); } }, e); this.feed.prepend(l); while (this.feed.children.length > 4) this.feed.lastChild!.remove(); window.setTimeout(() => l.remove(), 7000); }
   link(s: string) { this.net.classList.toggle('hide', !s); setText(this.net, s); }
@@ -105,7 +105,7 @@ export class Hud {
       for (const t of TRAINS[b.t] ?? []) { const d = UNITS[t], cost = p.stat[t].cost, full = !!d.max && sim.countType(p.id, t) >= d.max; out.push({ id: `t${t}`, ic: `u/${t}`, name: UNIT_TX[t][0], tip: UNIT_TX[t][1], cost, lock: d.age > p.age ? `يحتاج ${AGE_NAME[d.age]}` : full ? 'عندك واحد، وهذا الحد' : undefined, can: () => sim.can(p, cost), go: (k) => { play.send({ k: 'tr', b: b.id, t, n: k ? 5 : 1 }); play.sfx.play('tap'); } }); }
       if (b.t === 'hall' && p.age < 4) { const cost = sim.ageCost(p, p.age + 1), bl = sim.ageBlock(p), need = AGE_UP[p.age + 1]!.needs - sim.ageBuildings(p); out.push({ id: 'age', ic: 'i/crown', name: AGE_NAME[p.age + 1]!, tip: 'عصر جديد: أبنية وجنود أقوى ومرسوم تختاره', cost, lock: bl === 'busy' ? 'التطوير شغّال' : bl === 'buildings' ? `ابنِ ${need === 1 ? 'مبنى واحد' : 'مبنيين'} من هذا العصر (غير البيت والمزرعة)` : undefined, can: () => sim.can(p, cost), go: () => { play.send({ k: 'ag', b: b.id }); play.sfx.play('tech'); } }); }
       for (const id in TECHS) { const t = id as TechId, d = TECHS[t]; if (d.at !== b.t) continue; const bl = sim.techBlock(p, t); if (bl === 'done' || (bl === 'needs')) continue; out.push({ id: `r${t}`, ic: TI[t], name: TECH_TX[t][0], tip: TECH_TX[t][1], cost: d.cost, lock: bl === 'age' ? `يحتاج ${AGE_NAME[d.age]}` : bl === 'busy' ? 'شغّالين عليه' : undefined, can: () => sim.can(p, d.cost), go: () => { play.send({ k: 'rs', b: b.id, r: t }); play.sfx.play('tap'); } }); }
-      if (TRAINS[b.t]) out.push({ id: 'rl', ic: 'i/flag', name: 'نقطة التجمّع', tip: 'وين يروحون الجدد. على شجرة أو ذهب يبدون شغل فوراً', on: play.mode === 'rally', go: () => { play.mode = 'rally'; play.changed = true; this.toast('اضغط على المكان'); } });
+      if (TRAINS[b.t]) out.push({ id: 'rl', ic: 'i/flag', name: 'التجمّع', tip: 'وين يروحون الجدد. على شجرة أو ذهب يبدون شغل فوراً', on: play.mode === 'rally', go: () => { play.mode = 'rally'; play.changed = true; this.toast('اضغط على المكان'); } });
       if (b.t !== 'hall') out.push({ id: 'dl', ic: 'i/trash', name: 'هدم', tip: 'يهدم المبنى نهائياً', warn: true, go: () => { play.send({ k: 'dl', e: b.id }); play.clear(); } });
       return out;
     }
@@ -124,7 +124,7 @@ export class Hud {
     if (sig !== this.sig) {
       const same = this.sig.split('|')[0] === sig.split('|')[0], sc = this.grid.scrollLeft; this.sig = sig; this.btns = [];
       this.grid.replaceChildren(...list.map((b, i) => {
-        const el = h('button', `cmd${b.lock ? ' lock' : ''}${b.on ? ' on' : ''}${b.warn ? ' warn' : ''}`, { 'aria-label': b.name }, img(icon(b.ic, this.col())), h('span', 'nm', null, b.name), b.cost ? h('span', 'cost', null, b.cost.map((v, r) => (v ? h('i', '', { 'data-r': r }, img(icon(RI[r]!)), v) : null))) : null, b.n ? h('em', '', null, b.n) : null, !isTouch && KEYS[i] ? h('kbd', '', null, KEYS[i]) : null);
+        const el = h('button', `cmd${b.lock ? ' lock' : ''}${b.on ? ' on' : ''}${b.warn ? ' warn' : ''}`, { 'aria-label': b.name }, img(icon(b.ic, this.col())), h('span', b.name.length > 9 ? 'nm sm' : 'nm', null, b.name), b.cost ? h('span', 'cost', null, b.cost.map((v, r) => (v ? h('i', '', { 'data-r': r }, img(icon(RI[r]!)), v) : null))) : null, b.n ? h('em', '', null, b.n) : null, !isTouch && KEYS[i] ? h('kbd', '', null, KEYS[i]) : null);
         let t = 0, long = false; const show = () => this.showTip(b, el);
         el.addEventListener('pointerdown', (e) => { long = false; if (e.pointerType !== 'mouse') t = window.setTimeout(() => { long = true; show(); }, 380); });
         const off = () => clearTimeout(t); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', () => { off(); this.hideTip(); }); el.addEventListener('pointerleave', () => { off(); this.hideTip(); }); el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(); });
@@ -227,7 +227,7 @@ export class Hud {
       case 'tech': if (e.o === me) { this.line(h('span', '', null, `${TECH_TX[e.t as TechId][0]}: ${TECH_TX[e.t as TechId][1]}`)); sfx.play('tech'); } break;
       case 'chest': if (e.o === me) { const g = e.t!.split(',').map(Number); this.toast(`صندوق! ${g.map((v, r) => (v ? `+${v} ${RES_NAME[r]}` : '')).filter(Boolean).join('، ')}`, 'good'); } break;
       case 'beacon': { const q = this.sim.players[e.o]!; this.line(h('span', '', null, h('b', '', { style: { color: COLORS[q.color]! } }, q.name), ' سيطر على منارة'), e.x, e.y); break; }
-      case 'hold': { const q = this.sim.players[e.o]!; this.banner(q.team === p.team ? 'كل المنارات بيدكم' : 'العدو أخذ كل المنارات', q.team === p.team ? 'احموها 4 دقايق وتفوزون' : 'رجّعوا وحدة قبل ما يخلص الوقت'); sfx.play('beacon'); break; }
+      case 'hold': { const q = this.sim.players[e.o]!; this.banner(q.team === p.team ? 'كل المنارات بيدكم' : 'العدو أخذ كل المنارات', q.team === p.team ? `احموها ${BEACON.winSeconds / 60} دقايق وتفوزون` : 'رجّعوا وحدة قبل ما يخلص الوقت'); sfx.play('beacon'); break; }
       case 'housed': if (e.o === me) this.toast('وصلت حد السكان، ابنِ بيت'); break;
       case 'defeat': if (e.o !== me) { const q = this.sim.players[e.o]!; this.banner(`سقطت راية ${q.name}`); sfx.play('age', 0.7); } break;
       case 'gift': if (e.o === me) { this.toast(`${this.sim.players[e.id!]!.name} دزلك ${e.n} ${RES_NAME[+e.t!]}`, 'good'); sfx.play('coin'); } break;

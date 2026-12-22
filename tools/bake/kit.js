@@ -234,7 +234,7 @@ export class Studio {
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 41);
     const hide = (o) => Object.assign(new THREE.MeshBasicMaterial(o), { shadowSide: THREE.DoubleSide });
     this.hold = hide({ color: 0, transparent: true, opacity: 0, blending: THREE.NoBlending, side: THREE.DoubleSide }); this.ghost = hide({ colorWrite: false, depthWrite: false }); this.nrm = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
-    this.neutral = new Map(); this.ids = new Map(); this.sunAt = [this.sun.position.clone(), from(0.85, 1.5, 0.95)];
+    this.cuts = new Map(); this.r.localClippingEnabled = true; this.neutral = new Map(); this.ids = new Map(); this.sunAt = [this.sun.position.clone(), from(0.85, 1.5, 0.95)];
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: INK_FRAG, uniforms: { tC: { value: null }, tN: { value: null }, tD: { value: null }, tI: { value: null }, seams: { value: 0 }, px: { value: new THREE.Vector2() }, ink: { value: 1 }, outer: { value: 1 }, range: { value: 40 } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending }));
     this.flat = new THREE.Scene(); this.flat.add(this.quad); this.fcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.rt = {};
@@ -242,6 +242,8 @@ export class Studio {
   /** a flat colour for each material, only used to find the seams between them */
   idOf(m) { const key = m.uuid; let q = this.ids.get(key); if (!q) { const i = this.ids.size + 1, f = (k) => (i * k) % 1; q = Object.assign(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), { shadowSide: THREE.DoubleSide }); q.color.setRGB(f(0.618), f(0.4142), f(0.732)); this.ids.set(key, q); } return q; }
   target(k, w, h, depth) { let t = this.rt[k]; if (!t) { t = this.rt[k] = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, samples: depth ? 0 : 0 }); if (depth) { t.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType); t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.NearestFilter; } } else if (t.width !== w || t.height !== h) t.setSize(w, h); return t; }
+  /** the same material, sliced flat at height y: how a building looks before it is finished */
+  sliced(m, y) { const key = `${m.uuid}/${y}`; let q = this.cuts.get(key); if (!q) { q = m.clone(); q.side = THREE.DoubleSide; q.shadowSide = THREE.DoubleSide; q.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), y)]; q.clipShadows = true; this.cuts.set(key, q); } return q; }
   /**
    * Draws `obj` (origin on the ground, tile edges along x and z) into w×h tile lengths; the
    * origin lands at (ax, ay). Returns {body, mask} canvases: mask is the part that takes team colour.
@@ -253,25 +255,26 @@ export class Studio {
     const k = Math.cos(PITCH) / Math.SQRT2; c.position.set(k, Math.sin(PITCH), k).multiplyScalar(20); c.lookAt(0, 0, 0); c.updateProjectionMatrix();
     S.add(obj);
     const list = []; obj.traverse((q) => { if (q.isMesh) list.push([q, q.material]); });
+    const wear = (q, m) => { q.material = o.cut && !q.userData.whole ? this.sliced(m, o.cut) : m; };
     const teamy = list.some(([, m]) => m.userData.team);
     const N = this.target('n', RW, RH, true), A = this.target('c', RW, RH);
-    for (const [q] of list) q.material = this.nrm; R.setRenderTarget(N); R.clear(); R.render(S, c);
+    for (const [q] of list) wear(q, this.nrm); R.setRenderTarget(N); R.clear(); R.render(S, c);
     const U = this.quad.material.uniforms; U.tN.value = N.texture; U.tD.value = N.depthTexture; U.px.value.set(1 / RW, 1 / RH); U.range.value = c.far - c.near;
     const down = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(R.domElement, 0, 0, W, H); return cv; };
     const inked = (ink, outer) => { U.tC.value = A.texture; U.ink.value = ink * SS * 0.5; U.outer.value = outer * SS; R.setRenderTarget(null); R.clear(); R.render(this.flat, this.fcam); return down(); };
     U.seams.value = o.seams ?? 0; if (o.seams) { const I = this.target('i', RW, RH); for (const [q, m] of list) q.material = this.idOf(m); R.setRenderTarget(I); R.clear(); R.render(S, c); U.tI.value = I.texture; }
     this.sun.position.copy(this.sunAt[o.front ? 1 : 0]);
     const lw = o.line ?? 1;
-    for (const [q, m] of list) if (m.userData.team) { let n = this.neutral.get(m); if (!n) { n = m.clone(); n.color.set('#8f8a84'); n.shadowSide = THREE.DoubleSide; this.neutral.set(m, n); } q.material = n; } else q.material = m;
+    for (const [q, m] of list) if (m.userData.team) { let n = this.neutral.get(m); if (!n) { n = m.clone(); n.color.set('#8f8a84'); n.shadowSide = THREE.DoubleSide; this.neutral.set(m, n); } wear(q, n); } else wear(q, m);
     R.setRenderTarget(A); R.clear(); R.render(S, c); const body = inked(1.25 * lw, 1.25 * lw);
     let mask = null;
-    if (teamy) { for (const [q, m] of list) q.material = m.userData.team ? m : this.hold; R.setRenderTarget(A); R.clear(); R.render(S, c); mask = inked(1.25 * lw, 0.001); }
+    if (teamy) { for (const [q, m] of list) wear(q, m.userData.team ? m : this.hold); R.setRenderTarget(A); R.clear(); R.render(S, c); mask = inked(1.25 * lw, 0.001); }
     const out = document.createElement('canvas'); out.width = W; out.height = H; const g = out.getContext('2d');
     this.sun.position.copy(this.sunAt[0]);
     if (o.shadow !== false) {
       // only the ground is drawn: the model still blocks the light
       if (o.shadow === 'only') { mask = null; body.width = 1; }
-      for (const [q] of list) q.material = this.ghost; S.add(this.ground); R.setRenderTarget(null); R.clear(); R.render(S, c); g.drawImage(down(), 0, 0); S.remove(this.ground);
+      for (const [q] of list) wear(q, this.ghost); S.add(this.ground); R.setRenderTarget(null); R.clear(); R.render(S, c); g.drawImage(down(), 0, 0); S.remove(this.ground);
     }
     g.drawImage(body, 0, 0);
     for (const [q, m] of list) q.material = m;

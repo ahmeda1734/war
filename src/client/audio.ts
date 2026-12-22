@@ -1,7 +1,8 @@
 // Every sound is made here from noise, sines and plucked strings. No audio files.
+import { local } from './storage.ts';
 type Make = (c: AudioContext, o: AudioNode, t: number, v: number) => void;
 const S = { sfx: 0.8, music: 0.45 };
-try { Object.assign(S, JSON.parse(localStorage.getItem('rayat.vol') ?? '{}')); } catch { /* first visit */ }
+try { Object.assign(S, JSON.parse(local.getItem('rayat.vol') ?? '{}')); } catch { /* first visit */ }
 
 let noiseBuf: AudioBuffer | null = null;
 const noise = (c: AudioContext): AudioBuffer => { if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return noiseBuf; };
@@ -66,7 +67,7 @@ export class Sfx {
     this.out = this.c.createGain(); this.out.connect(lim); this.mus = this.c.createGain(); this.mus.connect(lim); this.apply();
     this.music();
   }
-  apply() { if (this.out) this.out.gain.value = S.sfx; if (this.mus) this.mus.gain.value = S.music * 0.7; localStorage.setItem('rayat.vol', JSON.stringify(S)); }
+  apply() { if (this.out) this.out.gain.value = S.sfx; if (this.mus) this.mus.gain.value = S.music * 0.7; local.setItem('rayat.vol', JSON.stringify(S)); }
   /** pan -1..1, gain 0..1 for distance */
   play(id: string, gain = 1, pan = 0) {
     const c = this.c, b = BANK[id]; if (!c || !this.out || !b || c.state !== 'running' || S.sfx === 0 || gain <= 0.02) return;

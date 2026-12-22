@@ -5,7 +5,7 @@ import {
 import { NODE_RES, R_TREE, T_BRIDGE, T_ROAD, T_WATER, generateMap, type GameMap } from './map.ts';
 import { PathFinder } from './path.ts';
 import { Rng } from './rng.ts';
-import { aiThink, newBrain, type Brain } from './ai.ts';
+import { LV, aiThink, newBrain, type Brain } from './ai.ts';
 
 // ---------------------------------------------------------------- types
 export interface Seat { name: string; team: number; faction: FactionId; ai: 0 | 1 | 2 | 3; color: number }
@@ -898,7 +898,7 @@ export class Sim {
     if (!b || b.k !== 1) { this.goHome(u); return; }
     if (!this.follow(u)) return;
     if (this.distB(u.x, u.y, b) > 1.3) { if (u.stuck < 40) { const s = u.stuck; this.goEnt(u, b, 1); u.stuck = s + 6; } else this.idle(u); return; }
-    const amt = Math.floor(u.ca);
+    const amt = p.ai ? Math.floor((u.ca * LV[p.ai].gather) / 100) : Math.floor(u.ca); // easier opponents bring home less
     if (amt > 0) { this.gain(p, u.ck, amt); this.events.push({ e: 'drop', x: u.x, y: u.y, o: u.o, t: String(u.ck), n: amt }); }
     u.ca = 0;
     if (u.q.length && this.nextOrder(u)) return;

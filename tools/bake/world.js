@@ -157,6 +157,16 @@ export const BRIDGE = {
 
 /** Building site shown under construction, and the rubble left behind. */
 export const site = (w) => () => { reseed(w * 17); const a = w / 2 - 0.12, g = grp(); for (const [x, z] of [[-a, -a], [a, -a], [-a, a], [a, a]]) g.add(beam(0.07, 0.75, 0.07, x, 0, z, mat(C.woodLight))); g.add(beam(2 * a, 0.05, 0.05, 0, 0.6, -a, mat(C.woodLight)), beam(0.05, 0.05, 2 * a, -a, 0.6, 0, mat(C.woodLight)), beam(0.05, 0.05, 2 * a, a, 0.42, 0, mat(C.woodLight))); for (let i = 0; i < w * 3; i++) g.add(rock(rr(0.06, 0.12), mat(C.stone, { flat: true }), rr(-a, a) * 0.8, 0.08, rr(-a, a) * 0.8)); for (let i = 0; i < w - 1; i++) g.add(log(0.7, 0.07, rr(-a, a) * 0.6, 0.04, rr(-a, a) * 0.7, rr(-0.4, 0.4))); g.add(crate(a * 0.55, a * 0.6, 0.26, 0.04)); return g; };
+/** Poles, planks and a ladder around walls that have reached height h. */
+export function scaffold(w, h) {
+  const a = w / 2 - 0.02, g = grp(), P = mat('#a9793f', { map: ['plank', 0.4, 1] }), pole = (x, z) => g.add(cyl(0.032, 0.026, h + rr(0.28, 0.5), P, x, 0, z, 7)), n = Math.max(1, Math.round(w / 1.3));
+  for (let i = 0; i <= n; i++) { const t = -a + (2 * a * i) / n; pole(t, a); pole(a, t); if (i < n) { pole(t, a - 0.26); pole(a - 0.26, t); } }
+  for (const y of h > 0.9 ? [h * 0.45, h * 0.92] : [h * 0.85]) {
+    g.add(box(2 * a, 0.035, 0.24, P, 0, y, a - 0.13), box(0.24, 0.035, 2 * a, P, a - 0.13, y, 0), box(2 * a + 0.16, 0.035, 0.035, P, 0, y + 0.2, a), box(0.035, 0.035, 2 * a + 0.16, P, a, y + 0.2, 0));
+  }
+  const l = h * 1.12 + 0.2, L = grp(box(0.03, l, 0.03, P, -0.085, 0, 0), box(0.03, l, 0.03, P, 0.085, 0, 0)); for (let y = 0.12; y < l - 0.05; y += 0.13) L.add(box(0.18, 0.025, 0.025, P, 0, y, 0)); L.position.set(-a * 0.45, 0, a + 0.24); L.rotation.x = -0.24; g.add(L);
+  g.traverse((q) => { q.userData.whole = true; }); return g;
+}
 export const rubble = (w) => () => { reseed(w * 29); const g = grp(); for (let i = 0; i < w * w * 5; i++) { const r = Math.sqrt(rnd()) * w * 0.44, t = rnd() * 6.3; g.add(rock(rr(0.07, 0.2), mat(rnd() > 0.45 ? C.mudDark : C.stoneDark, { flat: true }), Math.cos(t) * r, rr(0.02, 0.12), Math.sin(t) * r)); } for (let i = 0; i < w * 2; i++) { const b = beam(rr(0.4, 0.9), 0.07, 0.08, rr(-1, 1) * w * 0.3, 0.12, rr(-1, 1) * w * 0.3, mat('#3d2a20')); b.rotation.set(rr(-0.3, 0.3), rnd() * 6, rr(-0.3, 0.3)); g.add(b); } return g; };
 
 // ------------------------------------------------------------------ nature

@@ -13,6 +13,7 @@ import { Play } from './play.ts';
 import { keep, profile, reward, saveGame } from './store.ts';
 import { $, h, isTouch, materials, setText } from './ui.ts';
 import { World } from './world.ts';
+import { session } from './storage.ts';
 
 const sfx = new Sfx(), world = new World();
 let game: Phaser.Game, input: Input, menu: Menu, hud: Hud | null = null, match: Match | null = null, net: Net | null = null, demo = true, ended = false, daily: string | undefined, spectating = false, savedAt = 0, demoT = 0;
@@ -52,8 +53,10 @@ function finish() {
   const watch = () => { menu.hide(); hud?.root.classList.remove('hide'); hud?.root.classList.add('watch'); input.play = world.play; input.hud = hud; m.me = -1; world.play?.clear(); };
   hud?.banner(won ? 'النصر إلك!' : 'سقطت رايتك'); window.setTimeout(() => { if (match !== m) return; const running = m.sim.over < 0; hud?.root.classList.add('hide'); input.play = null; menu.result(m.sim, m.me, o, () => { if (net) { if (running && m.sim.over < 0) { watch(); return; } backToRoom(); } else { const s = structuredClone(m.seats); if (daily) begin(new Match(m.seed, s, m.me)); else { const k = new Match(1 + Math.floor(Math.random() * 2 ** 30), s, m.me); k.speed = m.speed; begin(k); } } }, home, running && !net ? watch : undefined, running); }, 2600);
 }
-function home() { leaveRoom(); history.replaceState(null, '', location.pathname); startDemo(); menu.title(); }
-function leaveRoom() { net?.close(); net = null; history.replaceState(null, '', location.pathname); }
+/** Embedded pages may refuse to change the address; the game goes on without it. */
+function address(q = '') { try { history.replaceState(null, '', location.pathname + q); } catch { /* embedded */ } }
+function home() { leaveRoom(); address(); startDemo(); menu.title(); }
+function leaveRoom() { net?.close(); net = null; address(); }
 async function backToRoom() { const n = net; if (!n) return home(); startDemo(); menu.room(n); }
 
 function pauseMenu() {
@@ -79,7 +82,7 @@ const host: Host = {
     n.onLink = (up) => { hud?.link(up ? '' : 'انقطع الاتصال، جاي نرجّعك...'); }; n.onPause = (on) => { if (live) live.paused = on; hud?.link(on ? 'وقفة' : ''); }; n.onDesync = () => { hud?.toast('صار اختلاف بالمعركة، نعيد المزامنة'); };
     n.onEnd = (w) => { if (net !== n) return; net = null; startDemo(); menu.friends('', w === 'kicked' ? 'صاحب الغرفة طلّعك' : 'انقطع الاتصال بالغرفة'); };
     try { if (code) await n.join(code); else await n.create(); } catch (e) { const s = String((e as Error)?.message ?? e); return WHY.find((q) => q[0].test(s))![1]; }
-    net = n; history.replaceState(null, '', `${location.pathname}?r=${n.code}`); return n;
+    net = n; address(`?r=${n.code}`); return n;
   },
 };
 
@@ -95,9 +98,9 @@ async function boot() {
   game = new Phaser.Game({ type: Phaser.WEBGL, parent: 'game', backgroundColor: '#1d1611', scale: { mode: Phaser.Scale.NONE, width: innerWidth, height: innerHeight }, render: { antialias: true, mipmapFilter: 'LINEAR_MIPMAP_LINEAR', powerPreference: 'high-performance', roundPixels: false }, audio: { noAudio: true }, input: { mouse: false, touch: false, keyboard: false }, banner: false, scene: world, fps: { smoothStep: false } });
   game.events.once('ready', size); addEventListener('resize', size); visualViewport?.addEventListener('resize', size);
   addEventListener('pagehide', () => { if (match && !demo && !match.online && !ended && match.me >= 0) saveGame(match.save(daily)); keep(); });
-  if (new URLSearchParams(location.search).has('debug')) sessionStorage.setItem('rayat.debug', '1');
-  if (import.meta.env?.DEV || sessionStorage.getItem('rayat.debug')) Object.assign(window, { rayat: { get match() { return match; }, get hud() { return hud; }, get play() { return world.play; }, get net() { return net; }, world, sfx, get game() { return game; } } });
+  if (new URLSearchParams(location.search).has('debug')) session.setItem('rayat.debug', '1');
+  if (import.meta.env?.DEV || session.getItem('rayat.debug')) Object.assign(window, { rayat: { get match() { return match; }, get hud() { return hud; }, get play() { return world.play; }, get net() { return net; }, world, sfx, get game() { return game; } } });
 }
 /** a link was opened: go straight back in when this tab was already part of that battle */
-async function rejoin(code: string) { if (!profile.name || !sessionStorage.getItem('rayat.key')) { menu.friends(code); return; } const r = await host.online(code); if (typeof r === 'string') menu.friends(code, r); else menu.room(r); }
+async function rejoin(code: string) { if (!profile.name || !session.getItem('rayat.key')) { menu.friends(code); return; } const r = await host.online(code); if (typeof r === 'string') menu.friends(code, r); else menu.room(r); }
 boot().catch((e) => { console.error(e); setText($('loadtx'), 'ما اشتغلت اللعبة على هذا الجهاز. حدّث الصفحة أو جرّب متصفح ثاني'); });

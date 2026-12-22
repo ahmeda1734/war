@@ -14,15 +14,18 @@ export interface Brain {
   scout: number;
   raids: number;
   walled: number;
+  rest: number; // no attack before this second
+  lost: number; // ticks spent beaten, before giving up
 }
 export function newBrain(lvl: 1 | 2 | 3): Brain {
-  return { lvl, wave: lvl === 1 ? 8 : lvl === 2 ? 11 : 14, attacking: false, target: 0, nextOrder: 0, nextBuild: 0, taste: -1, scout: 0, raids: 0, walled: 0 };
+  return { lvl, wave: lvl === 1 ? 5 : lvl === 2 ? 11 : 14, attacking: false, target: 0, nextOrder: 0, nextBuild: 0, taste: -1, scout: 0, raids: 0, walled: 0, rest: 0, lost: 0 };
 }
 
-const LV = {
-  1: { workers: 22, army: 24, farms: 9, first: 600, pause: 240, prod: 1, ageWorkers: [0, 14, 20, 22] },
-  2: { workers: 36, army: 48, farms: 14, first: 420, pause: 130, prod: 2, ageWorkers: [0, 15, 23, 32] },
-  3: { workers: 50, army: 70, farms: 20, first: 330, pause: 70, prod: 3, ageWorkers: [0, 15, 25, 36] },
+/** first: second of the first attack, pause: rest between attacks, beacon: when beacons start to matter, gather: percent of what a load is worth */
+export const LV = {
+  1: { workers: 18, army: 14, farms: 7, first: 720, pause: 180, beacon: 600, gather: 55, prod: 1, ageWorkers: [0, 15, 18, 99] },
+  2: { workers: 34, army: 44, farms: 14, first: 540, pause: 90, beacon: 330, gather: 80, prod: 2, ageWorkers: [0, 15, 23, 32] },
+  3: { workers: 50, army: 70, farms: 20, first: 330, pause: 30, beacon: 150, gather: 100, prod: 3, ageWorkers: [0, 15, 25, 36] },
 } as const;
 
 export function aiThink(sim: Sim, p: Player) {
@@ -36,6 +39,15 @@ export function aiThink(sim: Sim, p: Player) {
   const hx = hall.x + 2, hy = hall.y + 2;
   const cnt = (t: BuildingType, done = false) => { let c = 0; for (const b of blds) if (b.t === t && (!done || b.done)) c++; return c; };
   const go = (c: Parameters<Sim['command']>[1]) => sim.command(pid, c);
+
+  // beaten and outnumbered for a minute and a half: lower the flag instead of hiding. Never while a person is on this side.
+  if (p.ai && sec > 480 && !sim.players.some((q) => q.team === p.team && !q.ai && q.alive)) {
+    let foes = 0, most = 0;
+    for (const u of sim.units) if (!u.dead && u.t !== 'worker' && u.o >= 0 && sim.players[u.o]!.team !== p.team) foes++;
+    for (const q of sim.players) if (q.team !== p.team && q.alive) most = Math.max(most, q.pop);
+    br.lost = army.length <= 3 && foes >= 10 && p.pop * 1.6 < most ? br.lost + 8 : Math.max(0, br.lost - 16);
+    if (br.lost > 900) { go({ k: 'gg' }); return; }
+  }
 
   if (p.pend.length) {
     // prefer decrees that suit the army
@@ -223,7 +235,7 @@ export function aiThink(sim: Sim, p: Player) {
     }
   }
   const main = army.filter((u) => u !== sc || br.attacking);
-  if (!br.attacking && sec > 150 && main.length >= 4) {
+  if (!br.attacking && sec > L.beacon && main.length >= 4) {
     // take the nearest beacon that is not ours
     let bb: Building | null = null, bd = 1e9;
     for (const b of sim.buildings) if (b.t === 'beacon' && !(b.wk && sim.players[b.wk - 1]!.team === p.team)) { const d = dist2(b.x, b.y, hx, hy); if (d < bd) { bd = d; bb = b; } }
@@ -232,13 +244,13 @@ export function aiThink(sim: Sim, p: Player) {
       if (party.length >= 3 && !main.some((u) => u.st === S.AMove && dist2(u.tx, u.ty, bb!.x, bb!.y) < 40)) go({ k: 'mv', u: party.map((u) => u.id), x: bb.x + 1, y: bb.y + 3, a: 1 });
     }
   }
-  if (!br.attacking && sec > L.first && main.length >= br.wave) {
+  if (!br.attacking && sec > L.first && sec > br.rest && main.length >= br.wave) {
     const t = pickTarget(sim, p, hx, hy);
     if (t) { br.attacking = true; br.target = t.id; br.raids++; }
   }
   if (br.attacking) {
     if (main.length < Math.max(3, br.wave * 0.3)) {
-      br.attacking = false; br.wave = Math.min(L.army - 4, br.wave + 4 + br.lvl * 2);
+      br.attacking = false; br.rest = sec + L.pause; br.wave = Math.min(L.army - 4, br.wave + (br.lvl === 1 ? 2 : br.lvl * 3));
       const m = towardsCentre(sim, hx, hy, 8);
       go({ k: 'mv', u: main.map((u) => u.id), x: m.x, y: m.y });
       return;

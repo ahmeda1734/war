@@ -192,7 +192,7 @@ export const CARRY = 10;
 /** units gathered per second by one worker: berries, wood, gold, stone, farm */
 export const GATHER = { food: 1.05, wood: 0.95, gold: 0.88, stone: 0.82, farm: 0.86 };
 export const RES_AMOUNT = { berry: 200, tree: 110, gold: 700, stone: 500 };
-export const BEACON = { radius: 4.5, captureTicks: 80, gold: 7 /* tenths per second */, winSeconds: 240 };
+export const BEACON = { radius: 4.5, captureTicks: 80, gold: 7 /* tenths per second */, winSeconds: 300 };
 export const CHEST_GOLD: Cost[] = [[120, 0, 0, 0], [0, 120, 0, 0], [0, 0, 90, 0], [0, 0, 0, 90], [60, 60, 40, 0]];
 
 export const MAX_PLAYERS = 8;

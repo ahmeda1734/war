@@ -16,6 +16,8 @@ npm start          # http://localhost:2567
 
 للتطوير: `npm run dev` ثم افتح http://localhost:5173
 
+نسخة لاعب واحد بدون سيرفر: `npx vite build --mode solo`، والناتج بمجلد `dist/solo` يشتغل على أي استضافة ملفات.
+
 ## شلون يلعبون أصدقاءك؟
 
 1. اللعبة لازم تكون على سيرفر على الإنترنت. ملف `render.yaml` جاهز لموقع [Render](https://render.com): New ثم Blueprint ثم اختار هذا المستودع.

@@ -2,6 +2,7 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { ROOM, SIM_VERSION, type Go, type Lobby, type ToServer, type Turn } from '../shared/protocol.ts';
 import type { Command } from '../sim/sim.ts';
+import { session } from './storage.ts';
 
 export const serverUrl = (): string => {
   const env = (import.meta.env?.VITE_SERVER as string | undefined) ?? '';
@@ -10,7 +11,7 @@ export const serverUrl = (): string => {
   return location.origin;
 };
 const uid = (): string => { try { return crypto.randomUUID(); } catch { return `${Math.random()}${Math.random()}`; } };
-export const myKey = (): string => { let k = sessionStorage.getItem('rayat.key') ?? ''; if (!k) { k = uid(); sessionStorage.setItem('rayat.key', k); } return k; };
+export const myKey = (): string => { let k = session.getItem('rayat.key') ?? ''; if (!k) { k = uid(); session.setItem('rayat.key', k); } return k; };
 
 export class Net {
   room: Room | null = null;

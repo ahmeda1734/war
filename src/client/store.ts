@@ -3,11 +3,12 @@ import type { FactionId } from '../sim/data.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Save } from './match.ts';
 import { RANKS } from './text.ts';
+import { local } from './storage.ts';
 
 export interface Profile { name: string; faction: FactionId; xp: number; wins: number; games: number; kills: number; done: string[]; tips: number; daily: string; streak: number; best: Record<string, number> }
-const get = <T>(k: string, d: T): T => { try { return { ...d, ...(JSON.parse(localStorage.getItem(k) ?? 'null') as T) }; } catch { return d; } };
+const get = <T>(k: string, d: T): T => { try { return { ...d, ...(JSON.parse(local.getItem(k) ?? 'null') as T) }; } catch { return d; } };
 export const profile: Profile = get('rayat.me', { name: '', faction: 'palm', xp: 0, wins: 0, games: 0, kills: 0, done: [], tips: 0, daily: '', streak: 0, best: {} } as Profile);
-export const keep = () => { try { localStorage.setItem('rayat.me', JSON.stringify(profile)); } catch { /* private window */ } };
+export const keep = () => { try { local.setItem('rayat.me', JSON.stringify(profile)); } catch { /* private window */ } };
 
 export function rank(xp: number): { name: string; i: number; from: number; to: number } { let i = 0; while (i + 1 < RANKS.length && xp >= RANKS[i + 1]![0]) i++; return { name: RANKS[i]![1], i, from: RANKS[i]![0], to: RANKS[i + 1]?.[0] ?? RANKS[i]![0] }; }
 
@@ -31,6 +32,6 @@ export function reward(sim: Sim, me: number, o: { online: boolean; humans: numbe
   return { won, xp, parts: parts.filter((q) => q[1] > 0), fresh, before };
 }
 
-export const saveGame = (s: Save | null) => { try { if (s) localStorage.setItem('rayat.save', JSON.stringify(s)); else localStorage.removeItem('rayat.save'); } catch { /* full */ } };
-export function savedGame(v: number): Save | null { try { const s = JSON.parse(localStorage.getItem('rayat.save') ?? 'null') as Save | null; return s && s.v === v && s.tick > 300 ? s : null; } catch { return null; } }
+export const saveGame = (s: Save | null) => { try { if (s) local.setItem('rayat.save', JSON.stringify(s)); else local.removeItem('rayat.save'); } catch { /* full */ } };
+export function savedGame(v: number): Save | null { try { const s = JSON.parse(local.getItem('rayat.save') ?? 'null') as Save | null; return s && s.v === v && s.tick > 300 ? s : null; } catch { return null; } }
 export const today = (): string => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
