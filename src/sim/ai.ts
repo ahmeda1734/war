@@ -24,7 +24,7 @@ export function newBrain(lvl: 1 | 2 | 3): Brain {
 /** first: second of the first attack, pause: rest between attacks, beacon: when beacons start to matter, gather: percent of what a load is worth */
 export const LV = {
   1: { workers: 18, army: 14, farms: 7, first: 720, pause: 180, beacon: 600, gather: 55, prod: 1, ageWorkers: [0, 15, 18, 99] },
-  2: { workers: 34, army: 44, farms: 14, first: 540, pause: 90, beacon: 330, gather: 80, prod: 2, ageWorkers: [0, 15, 23, 32] },
+  2: { workers: 32, army: 36, farms: 14, first: 600, pause: 110, beacon: 360, gather: 75, prod: 2, ageWorkers: [0, 15, 23, 32] },
   3: { workers: 50, army: 70, farms: 20, first: 330, pause: 30, beacon: 150, gather: 100, prod: 3, ageWorkers: [0, 15, 25, 36] },
 } as const;
 
