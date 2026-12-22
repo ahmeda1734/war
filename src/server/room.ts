@@ -20,7 +20,7 @@ export class WarRoom extends Room {
   override autoDispose = false;
   override patchRate = null;
   override maxMessagesPerSecond = 60;
-  static readonly BOT_AFTER = 20_000;
+  static readonly BOT_AFTER = Number(process.env.BOT_AFTER ?? 20_000);
   private slots: Slot[] = [];
   private host = '';
   private mode: TeamMode = 'ffa';

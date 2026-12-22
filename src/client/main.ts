@@ -48,9 +48,9 @@ function catchUp(m: Match) { $('load').classList.remove('hide'); setText($('load
 function finish() {
   const m = match; if (!m || ended || demo) return; ended = true; if (!m.online) saveGame(null);
   const won = m.me >= 0 && m.sim.over === m.sim.players[m.me]!.team; sfx.play(won ? 'win' : 'lose'); world.fog.off = true; world.refreshFog(false);
-  const o = m.me >= 0 ? reward(m.sim, m.me, { online: m.online, humans: m.seats.filter((s) => !s.ai).length, daily, lost: m.fallen }) : null, running = m.sim.over < 0;
+  const o = m.me >= 0 ? reward(m.sim, m.me, { online: m.online, humans: m.seats.filter((s) => !s.ai).length, daily, lost: m.fallen }) : null;
   const watch = () => { menu.hide(); hud?.root.classList.remove('hide'); hud?.root.classList.add('watch'); input.play = world.play; input.hud = hud; m.me = -1; world.play?.clear(); };
-  hud?.banner(won ? 'النصر إلك!' : 'سقطت رايتك'); window.setTimeout(() => { if (match !== m) return; hud?.root.classList.add('hide'); input.play = null; menu.result(m.sim, m.me, o, () => { if (net) { if (running && m.sim.over < 0) { watch(); return; } backToRoom(); } else { const s = structuredClone(m.seats); if (daily) begin(new Match(m.seed, s, m.me)); else { const k = new Match(1 + Math.floor(Math.random() * 2 ** 30), s, m.me); k.speed = m.speed; begin(k); } } }, home, running && !net ? watch : undefined, running); }, 2600);
+  hud?.banner(won ? 'النصر إلك!' : 'سقطت رايتك'); window.setTimeout(() => { if (match !== m) return; const running = m.sim.over < 0; hud?.root.classList.add('hide'); input.play = null; menu.result(m.sim, m.me, o, () => { if (net) { if (running && m.sim.over < 0) { watch(); return; } backToRoom(); } else { const s = structuredClone(m.seats); if (daily) begin(new Match(m.seed, s, m.me)); else { const k = new Match(1 + Math.floor(Math.random() * 2 ** 30), s, m.me); k.speed = m.speed; begin(k); } } }, home, running && !net ? watch : undefined, running); }, 2600);
 }
 function home() { leaveRoom(); history.replaceState(null, '', location.pathname); startDemo(); menu.title(); }
 function leaveRoom() { net?.close(); net = null; history.replaceState(null, '', location.pathname); }
@@ -95,7 +95,8 @@ async function boot() {
   game = new Phaser.Game({ type: Phaser.WEBGL, parent: 'game', backgroundColor: '#1d1611', scale: { mode: Phaser.Scale.NONE, width: innerWidth, height: innerHeight }, render: { antialias: true, powerPreference: 'high-performance', roundPixels: false }, audio: { noAudio: true }, input: { mouse: false, touch: false, keyboard: false }, banner: false, scene: world, fps: { smoothStep: false } });
   game.events.once('ready', size); addEventListener('resize', size); visualViewport?.addEventListener('resize', size);
   addEventListener('pagehide', () => { if (match && !demo && !match.online && !ended && match.me >= 0) saveGame(match.save(daily)); keep(); });
-  if (import.meta.env?.DEV || new URLSearchParams(location.search).has('debug')) Object.assign(window, { rayat: { get match() { return match; }, get hud() { return hud; }, get play() { return world.play; }, get net() { return net; }, world, sfx, get game() { return game; } } });
+  if (new URLSearchParams(location.search).has('debug')) sessionStorage.setItem('rayat.debug', '1');
+  if (import.meta.env?.DEV || sessionStorage.getItem('rayat.debug')) Object.assign(window, { rayat: { get match() { return match; }, get hud() { return hud; }, get play() { return world.play; }, get net() { return net; }, world, sfx, get game() { return game; } } });
 }
 /** a link was opened: go straight back in when this tab was already part of that battle */
 async function rejoin(code: string) { if (!profile.name || !sessionStorage.getItem('rayat.key')) { menu.friends(code); return; } const r = await host.online(code); if (typeof r === 'string') menu.friends(code, r); else menu.room(r); }

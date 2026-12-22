@@ -18,7 +18,7 @@ h1, h2 { font-family: 'Aref Ruqaa', serif; font-weight: 700; margin: 0; line-hei
 img { display: block; pointer-events: none; }
 i, u { font-style: normal; text-decoration: none; }
 .hide { display: none !important; }
-.ltr { direction: ltr; unicode-bidi: isolate; letter-spacing: .08em; }
+.ltr { font-family: Tajawal, sans-serif; font-weight: 800; direction: ltr; unicode-bidi: isolate; letter-spacing: .08em; }
 #game, #game canvas { position: absolute; inset: 0; display: block; touch-action: none; }
 
 /* materials ------------------------------------------------------------ */
