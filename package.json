@@ -23,6 +23,8 @@
     "phaser": "^4.3.0"
   },
   "devDependencies": {
+    "@fontsource/aref-ruqaa": "^5.3.1",
+    "@fontsource/tajawal": "^5.3.1",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",

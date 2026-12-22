@@ -10,6 +10,7 @@ const SZ = { worker: 2.5, archer: 2.5, sword: 2.7, spear: 3.2, rider: 3.4, beare
 const studio = new Studio();
 // room for a footprint w tiles wide and `t` high, with its shadow to the right
 const frame = (w, t) => { const hw = w * 0.708 + 0.2, hh = w * 0.4615 + 0.2; return [hw * 2 + t * 0.6, hh * 2 + t * 0.76, hw, hh + t * 0.76]; };
+const bframe = [1.9, 2.5, 0.95, 1.2];
 const shootB = (k, f, o = {}) => studio.shoot(BUILD[k](f), ...frame(BW[k], TALL[k] ?? 2), { line: k === 'farm' ? 0.75 : 1, ...o });
 // trees stand taller than a rider; everything else keeps its size
 const shootN = (k, o = {}) => { const big = /^(tree|pine|palm|dead)/.test(k), m = NATURE[k](); if (big) m.scale.multiplyScalar(1.42); return big ? studio.shoot(m, 3.1, 2.9, 1.15, 2.15, { line: 0.95, ...o }) : studio.shoot(m, 2.0, 1.8, 0.85, 1.2, { line: 0.95, ...o }); };
@@ -20,7 +21,7 @@ window.jobs = {
   buildings(a) {
     for (const k in BUILD) { const n = VARS[k] ?? 1; for (let f = 0; f < n; f++) a.add(`${k}/${f}`, shootB(k, f)); }
     for (const w of [1, 2, 3, 4]) { a.add(`site${w}/0`, studio.shoot(site(w)(), ...frame(w, 1.2))); a.add(`rubble${w}/0`, studio.shoot(rubble(w)(), ...frame(w, 0.8))); }
-    for (const k in BRIDGE) a.add(`bridge/${k}`, studio.shoot(BRIDGE[k](), ...frame(1, 0.8), { shadow: false, line: 0.8 }));
+    for (const k in BRIDGE) a.add(`bridge/${k}`, studio.shoot(BRIDGE[k](), ...bframe, { shadow: false, line: k === 'deck' ? 0.001 : 0.8 }));
   },
   nature(a) { for (const k in NATURE) a.add(k, shootN(k)); },
   icons(a) {
@@ -35,7 +36,7 @@ window.jobs = {
   },
 };
 window.preview = (list, cols = 6) => { // contact sheet for the eye
-  const shots = list.map(([kind, ...r]) => kind === 'b' ? shootB(r[0], r[1] ?? 0) : kind === 'n' ? shootN(r[0]) : kind === 'i' ? studio.shoot(ICON[r[0]](), 1.64, 1.64, 0.82, 1.14, { shadow: false, ppt: 78 }) : kind === 'g' ? studio.shoot(BRIDGE[r[0]](), ...frame(1, 0.8)) : kind === 's' ? studio.shoot((r[0] === 'site' ? site : rubble)(r[1])(), ...frame(r[1], 1.2)) : (() => { const m = UNIT[r[0]].make(r[1], r[2]); m.scale.setScalar(scaleU(r[0])); return shootU(grp(m), r[0], r[3]); })());
+  const shots = list.map(([kind, ...r]) => kind === 'b' ? shootB(r[0], r[1] ?? 0) : kind === 'n' ? shootN(r[0]) : kind === 'i' ? studio.shoot(ICON[r[0]](), 1.64, 1.64, 0.82, 1.14, { shadow: false, ppt: 78 }) : kind === 'g' ? studio.shoot(BRIDGE[r[0]](), ...bframe, { shadow: false, line: r[0] === 'deck' ? 0.001 : 0.8 }) : kind === 's' ? studio.shoot((r[0] === 'site' ? site : rubble)(r[1])(), ...frame(r[1], 1.2)) : (() => { const m = UNIT[r[0]].make(r[1], r[2]); m.scale.setScalar(scaleU(r[0])); return shootU(grp(m), r[0], r[3]); })());
   const cw = Math.max(...shots.map((s) => s.body.width)), ch = Math.max(...shots.map((s) => s.body.height)), c = document.createElement('canvas'); c.width = cw * cols; c.height = ch * Math.ceil(shots.length / cols); const g = c.getContext('2d'); g.fillStyle = '#93a653'; g.fillRect(0, 0, c.width, c.height); const TC = ['#2f63c0', '#b8322c', '#d9a21c', '#7a4aa8', '#2f8f5b', '#d06a22'];
   shots.forEach((s, i) => { const x = (i % cols) * cw + (cw - s.body.width) / 2, y = ((i / cols) | 0) * ch + (ch - s.body.height) / 2; g.drawImage(s.body, x, y); if (s.mask) { const k = document.createElement('canvas'); k.width = s.mask.width; k.height = s.mask.height; const q = k.getContext('2d'); q.drawImage(s.mask, 0, 0); q.globalCompositeOperation = 'multiply'; q.fillStyle = TC[((i / cols) | 0) % 6]; q.fillRect(0, 0, k.width, k.height); q.globalCompositeOperation = 'destination-in'; q.drawImage(s.mask, 0, 0); g.drawImage(k, x, y); } });
   return c.toDataURL('image/png');

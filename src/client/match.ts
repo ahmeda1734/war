@@ -15,6 +15,8 @@ export class Match {
   paused = false;
   behind = 0;
   stalled = 0;
+  /** buildings of mine that fell */
+  fallen = 0;
   onEvents: (ev: SimEvent[]) => void = () => {};
   onTick: () => void = () => {};
   private acc = 0;
@@ -54,6 +56,7 @@ export class Match {
     const cmds = t[1];
     if (cmds?.length) this.log.push([this.sim.tick, cmds]);
     this.sim.step(cmds?.map(([p, c]) => ({ p, c })));
+    for (const e of this.sim.events) if (e.e === 'raze' && e.o === this.me) this.fallen++;
     if (show && this.sim.events.length) this.onEvents(this.sim.events);
     this.onTick();
     if (this.wire.hash && this.sim.tick % 100 === 0) this.wire.hash(this.sim.tick, this.sim.checksum());

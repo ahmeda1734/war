@@ -6,7 +6,7 @@ import { COLORS, SIM_VERSION, TURN_MS, cleanName, teamsFor, type Go, type Lobby,
 interface Slot extends LobbySeat { key: string; sid: string; gone: number }
 const BOTS = ['شمس', 'هيثم', 'البرق', 'نورس', 'الذيب', 'عنقاء', 'سيف', 'رعد'];
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const KINDS = new Set(['mv', 'tg', 'gt', 'bd', 'tr', 'cx', 'rl', 'rs', 'ag', 'dc', 'st', 'dl', 'gv', 'gg']);
+const KINDS = new Set(['mv', 'tg', 'gt', 'bd', 'wl', 'tr', 'cx', 'rl', 'rs', 'ag', 'dc', 'st', 'dl', 'gv', 'gg']);
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const code = () => Array.from({ length: 5 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
 
@@ -34,6 +34,7 @@ export class WarRoom extends Room {
   private pend: [number, Command][] = [];
   private count = new Map<number, number>();
   private hashes = new Map<number, Map<number, number>>();
+  private done = new Set<number>();
   private empty = Date.now();
   private next = 0;
 
@@ -48,6 +49,8 @@ export class WarRoom extends Room {
       const team = this.seats[i]?.team; for (const o of this.clients) { const j = this.at(o); if (j >= 0 && this.seats[j]?.team === team) o.send('pg', [i, m[0], m[1]]); }
     });
     this.clock.setInterval(() => this.chores(), 1000);
+    this.setTimestep(() => this.beat(), 20);
+    this.onMessage('over', (c) => this.finished(c));
   }
   override onAuth(_c: Client, o: { v?: unknown }) { if (o?.v !== SIM_VERSION) throw new Error('version'); return true; }
 
@@ -128,13 +131,12 @@ export class WarRoom extends Room {
     if (this.slots.length < 2 || new Set(this.slots.map((s) => s.team)).size < 2) return;
     this.seed = 1 + Math.floor(Math.random() * 2 ** 30);
     this.seats = this.slots.map(({ name, team, faction, color, ai }) => ({ name, team, faction, color, ai }));
-    this.started = true; this.turn = 0; this.log = []; this.pend = []; this.next = 0;
+    this.started = true; this.done.clear(); this.turn = 0; this.log = []; this.pend = []; this.next = 0;
     for (const c of this.clients) c.send('go', this.go(this.at(c)));
-    this.setSimulationInterval(() => this.beat(), 20);
   }
   private go(you: number): Go { return { seed: this.seed, seats: this.seats, you, turn: this.turn, log: this.log.filter((t) => t[1]), speed: this.speed, paused: this.paused }; }
   private beat() {
-    if (this.paused) return;
+    if (!this.started || this.paused) return;
     const now = performance.now(), gap = TURN_MS / this.speed;
     if (!this.next) this.next = now + gap;
     if (now < this.next) return;
@@ -143,6 +145,14 @@ export class WarRoom extends Room {
     if (this.pend.length) { this.log.push(t); this.pend = []; }
     this.turn++; this.count.clear();
     this.broadcast('t', t);
+  }
+  /** The server cannot see who won. When most of the players present say it ended, the room opens again. */
+  private finished(c: Client) {
+    const i = this.at(c); if (!this.started || i < 0 || this.turn < 50) return;
+    this.done.add(i); const here = this.slots.filter((s) => !s.ai && s.on).length; if (this.done.size * 2 <= here) return;
+    this.started = false; this.paused = false; this.log = []; this.pend = []; this.hashes.clear(); this.done.clear();
+    for (const s of this.slots) { s.ready = false; if (!s.ai && !s.on) s.gone = Date.now(); }
+    this.lobby();
   }
   private order(c: Client, m: Command) {
     if (!this.started || !m || typeof m !== 'object' || !KINDS.has(m.k)) return;

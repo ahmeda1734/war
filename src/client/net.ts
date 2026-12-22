@@ -61,6 +61,7 @@ export class Net {
   tell(m: ToServer) { this.room?.send('set', m); }
   cmd(c: Command) { this.room?.send('c', c); }
   hash(tick: number, h: number) { this.room?.send('h', [tick, h]); }
+  over() { this.room?.send('over'); }
   say(s: string) { this.room?.send('say', s); }
   ping(x: number, y: number) { this.room?.send('pg', [x, y]); }
   close() { this.closed = true; void this.room?.leave(true).catch(() => {}); this.room = null; }

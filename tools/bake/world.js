@@ -119,7 +119,7 @@ export const BUILD = {
   beacon() {
     reseed(131);
     const st = stone(1.5, 0.6, '#b9b09c');
-    return grp(cyl(0.96, 0.92, 0.14, st, 0, 0, 0, 26), cyl(0.74, 0.7, 0.16, st, 0, 0.14, 0, 26), cyl(0.4, 0.28, 0.95, st, 0, 0.3, 0, 8), cyl(0.34, 0.34, 0.09, mat(C.stoneDark), 0, 1.22, 0, 16), cyl(0.2, 0.42, 0.26, iron(), 0, 1.3, 0, 18), cyl(0.44, 0.44, 0.05, gold(), 0, 1.54, 0, 18), cyl(0.37, 0.37, 0.03, mat('#2a1510', { glow: '#ff7a1c', gi: 0.9 }), 0, 1.57, 0, 18), [0, 1, 2, 3].map((i) => { const a = i * Q + Q / 2, x = Math.cos(a) * 0.76, z = Math.sin(a) * 0.76; return grp(box(0.17, 0.5, 0.17, st, x, 0.14, z), box(0.22, 0.05, 0.22, mat(C.stoneDark), x, 0.62, z), ball(0.085, team(), x, 0.74, z)); }), drape(0.24, 0.56, 0.21, 0.55, 0.21, 0.785));
+    return grp(cyl(0.96, 0.92, 0.14, st, 0, 0, 0, 26), cyl(0.74, 0.7, 0.16, st, 0, 0.14, 0, 26), cyl(0.4, 0.28, 0.95, st, 0, 0.3, 0, 8), cyl(0.34, 0.34, 0.09, mat(C.stoneDark), 0, 1.22, 0, 16), cyl(0.2, 0.42, 0.26, iron(), 0, 1.3, 0, 18), cyl(0.44, 0.44, 0.05, gold(), 0, 1.54, 0, 18), cyl(0.37, 0.37, 0.03, mat('#2c211b'), 0, 1.55, 0, 18), [0, 1, 2, 3, 4].map((i) => log(0.56, 0.055, Math.cos(i * 1.3) * 0.08, 1.58 + i * 0.045, Math.sin(i * 1.3) * 0.08, i * 1.25)), [0, 1, 2, 3].map((i) => { const a = i * Q + Q / 2, x = Math.cos(a) * 0.76, z = Math.sin(a) * 0.76; return grp(box(0.17, 0.5, 0.17, st, x, 0.14, z), box(0.22, 0.05, 0.22, mat(C.stoneDark), x, 0.62, z), ball(0.085, team(), x, 0.74, z)); }), drape(0.24, 0.56, 0.21, 0.55, 0.21, 0.785));
   },
   // f: 0 runs along x, 1 along z, 2 a post
   wall(f = 0) {
@@ -133,16 +133,26 @@ export const BUILD = {
     if (f === 2) return grp([[-0.13, -0.13], [0.13, -0.13], [-0.13, 0.13], [0.13, 0.13]].map(([x, z]) => pale(x, z, 1.05 + rr(-0.05, 0.05), 0.13)), box(0.6, 0.09, 0.6, mat(C.woodDark), 0, 0.72, 0), ball(0.07, team(), 0, 1.24, 0));
     const g = grp([...Array(6)].map((_, i) => pale(-0.42 + i * 0.168, 0, 0.82 + rr(-0.06, 0.06))), beam(1.0, 0.07, 0.05, 0, 0.55, 0.1), beam(1.0, 0.07, 0.05, 0, 0.22, 0.1), beam(1.0, 0.07, 0.05, 0, 0.55, -0.1)); g.rotation.y = f ? Q : 0; return g;
   },
-  gate(f = 0) {
+  gate(f = 0) { // wide enough for the two tiles soldiers walk through; the opening stays transparent
     reseed(161);
-    const t = (x) => grp(box(0.66, 1.75, 0.98, stone(0.7, 1.7), x, 0, 0), box(0.76, 0.12, 1.08, mat(C.stoneDark), x, 1.73, 0), at(merlons(0.76, 1.08, 1.85, mat(C.stoneLight), 0.16, 0.3), x, 0, 0), windowP(x, 1.15, 0.49, 0, 0.1), windowP(x, 1.15, -0.49, Math.PI, 0.1), box(0.69, 0.05, 1.01, team(), x, 1.5, 0));
-    const g = grp(t(-0.68), t(0.68), box(0.8, 0.5, 0.7, stone(0.8, 0.5), 0, 1.12, 0), box(0.8, 0.09, 0.8, mat(C.stoneDark), 0, 1.6, 0), at(merlons(0.8, 0.8, 1.68, mat(C.stoneLight), 0.15, 0.27), 0, 0, 0), [-1, 1].map((s) => [-0.24, -0.08, 0.08, 0.24].map((x) => box(0.035, 0.34, 0.035, iron(), x, 0.82, s * 0.3))), [-1, 1].map((s) => box(0.7, 0.035, 0.035, iron(), 0, 0.98, s * 0.3)), drape(0.34, 0.42, 0, 1.18, 0.36), box(0.72, 0.03, 1.3, stone(0.7, 1.2, '#b9a684'), 0, 0, 0), flag(-0.68, 1.75, 0, 0.75, 0.75), flag(0.68, 1.75, 0, 0.75, 0.75)); g.rotation.y = f ? Q : 0; return g;
+    const t = (x) => grp(box(0.52, 1.75, 0.98, stone(0.6, 1.7), x, 0, 0), box(0.6, 0.12, 1.08, mat(C.stoneDark), x, 1.73, 0), at(merlons(0.6, 1.08, 1.85, mat(C.stoneLight), 0.16, 0.28), x, 0, 0), windowP(x, 1.15, 0.49, 0, 0.09), windowP(x, 1.15, -0.49, Math.PI, 0.09), box(0.55, 0.05, 1.01, team(), x, 1.5, 0));
+    const g = grp(t(-0.86), t(0.86), box(1.24, 0.46, 0.6, stone(1.2, 0.45), 0, 1.22, 0), box(1.24, 0.09, 0.7, mat(C.stoneDark), 0, 1.66, 0), at(merlons(1.24, 0.7, 1.74, mat(C.stoneLight), 0.15, 0.27), 0, 0, 0), [-1, 1].map((s) => [-0.45, -0.27, -0.09, 0.09, 0.27, 0.45].map((x) => box(0.035, 0.26, 0.035, iron(), x, 0.98, s * 0.24))), [-1, 1].map((s) => box(1.2, 0.035, 0.035, iron(), 0, 1.08, s * 0.24)), drape(0.34, 0.42, 0, 1.2, 0.31), flag(-0.86, 1.75, 0, 0.75, 0.75), flag(0.86, 1.75, 0, 0.75, 0.75)); g.rotation.y = f ? Q : 0; return g;
   },
 };
 /** Bridge parts, one tile each. The deck lies a little above the water. */
 export const BRIDGE = {
-  deck: () => { reseed(171); return grp(box(1.0, 0.2, 1.0, stone(1, 0.25, C.stoneDark), 0, 0, 0), box(1.0, 0.025, 1.0, stone(0.85, 0.85, '#b8ac96'), 0, 0.2, 0)); },
-  ...Object.fromEntries([['z', 0, 1], ['n', 0, -1], ['x', Q, 1], ['w', Q, -1]].map(([k, ry, s]) => [k, () => { const g = grp(box(1.0, 0.34, 0.16, stone(1, 0.35), 0, 0.12, s * 0.45), box(1.02, 0.07, 0.22, mat(C.stoneLight), 0, 0.46, s * 0.45), s > 0 ? [box(1.0, 0.2, 0.08, stone(1, 0.2), 0, 0, 0.5), arch(0.62, 0.17, mat('#1e2c38'), 0, 0, 0.52)] : null); g.rotation.y = ry; return g; }])),
+  deck: () => { reseed(171); return box(1.06, 0.225, 1.06, stone(0.85, 0.85, '#b8ac96'), 0, 0, 0); },
+  // the side towards the viewer: a parapet over an arch whose feet stand in the river; over land the arch is left out
+  ...Object.fromEntries([['z', 0, 1, 1], ['zs', 0, 1, 0], ['n', 0, -1, 0], ['x', Q, 1, 1], ['xs', Q, 1, 0], ['w', Q, -1, 0]].map(([k, ry, s, deep]) => [k, () => {
+    reseed(173);
+    const g = grp(box(1.0, 0.34, 0.16, stone(1, 0.35), 0, 0.14, s * 0.45), box(1.02, 0.08, 0.24, mat(C.stoneLight), 0, 0.48, s * 0.45), s > 0 ? box(1.0, 0.24, 0.1, stone(1, 0.24), 0, -0.02, 0.49) : null, s > 0 ? box(1.02, 0.05, 0.14, mat(C.stoneDark), 0, 0.17, 0.51) : null);
+    if (deep) {
+      const sh = new THREE.Shape(); sh.moveTo(-0.5, 0); sh.lineTo(-0.5, -0.62); sh.lineTo(-0.37, -0.62); sh.lineTo(-0.37, -0.36); sh.quadraticCurveTo(-0.36, -0.04, 0, -0.04); sh.quadraticCurveTo(0.36, -0.04, 0.37, -0.36); sh.lineTo(0.37, -0.62); sh.lineTo(0.5, -0.62); sh.lineTo(0.5, 0);
+      const o = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: false, curveSegments: 12 }), stone(1.6, 1.6), 0, 0, 0.44), v = mesh(new THREE.PlaneGeometry(0.9, 0.6), mat('#22333f'), 0, -0.3, 0.3);
+      g.add(o, v, box(0.2, 0.5, 0.2, stone(0.4, 0.5), -0.5, -0.62, 0.52), box(0.24, 0.06, 0.24, mat(C.stoneLight), -0.5, -0.13, 0.52));
+    }
+    g.rotation.y = ry; return g;
+  }])),
 };
 
 /** Building site shown under construction, and the rubble left behind. */
@@ -164,7 +174,7 @@ function dead(seed) { reseed(seed); const m = mat('#77604a'), g = grp(cyl(0.09, 
 const ore = (c, sd, glow) => () => { reseed(sd); const g = grp(); for (let i = 0; i < 6; i++) { const a = rnd() * 6.28, r = i ? rr(0.14, 0.3) : 0; g.add(rock(i ? rr(0.13, 0.21) : 0.29, mat(glow ? '#94836b' : i % 2 ? c : C.stoneLight, { flat: true }), Math.cos(a) * r, i ? 0.09 : 0.17, Math.sin(a) * r)); } if (glow) for (let i = 0; i < 14; i++) { const a = rnd() * 6.28, r = rr(0.05, 0.36); g.add(rock(rr(0.06, 0.12), mat(c, { flat: true, metal: 0.2, rough: 0.4, glow: '#6a4200', gi: 0.3 }), Math.cos(a) * r, rr(0.12, 0.4) * (1 - r) + 0.1, Math.sin(a) * r)); } for (let i = 0; i < 5; i++) { const a = rnd() * 6.28; g.add(rock(rr(0.03, 0.06), mat(glow ? c : C.stoneLight, { flat: true }), Math.cos(a) * 0.43, 0.03, Math.sin(a) * 0.43)); } return g; };
 const berries = (sd) => () => { reseed(sd); const g = grp(); for (let i = 0; i < 7; i++) { const a = rnd() * 6.28, r = i ? rr(0.12, 0.26) : 0; g.add(ball(rr(0.16, 0.23), leafM(i % 2 ? '#4f7a38' : '#63913f'), Math.cos(a) * r, 0.17 + (i ? 0 : 0.09), Math.sin(a) * r, 1, 0.88, 1)); } for (let i = 0; i < 24; i++) { const a = rr(-0.9, 2.5), r = rr(0.05, 0.4); g.add(ball(0.042, mat(i % 3 ? '#c2303f' : '#e0586a', { rough: 0.35 }), Math.cos(a) * r, 0.46 - r * 0.66 + rr(0, 0.04), Math.sin(a) * r)); } return g; };
 /** Rocky bank: slabs leaning against the slope. */
-const cliff = (sd) => () => { reseed(sd); const g = grp(); for (let i = 0; i < 7; i++) { const x = -0.55 + i * 0.18 + rr(-0.04, 0.04), h = rr(0.32, 0.62), b = rock(0.2, mat(['#9a8266', '#8a7359', '#aa9274'][i % 3], { flat: true }), x, h * 0.42, rr(-0.09, 0.09), 0.26); b.scale.set(0.85, h * 2.6, 0.8); b.rotation.y = rnd() * 6; g.add(b); } for (let i = 0; i < 4; i++) g.add(rock(rr(0.06, 0.12), mat('#a08a6c', { flat: true }), rr(-0.5, 0.5), 0.05, rr(0.15, 0.3))); return at(g, 0, 0, 0, Math.PI / 4 + rr(-0.35, 0.35)); };
+const cliff = (sd) => () => { reseed(sd); const g = grp(); for (let i = 0; i < 7; i++) { const x = -0.55 + i * 0.18 + rr(-0.04, 0.04), h = rr(0.46, 0.8), b = rock(0.2, mat(['#9a8266', '#8a7359', '#aa9274'][i % 3], { flat: true }), x, h * 0.42, rr(-0.09, 0.09), 0.26); b.scale.set(0.85, h * 2.6, 0.8); b.rotation.y = rnd() * 6; g.add(b); } for (let i = 0; i < 4; i++) g.add(rock(rr(0.06, 0.12), mat('#a08a6c', { flat: true }), rr(-0.5, 0.5), 0.05, rr(0.15, 0.3))); return at(g, 0, 0, 0, Math.PI / 4 + rr(-0.35, 0.35)); };
 
 export const NATURE = {
   tree0: () => broadleaf(3, ['#4c6b2e', '#5d8037', '#7d9e48']), tree1: () => broadleaf(19, ['#456530', '#557a37', '#739645']), tree2: () => broadleaf(37, ['#5b7230', '#708a3a', '#90a94f'], 1.08), tree3: () => broadleaf(53, ['#3d5d33', '#4d713c', '#688f4c'], 0.94), tree5: () => broadleaf(88, ['#4e6a2c', '#638236', '#84a24a'], 1.15),
@@ -173,12 +183,6 @@ export const NATURE = {
   stump: () => grp(cyl(0.13, 0.11, 0.13, mat('#7a5232'), 0, 0, 0, 10), cyl(0.095, 0.095, 0.01, mat('#dcb27a'), 0, 0.13, 0, 10)),
   chest: () => grp(box(0.5, 0.24, 0.32, wood(0.6, 0.3), 0, 0, 0, 0.02), (() => { const l = rot(cyl(0.16, 0.16, 0.5, mat(C.woodLight, { map: ['plank', 1, 0.4] }), 0, -0.25, 0, 18), 0, 0, Math.PI / 2); const q = grp(l); q.position.set(0, 0.24, 0); return q; })(), [-0.19, 0, 0.19].map((x) => { const r = mesh(new THREE.TorusGeometry(0.165, 0.018, 6, 20), gold(), x, 0.24, 0); r.rotation.y = Math.PI / 2; return r; }), box(0.52, 0.04, 0.34, gold(), 0, 0.2, 0), box(0.1, 0.12, 0.04, gold(), 0, 0.17, 0.17)),
   bush0: () => { reseed(9); const g = grp(); for (let i = 0; i < 5; i++) g.add(ball(rr(0.1, 0.17), leafM(i % 2 ? '#4f7a38' : '#658f40'), rr(-0.18, 0.18), 0.1, rr(-0.14, 0.14), 1, 0.85, 1)); return g; },
-  fern: () => grp(tuft(0, 0, '#688a3a', 1.3), tuft(0.12, 0.08, '#7d9e48', 1), tuft(-0.12, 0.05, '#5b7c34', 1)),
-  dry: () => grp(tuft(0, 0, '#b9a055', 1.2), tuft(0.12, 0.08, '#c9b068', 0.9)),
-  flowerR: () => { reseed(12); return grp(tuft(0, 0, '#688a3a', 0.8), [...Array(7)].map(() => ball(0.04, mat('#c9483f'), rr(-0.17, 0.17), rr(0.1, 0.2), rr(-0.14, 0.14)))); },
-  flowerY: () => { reseed(22); return grp(tuft(0, 0, '#688a3a', 0.8), [...Array(8)].map(() => ball(0.036, mat('#e0b83c'), rr(-0.17, 0.17), rr(0.1, 0.2), rr(-0.14, 0.14)))); },
-  flowerW: () => { reseed(32); return grp(tuft(0, 0, '#688a3a', 0.8), [...Array(8)].map(() => ball(0.036, mat('#ffffff'), rr(-0.17, 0.17), rr(0.1, 0.2), rr(-0.14, 0.14)))); },
   pebble: () => { reseed(6); return grp([...Array(4)].map(() => rock(rr(0.04, 0.09), mat('#b8b2a4', { flat: true }), rr(-0.17, 0.17), 0.03, rr(-0.12, 0.12)))); },
   boulder: () => { reseed(16); return grp(rock(0.24, mat('#a9a498', { flat: true }), 0, 0.12, 0), rock(0.13, mat('#b8b2a4', { flat: true }), 0.22, 0.06, 0.1)); },
-  reed: () => { reseed(8); return grp([...Array(8)].map(() => { const x = rr(-0.15, 0.15), z = rr(-0.1, 0.1), h = rr(0.3, 0.55); const s = grp(cyl(0.013, 0.008, h, mat('#6f8a42'), 0, 0, 0, 5), cap(0.025, 0.07, mat('#8a5a34'), 0, h, 0)); s.rotation.set(rr(-0.15, 0.15), 0, rr(-0.15, 0.15)); return at(s, x, 0, z); })); },
 };
