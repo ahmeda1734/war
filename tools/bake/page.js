@@ -1,0 +1,44 @@
+import { Atlas, Studio, grp } from './kit.js';
+import { BRIDGE, BUILD, NATURE, rubble, site } from './world.js';
+import { UNIT } from './units.js';
+import { ICON } from './icons.js';
+
+const BW = { hall: 4, house: 2, store: 2, mill: 2, farm: 3, barracks: 3, range: 3, stable: 3, smithy: 3, tower: 2, workshop: 3, castle: 4, beacon: 2, wall: 1, fence: 1, gate: 2 };
+const TALL = { hall: 3.9, castle: 4.1, tower: 4.2, mill: 2.6, farm: 0.6, smithy: 2.4, workshop: 2.1, beacon: 1.9, wall: 1.7, fence: 1.4, gate: 2.6, house: 1.9, store: 1.6 };
+const VARS = { mill: 6, farm: 3, house: 3, wall: 3, fence: 3, gate: 2 };
+const SZ = { worker: 2.5, archer: 2.5, sword: 2.7, spear: 3.2, rider: 3.4, bearer: 3.6, ram: 3.2, catapult: 3.2, knight: 3 };
+const studio = new Studio();
+// room for a footprint w tiles wide and `t` high, with its shadow to the right
+const frame = (w, t) => { const hw = w * 0.708 + 0.2, hh = w * 0.4615 + 0.2; return [hw * 2 + t * 0.6, hh * 2 + t * 0.76, hw, hh + t * 0.76]; };
+const shootB = (k, f, o = {}) => studio.shoot(BUILD[k](f), ...frame(BW[k], TALL[k] ?? 2), { line: k === 'farm' ? 0.75 : 1, ...o });
+// trees stand taller than a rider; everything else keeps its size
+const shootN = (k, o = {}) => { const big = /^(tree|pine|palm|dead)/.test(k), m = NATURE[k](); if (big) m.scale.multiplyScalar(1.42); return big ? studio.shoot(m, 3.1, 2.9, 1.15, 2.15, { line: 0.95, ...o }) : studio.shoot(m, 2.0, 1.8, 0.85, 1.2, { line: 0.95, ...o }); };
+const shootU = (U, name, d) => { const s = SZ[name]; U.rotation.y = Math.PI / 2 - (d * Math.PI) / 4; return studio.shoot(U, s, s, s * 0.44, s * 0.64, { line: 0.8 }); };
+const scaleU = (name) => (name === 'ram' || name === 'catapult' ? 0.92 : /rider|knight|bearer/.test(name) ? 0.8 : 0.84);
+
+window.jobs = {
+  buildings(a) {
+    for (const k in BUILD) { const n = VARS[k] ?? 1; for (let f = 0; f < n; f++) a.add(`${k}/${f}`, shootB(k, f)); }
+    for (const w of [1, 2, 3, 4]) { a.add(`site${w}/0`, studio.shoot(site(w)(), ...frame(w, 1.2))); a.add(`rubble${w}/0`, studio.shoot(rubble(w)(), ...frame(w, 0.8))); }
+    for (const k in BRIDGE) a.add(`bridge/${k}`, studio.shoot(BRIDGE[k](), ...frame(1, 0.8), { shadow: false, line: 0.8 }));
+  },
+  nature(a) { for (const k in NATURE) a.add(k, shootN(k)); },
+  icons(a) {
+    const o = { shadow: false, line: 1.1 };
+    for (const k in ICON) a.add(`i/${k}`, studio.shoot(ICON[k](), 1.64, 1.64, 0.82, 1.14, { ...o, ppt: 78 }));
+    for (const k in UNIT) { const h = grp(UNIT[k].make('idle', 0)); h.rotation.y = Math.PI / 4 - 0.35; const big = /rider|knight|ram|catapult/.test(k), s = k === 'bearer' ? 2.3 : big ? 1.9 : 1.35; a.add(`u/${k}`, studio.shoot(h, s, s, s / 2, s * (k === 'bearer' ? 0.88 : 0.86), { ...o, ppt: 126 / s })); }
+    for (const k in BUILD) { const w = BW[k], t = TALL[k] ?? 2, f = k === 'farm' ? 2 : k === 'wall' || k === 'fence' ? 0 : 0, S = Math.max(w * 1.416 + 0.15, w * 0.923 + t * 0.7); a.add(`b/${k}`, studio.shoot(BUILD[k](f), S, S, S / 2, S - w * 0.4615 - 0.08, { ...o, ppt: 126 / S })); }
+  },
+  unit(a, name) {
+    const U = UNIT[name];
+    for (const an in U.anims) for (let f = 0; f < U.anims[an]; f++) { const m = U.make(an, f), h = grp(m); m.scale.setScalar(scaleU(name)); for (let d = 0; d < 8; d++) a.add(`${name}/${an}/${d}/${f}`, shootU(h, name, d)); h.remove(m); }
+  },
+};
+window.preview = (list, cols = 6) => { // contact sheet for the eye
+  const shots = list.map(([kind, ...r]) => kind === 'b' ? shootB(r[0], r[1] ?? 0) : kind === 'n' ? shootN(r[0]) : kind === 'i' ? studio.shoot(ICON[r[0]](), 1.64, 1.64, 0.82, 1.14, { shadow: false, ppt: 78 }) : kind === 'g' ? studio.shoot(BRIDGE[r[0]](), ...frame(1, 0.8)) : kind === 's' ? studio.shoot((r[0] === 'site' ? site : rubble)(r[1])(), ...frame(r[1], 1.2)) : (() => { const m = UNIT[r[0]].make(r[1], r[2]); m.scale.setScalar(scaleU(r[0])); return shootU(grp(m), r[0], r[3]); })());
+  const cw = Math.max(...shots.map((s) => s.body.width)), ch = Math.max(...shots.map((s) => s.body.height)), c = document.createElement('canvas'); c.width = cw * cols; c.height = ch * Math.ceil(shots.length / cols); const g = c.getContext('2d'); g.fillStyle = '#93a653'; g.fillRect(0, 0, c.width, c.height); const TC = ['#2f63c0', '#b8322c', '#d9a21c', '#7a4aa8', '#2f8f5b', '#d06a22'];
+  shots.forEach((s, i) => { const x = (i % cols) * cw + (cw - s.body.width) / 2, y = ((i / cols) | 0) * ch + (ch - s.body.height) / 2; g.drawImage(s.body, x, y); if (s.mask) { const k = document.createElement('canvas'); k.width = s.mask.width; k.height = s.mask.height; const q = k.getContext('2d'); q.drawImage(s.mask, 0, 0); q.globalCompositeOperation = 'multiply'; q.fillStyle = TC[((i / cols) | 0) % 6]; q.fillRect(0, 0, k.width, k.height); q.globalCompositeOperation = 'destination-in'; q.drawImage(s.mask, 0, 0); g.drawImage(k, x, y); } });
+  return c.toDataURL('image/png');
+};
+window.run = (name, jobs) => { const a = new Atlas(name); for (const [j, arg] of jobs) window.jobs[j](a, arg); return a.pack(); };
+window.ready = true;

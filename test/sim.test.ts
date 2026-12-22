@@ -54,3 +54,38 @@ describe('simulation', () => {
     expect(s.over).toBe(-1);
   });
 });
+
+describe('walls, gates and bridges', () => {
+  /** a clear strip next to the hall of seat 0 */
+  const strip = (s: Sim) => { for (let y = 6; y < s.n - 12; y++) for (let x = 6; x < s.n - 20; x++) { let ok = true; for (let j = -3; ok && j < 6; j++) for (let i = -1; i < 14; i++) if (s.block[(y + j) * s.n + x + i] || s.bld[(y + j) * s.n + x + i] || !s.canPlace('fence', x + i, y + j)) { ok = false; break; } if (ok) return { x, y }; } throw new Error('no room'); };
+  it('a dragged wall is built piece by piece and a gate lets only its own team through', () => {
+    const s = new Sim({ seed: 5, seats: seats(2, 0) }), p = s.players[0]!; p.age = 2; p.res = [500, 500, 500, 500];
+    const q = strip(s), w = s.units.filter((u) => u.o === 0 && u.t === 'worker'); for (const u of w) { u.x = q.x + 5; u.y = q.y - 1; }
+    s.step([{ p: 0, c: { k: 'wl', u: w.map((u) => u.id), b: 'wall', x: q.x, y: q.y, x1: q.x + 9, y1: q.y } }]);
+    expect(p.res[3]).toBe(450);
+    for (let i = 0; i < 900; i++) s.step();
+    expect(s.buildings.filter((b) => b.t === 'wall' && b.done).length).toBe(10);
+    s.step([{ p: 0, c: { k: 'bd', u: w.map((u) => u.id), b: 'gate', x: q.x + 4, y: q.y } }]);
+    for (let i = 0; i < 400; i++) s.step();
+    const g = s.buildings.find((b) => b.t === 'gate')!; expect(g.done).toBe(true); expect(s.buildings.filter((b) => b.t === 'wall').length).toBe(8);
+    const mine = s.finder.find(q.x + 5, q.y - 1, q.x + 5, q.y + 3, q.x + 5, q.y + 3, 0, 2 + p.team), foe = s.finder.find(q.x + 5, q.y - 1, q.x + 5, q.y + 3, q.x + 5, q.y + 3, 0, 2 + s.players[1]!.team);
+    expect([...mine!].at(-1)).toBe((q.y + 3) * s.n + q.x + 5); expect(mine!.length).toBeLessThan(4);
+    expect(foe!.length === 0 || [...foe!].some((i) => i % s.n < q.x || i % s.n > q.x + 9)).toBe(true);
+  });
+  it('soldiers break through when a wall closes the only way', () => {
+    const s = new Sim({ seed: 5, seats: seats(2, 0) }), p = s.players[0]!; p.res = [500, 500, 500, 500];
+    const q = strip(s), w = s.units.filter((u) => u.o === 0 && u.t === 'worker').map((u) => u.id), box = { x: q.x + 3, y: q.y - 2 };
+    for (const [x0, y0, x1, y1] of [[0, 0, 6, 0], [0, 6, 6, 6], [0, 1, 0, 5], [6, 1, 6, 5]] as const) s.step([{ p: 0, c: { k: 'wl', u: w, b: 'fence', x: box.x + x0, y: box.y + y0, x1: box.x + x1, y1: box.y + y1 } }]);
+    for (const b of s.buildings) if (b.t === 'fence') { b.done = true; b.hp = b.mhp; }
+    const foe = [0, 1, 2, 3].map((i) => s.spawnAt(s.players[1]!, 'sword', q.x + 11, q.y - 2 + i));
+    s.step([{ p: 1, c: { k: 'mv', u: foe.map((u) => u.id), x: box.x + 3.5, y: box.y + 3.5, a: 1 } }]);
+    for (let i = 0; i < 900; i++) s.step();
+    expect(foe.some((u) => u.x > box.x + 1 && u.x < box.x + 6 && u.y > box.y + 1 && u.y < box.y + 6)).toBe(true);
+  });
+  it('every map has a river with bridges nobody can build on', () => {
+    for (let seed = 1; seed <= 12; seed++) for (const n of [2, 4, 7]) {
+      const s = new Sim({ seed, seats: seats(n, 0) }); expect(s.map.bridges.length, `seed ${seed} seats ${n}`).toBeGreaterThan(1);
+      const b = s.map.bridges[0]!; expect(s.canPlace('fence', b.x + 1, b.y + 1)).toBe(false); expect(s.block[(b.y + 1) * s.n + b.x + 1]).toBe(0);
+    }
+  });
+});

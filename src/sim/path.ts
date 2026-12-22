@@ -52,10 +52,12 @@ export class PathFinder {
   /**
    * Path from (sx,sy) to within `reach` tiles of the rectangle [x0..x1]×[y0..y1].
    * Returns waypoints as tile indices without the start, or null when already there.
-   * When the goal cannot be reached it leads to the closest tile it saw.
+   * When the goal cannot be reached it leads to the closest tile it saw. Tiles holding the
+   * value `pass` are open: a gate stores 2 + its team.
    */
-  find(sx: number, sy: number, x0: number, y0: number, x1: number, y1: number, reach: number, limit = 5000): Int32Array | null {
-    const n = this.n, block = this.block, gen = ++this.gen;
+  find(sx: number, sy: number, x0: number, y0: number, x1: number, y1: number, reach: number, pass = 0, limit = 5000): Int32Array | null {
+    const n = this.n, gen = ++this.gen, solid = this.block;
+    const shut = (i: number) => { const b = solid[i]!; return b !== 0 && b !== pass; };
     const { g, from, stamp, closed } = this;
     const hDist = (x: number, y: number) => {
       const dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0, dy = y < y0 ? y0 - y : y > y1 ? y - y1 : 0;
@@ -86,8 +88,8 @@ export class PathFinder {
         const dx = DX[d]!, dy = DY[d]!, nx = x + dx, ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue;
         const j = ny * n + nx;
-        if (block[j] || closed[j] === gen) continue;
-        if (d > 3 && (block[y * n + nx] || block[ny * n + x])) continue;
+        if (closed[j] === gen || shut(j)) continue;
+        if (d > 3 && (shut(y * n + nx) || shut(ny * n + x))) continue;
         const ng = gi + (d > 3 ? 1.4142 : 1);
         if (stamp[j] === gen && ng >= g[j]!) continue;
         stamp[j] = gen; g[j] = ng; from[j] = i;
@@ -106,7 +108,7 @@ export class PathFinder {
       let far = k;
       for (let j = Math.min(raw.length - 1, k + 24); j > k; j--) {
         const q = raw[j]!, qx = q % n, qy = (q - qx) / n;
-        if (this.clear(cx, cy, qx, qy)) { far = j; break; }
+        if (this.clear(cx, cy, qx, qy, pass)) { far = j; break; }
       }
       const q = raw[far]!;
       out.push(q); cx = q % n; cy = (q - cx) / n; k = far + 1;
@@ -115,14 +117,15 @@ export class PathFinder {
   }
 
   /** True when a body 0.6 wide can walk straight between two tile centres. */
-  clear(ax: number, ay: number, bx: number, by: number): boolean {
-    const n = this.n, block = this.block;
+  clear(ax: number, ay: number, bx: number, by: number, pass = 0): boolean {
+    const n = this.n, solid = this.block;
+    const shut = (i: number) => { const b = solid[i]!; return b !== 0 && b !== pass; };
     const dx = bx - ax, dy = by - ay;
     const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) * 2.5);
     for (let i = 1; i <= steps; i++) {
       const px = ax + 0.5 + (dx * i) / steps, py = ay + 0.5 + (dy * i) / steps;
       const x0 = Math.floor(px - 0.31), x1 = Math.floor(px + 0.31), y0 = Math.floor(py - 0.31), y1 = Math.floor(py + 0.31);
-      if (block[y0 * n + x0] || block[y0 * n + x1] || block[y1 * n + x0] || block[y1 * n + x1]) return false;
+      if (shut(y0 * n + x0) || shut(y0 * n + x1) || shut(y1 * n + x0) || shut(y1 * n + x1)) return false;
     }
     return true;
   }

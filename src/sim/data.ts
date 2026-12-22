@@ -9,7 +9,7 @@ export type Cost = readonly [number, number, number, number];
 export type UnitType = 'worker' | 'sword' | 'spear' | 'archer' | 'rider' | 'knight' | 'ram' | 'catapult' | 'bearer';
 export type BuildingType =
   | 'hall' | 'house' | 'store' | 'mill' | 'farm' | 'barracks' | 'range' | 'stable'
-  | 'smithy' | 'tower' | 'workshop' | 'castle' | 'beacon';
+  | 'smithy' | 'tower' | 'workshop' | 'castle' | 'fence' | 'wall' | 'gate' | 'beacon';
 
 export type UnitClass = 'civ' | 'inf' | 'arc' | 'cav' | 'siege';
 
@@ -70,6 +70,8 @@ export interface BuildingDef {
   range?: number;
   rate?: number;
   walk?: boolean;
+  /** walls are left alone until they stand in the way */
+  wall?: boolean;
   limit?: number;
 }
 
@@ -86,10 +88,13 @@ export const BUILDINGS: Record<BuildingType, BuildingDef> = {
   tower: { w: 2, hp: 1100, cost: [0, 40, 0, 110], time: 32, age: 2, sight: 10, armor: 2, pierce: 9, atk: 8, range: 8, rate: 14 },
   workshop: { w: 3, hp: 1400, cost: [0, 220, 0, 0], time: 34, age: 3, sight: 6, armor: 2, pierce: 8 },
   castle: { w: 4, hp: 3400, cost: [0, 0, 0, 500], time: 110, age: 3, pop: 12, sight: 12, armor: 5, pierce: 11, atk: 12, range: 9, rate: 8, limit: 3 },
+  fence: { w: 1, hp: 260, cost: [0, 3, 0, 0], time: 3, age: 1, sight: 2, armor: 1, pierce: 9, wall: true },
+  wall: { w: 1, hp: 1000, cost: [0, 0, 0, 5], time: 6, age: 2, sight: 2, armor: 5, pierce: 13, wall: true },
+  gate: { w: 2, hp: 1500, cost: [0, 0, 0, 30], time: 18, age: 2, sight: 5, armor: 5, pierce: 13, wall: true },
   beacon: { w: 2, hp: 1, cost: [0, 0, 0, 0], time: 0, age: 9, sight: 9, armor: 0, pierce: 0 },
 };
 export const BUILDING_TYPES = Object.keys(BUILDINGS) as BuildingType[];
-export const BUILD_MENU: BuildingType[] = ['house', 'farm', 'store', 'mill', 'barracks', 'range', 'stable', 'smithy', 'tower', 'workshop', 'castle', 'hall'];
+export const BUILD_MENU: BuildingType[] = ['house', 'farm', 'store', 'mill', 'barracks', 'range', 'stable', 'smithy', 'tower', 'workshop', 'castle', 'hall', 'fence', 'wall', 'gate'];
 
 /** Castles train every fighting unit, one step faster. */
 export const TRAINS: Partial<Record<BuildingType, UnitType[]>> = {

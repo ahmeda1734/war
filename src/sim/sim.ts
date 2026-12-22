@@ -2,7 +2,7 @@ import {
   AGE_MAX, AGE_UP, AURA, BEACON, BUILDINGS, CARRY, CHEST_GOLD, DECREES, DECREE_IDS, FACTIONS, GATHER, POP_MAX, START_RES, TECHS, TPS, TRAINS, UNITS, UNIT_TYPES,
   type BuildingType, type Cost, type DecreeId, type FactionId, type ModKey, type Mods, type Res, type TechId, type UnitClass, type UnitType,
 } from './data.ts';
-import { NODE_RES, R_TREE, T_ROAD, T_WATER, generateMap, type GameMap } from './map.ts';
+import { NODE_RES, R_TREE, T_BRIDGE, T_ROAD, T_WATER, generateMap, type GameMap } from './map.ts';
 import { PathFinder } from './path.ts';
 import { Rng } from './rng.ts';
 import { aiThink, newBrain, type Brain } from './ai.ts';
@@ -37,6 +37,8 @@ export type Command =
   | { k: 'tg'; u: number[]; t: number; q?: 1 }
   | { k: 'gt'; u: number[]; i: number; q?: 1 }
   | { k: 'bd'; u: number[]; b: BuildingType; x: number; y: number; q?: 1 }
+  /** a run of wall: along x first, then along y */
+  | { k: 'wl'; u: number[]; b: 'fence' | 'wall'; x: number; y: number; x1: number; y1: number; q?: 1 }
   | { k: 'tr'; b: number; t: UnitType; n?: number }
   | { k: 'cx'; b: number; i: number }
   | { k: 'rl'; b: number[]; x: number; y: number }
@@ -46,7 +48,9 @@ export type Command =
   | { k: 'st'; u: number[] }
   | { k: 'dl'; e: number }
   | { k: 'gv'; p: number; r: Res; n: number }
-  | { k: 'gg' };
+  | { k: 'gg' }
+  /** server only: a bot of level `l` holds the seat, 0 gives it back */
+  | { k: 'sb'; l: 0 | 1 | 2 | 3 };
 export type SimEvent = { e: string; x: number; y: number; o: number; t?: string; n?: number; id?: number };
 
 const DIAG = 0.41421;
@@ -60,13 +64,22 @@ const CLS_KEY: Record<UnitClass, [ModKey | null, ModKey | null, ModKey | null]> 
   civ: ['workHp', 'workSpeed', null], inf: ['hInf', 'sInf', 'cInf'], arc: ['hArc', 'sArc', 'cArc'], cav: ['hCav', 'sCav', 'cCav'], siege: ['hSiege', 'sSiege', 'cSiege'],
 };
 const CELL = 4;
+/** Tiles of a wall dragged from one corner to another. */
+export function wallTiles(x0: number, y0: number, x1: number, y1: number, max = 40): [number, number][] {
+  const out: [number, number][] = [], dx = x1 > x0 ? 1 : -1, dy = y1 > y0 ? 1 : -1;
+  const wide = Math.abs(x1 - x0) >= Math.abs(y1 - y0);
+  let x = x0, y = y0; out.push([x, y]);
+  if (wide) { while (x !== x1 && out.length < max) out.push([(x += dx), y]); while (y !== y1 && out.length < max) out.push([x, (y += dy)]); }
+  else { while (y !== y1 && out.length < max) out.push([x, (y += dy)]); while (x !== x1 && out.length < max) out.push([(x += dx), y]); }
+  return out;
+}
 
 // ---------------------------------------------------------------- simulation
 export class Sim {
   tick = 0;
   map: GameMap;
   n: number;
-  block: Uint8Array; // 1 where nobody can stand
+  block: Uint8Array; // 1 where nobody can stand, 2 + team in a gate only that team can pass
   bld: Int32Array; // building id on the tile, farms included
   players: Player[] = [];
   units: Unit[] = [];
@@ -180,7 +193,7 @@ export class Sim {
   /** Distinct finished building kinds of the current age. */
   ageBuildings(p: Player): number {
     const seen: BuildingType[] = [];
-    for (const b of this.buildings) if (b.o === p.id && b.done && b.t !== 'hall' && b.t !== 'house' && b.t !== 'farm' && BUILDINGS[b.t].age === p.age && !seen.includes(b.t)) seen.push(b.t);
+    for (const b of this.buildings) if (b.o === p.id && b.done && b.t !== 'hall' && b.t !== 'house' && b.t !== 'farm' && !BUILDINGS[b.t].wall && BUILDINGS[b.t].age === p.age && !seen.includes(b.t)) seen.push(b.t);
     return seen.length;
   }
 
@@ -215,16 +228,22 @@ export class Sim {
     const d = BUILDINGS[t], mhp = o >= 0 ? this.bHp(this.players[o]!, t) : d.hp;
     const b: Building = { k: 1, id: this.nextId++, t, o, x, y, w: d.w, hp: done ? mhp : Math.max(1, Math.floor(mhp / 10)), mhp, done, prog: 0, q: [], qt: 0, rx: x + d.w / 2, ry: y + d.w + 0.8, rt: -1, cd: 0, tg: 0, wk: 0, cap: 0, capBy: -1, hurt: -999, dead: false, builders: 0 };
     this.buildings.push(b); this.ents.set(b.id, b);
-    for (let j = y; j < y + d.w; j++) for (let i = x; i < x + d.w; i++) { this.bld[j * this.n + i] = b.id; if (!d.walk) this.block[j * this.n + i] = 1; }
-    if (!d.walk) for (const u of this.units) if (u.x > x - 0.2 && u.x < x + d.w + 0.2 && u.y > y - 0.2 && u.y < y + d.w + 0.2 && this.block[Math.floor(u.y) * this.n + Math.floor(u.x)]) {
+    for (let j = y; j < y + d.w; j++) for (let i = x; i < x + d.w; i++) { this.bld[j * this.n + i] = b.id; if (!d.walk) this.block[j * this.n + i] = t === 'gate' ? 2 + this.players[o]!.team : 1; }
+    if (!d.walk && t !== 'gate') for (const u of this.units) if (u.x > x - 0.2 && u.x < x + d.w + 0.2 && u.y > y - 0.2 && u.y < y + d.w + 0.2 && this.block[Math.floor(u.y) * this.n + Math.floor(u.x)]) {
       const f = this.freeNear(u.x, u.y); u.x = f.x; u.y = f.y; if (u.mv === 2) this.requestAgain(u);
     }
     return b;
   }
-  canPlace(t: BuildingType, x: number, y: number): boolean {
+  /** With a seat given, a gate may replace that player's own walls. */
+  canPlace(t: BuildingType, x: number, y: number, o = -1): boolean {
     const w = BUILDINGS[t].w, n = this.n;
     if (x < 1 || y < 1 || x + w > n - 1 || y + w > n - 1) return false;
-    for (let j = y; j < y + w; j++) for (let i = x; i < x + w; i++) { const k = j * n + i; if (this.block[k] || this.bld[k] || this.map.terrain[k] === T_WATER) return false; }
+    for (let j = y; j < y + w; j++) for (let i = x; i < x + w; i++) { 
+      const k = j * n + i;
+      if (this.map.terrain[k] === T_WATER || this.map.terrain[k] === T_BRIDGE) return false;
+      if (t === 'gate' && o >= 0 && this.bld[k]) { const b = this.ents.get(this.bld[k]!); if (b && b.k === 1 && b.o === o && BUILDINGS[b.t].wall && b.t !== 'gate') continue; }
+      if (this.block[k] || this.bld[k]) return false;
+    }
     for (const b of this.buildings) if (b.t === 'beacon' && x < b.x + 4 && x + w > b.x - 2 && y < b.y + 4 && y + w > b.y - 2) return false;
     return true;
   }
@@ -293,14 +312,33 @@ export class Sim {
         if (!Object.hasOwn(BUILDINGS, c.b) || c.b === 'beacon') return;
         const d = BUILDINGS[c.b], x = c.x | 0, y = c.y | 0;
         const us = this.own(pid, c.u).filter((u) => u.t === 'worker');
-        if (!us.length || d.age > p.age || !this.canPlace(c.b, x, y)) return;
+        if (!us.length || d.age > p.age || !this.canPlace(c.b, x, y, pid)) return;
         if (d.limit && this.buildings.filter((b) => b.o === pid && b.t === c.b).length >= d.limit) return;
         const cost = this.bCost(p, c.b);
         if (!this.can(p, cost)) return;
         this.pay(p, cost);
+        if (c.b === 'gate') for (let j = y; j < y + d.w; j++) for (let i = x; i < x + d.w; i++) { const w = this.ents.get(this.bld[j * this.n + i]!); if (w && w.k === 1) this.removeBuilding(w); }
         const b = this.addBuilding(c.b, pid, x, y, false);
         this.events.push({ e: 'place', x: x + d.w / 2, y: y + d.w / 2, o: pid, t: c.b });
         for (const u of us) { if (c.q && u.st === S.Build) { if (u.q.length < 12) u.q.push({ k: 'tg', u: [u.id], t: b.id }); } else { u.q.length = 0; this.orderBuild(u, b); } }
+        break;
+      }
+      case 'wl': {
+        if (c.b !== 'fence' && c.b !== 'wall') return;
+        const v = [c.x, c.y, c.x1, c.y1];
+        if (v.some((q) => !Number.isInteger(q) || q < 0 || q >= this.n) || BUILDINGS[c.b].age > p.age) return;
+        const us = this.own(pid, c.u).filter((u) => u.t === 'worker'), cost = this.bCost(p, c.b);
+        if (!us.length) return;
+        let first: Building | null = null;
+        for (const [x, y] of wallTiles(c.x, c.y, c.x1, c.y1)) {
+          if (!this.canPlace(c.b, x, y)) continue;
+          if (!this.can(p, cost)) break;
+          this.pay(p, cost);
+          const b = this.addBuilding(c.b, pid, x, y, false);
+          if (!first) { first = b; this.events.push({ e: 'place', x: x + 0.5, y: y + 0.5, o: pid, t: c.b }); }
+        }
+        // whoever finishes a piece walks on to the next one by himself
+        if (first) for (const u of us) { if (c.q && u.st === S.Build) { if (u.q.length < 12) u.q.push({ k: 'tg', u: [u.id], t: first.id }); } else { u.q.length = 0; this.orderBuild(u, first); } }
         break;
       }
       case 'tr': {
@@ -365,6 +403,7 @@ export class Sim {
         break;
       }
       case 'gg': this.defeat(p); break;
+      case 'sb': p.brain = c.l === 1 || c.l === 2 || c.l === 3 ? newBrain(c.l) : null; break;
     }
   }
   qCost(p: Player, q: QItem): Cost { return q.k === 'u' ? p.stat[q.id].cost : q.k === 't' ? TECHS[q.id].cost : this.ageCost(p, q.id); }
@@ -551,7 +590,7 @@ export class Sim {
       const u = this.queue[k++]!;
       if (u.dead || u.mv !== 1) continue;
       const sx = Math.floor(u.x), sy = Math.floor(u.y);
-      u.path = this.finder.find(sx, sy, u.gx0, u.gy0, u.gx1, u.gy1, u.gr);
+      u.path = this.finder.find(sx, sy, u.gx0, u.gy0, u.gx1, u.gy1, u.gr, 2 + this.players[u.o]!.team);
       budget -= this.finder.cost + 60;
       u.pi = 0; u.mv = 2;
       if (!u.path && u.ex < 0) u.mv = 0;
@@ -571,12 +610,12 @@ export class Sim {
     if (d < 1e-6) return true;
     const k = d <= step ? 1 : step / d, mx = dx * k, my = dy * k;
     u.dir = dir8(dx, dy); u.act = 1;
-    if (this.open(u.x + mx, u.y + my)) { u.x += mx; u.y += my; return true; }
-    if (Math.abs(mx) > 0.01 && this.open(u.x + (mx > 0 ? Math.min(step, Math.abs(dx)) : -Math.min(step, Math.abs(dx))), u.y)) { u.x += mx > 0 ? Math.min(step, Math.abs(dx)) : -Math.min(step, Math.abs(dx)); return true; }
-    if (Math.abs(my) > 0.01 && this.open(u.x, u.y + (my > 0 ? Math.min(step, Math.abs(dy)) : -Math.min(step, Math.abs(dy))))) { u.y += my > 0 ? Math.min(step, Math.abs(dy)) : -Math.min(step, Math.abs(dy)); return true; }
+    if (this.open(u, u.x + mx, u.y + my)) { u.x += mx; u.y += my; return true; }
+    if (Math.abs(mx) > 0.01 && this.open(u, u.x + (mx > 0 ? Math.min(step, Math.abs(dx)) : -Math.min(step, Math.abs(dx))), u.y)) { u.x += mx > 0 ? Math.min(step, Math.abs(dx)) : -Math.min(step, Math.abs(dx)); return true; }
+    if (Math.abs(my) > 0.01 && this.open(u, u.x, u.y + (my > 0 ? Math.min(step, Math.abs(dy)) : -Math.min(step, Math.abs(dy))))) { u.y += my > 0 ? Math.min(step, Math.abs(dy)) : -Math.min(step, Math.abs(dy)); return true; }
     return false;
   }
-  private open(x: number, y: number): boolean { const n = this.n, tx = Math.floor(x), ty = Math.floor(y); return tx >= 0 && ty >= 0 && tx < n && ty < n && !this.block[ty * n + tx]; }
+  private open(u: Unit, x: number, y: number): boolean { const n = this.n, tx = Math.floor(x), ty = Math.floor(y); if (!(tx >= 0 && ty >= 0 && tx < n && ty < n)) return false; const b = this.block[ty * n + tx]!; return b === 0 || b === 2 + this.players[u.o]!.team; }
 
   /** Follows the path. Returns true on arrival. */
   private follow(u: Unit): boolean {
@@ -594,7 +633,7 @@ export class Sim {
     else { u.mv = 0; return true; }
     const dx = wx - u.x, dy = wy - u.y, d = Math.sqrt(dx * dx + dy * dy);
     if (d <= step || (!last && d < 0.35)) {
-      if (last) { if (this.open(wx, wy)) { u.x = wx; u.y = wy; } u.act = 1; u.mv = 0; u.path = null; return true; }
+      if (last) { if (this.open(u, wx, wy)) { u.x = wx; u.y = wy; } u.act = 1; u.mv = 0; u.path = null; return true; }
       u.pi++;
     }
     const ok = this.stepTo(u, wx, wy, step);
@@ -641,7 +680,12 @@ export class Sim {
       case S.Move: if (this.follow(u)) { u.hx = u.x; u.hy = u.y; if (!this.nextOrder(u)) this.idle(u); } return;
       case S.AMove: {
         if ((this.tick + u.id) % 4 === 0) { const e = this.findEnemy(u, Math.max(st.range + 1.5, Math.min(st.sight, 8)), true); if (e) { this.halt(u); u.st = S.Attack; u.tg = e.id; return; } }
-        if (this.follow(u)) { u.hx = u.x; u.hy = u.y; if (!this.nextOrder(u)) this.idle(u); }
+        if (this.follow(u)) {
+          u.hx = u.x; u.hy = u.y;
+          // stopped short: break through whatever wall is in the way
+          if ((u.tx - u.x) * (u.tx - u.x) + (u.ty - u.y) * (u.ty - u.y) > 12) { const w = this.nearWall(u, 5); if (w) { u.st = S.Attack; u.tg = w.id; return; } }
+          if (!this.nextOrder(u)) this.idle(u);
+        }
         return;
       }
       case S.Attack: this.updAttack(u, p, st); return;
@@ -652,6 +696,11 @@ export class Sim {
   }
 
   // -------------------------------------------------------------- fighting
+  private nearWall(u: Unit, r: number): Building | null {
+    let best: Building | null = null, bs = r;
+    for (const b of this.buildings) if (BUILDINGS[b.t].wall && !b.dead && this.enemy(u.o, b.o)) { const d = this.distB(u.x, u.y, b) - (b.t === 'gate' ? 1 : 0); if (d < bs) { bs = d; best = b; } }
+    return best;
+  }
   findEnemy(u: Unit, r: number, buildings: boolean): Ent | null {
     const team = this.players[u.o]!.team;
     let best: Ent | null = null, bs = 1e9;
@@ -666,7 +715,7 @@ export class Sim {
     });
     if (best || !buildings) return best;
     for (const b of this.buildings) {
-      if (b.o < 0 || b.dead || this.players[b.o]!.team === team) continue;
+      if (b.o < 0 || b.dead || BUILDINGS[b.t].wall || this.players[b.o]!.team === team) continue;
       const d = this.distB(u.x, u.y, b);
       if (d > r + (u.t === 'ram' || u.t === 'catapult' ? 4 : 0)) continue;
       const s = d + (b.t === 'farm' ? 6 : BUILDINGS[b.t].atk ? -1.5 : 0);
@@ -699,7 +748,7 @@ export class Sim {
     }
     // self-chosen chases are leashed to the post
     if (u.tx === -1 && !u.am) { const hx = u.x - u.hx, hy = u.y - u.hy; if (hx * hx + hy * hy > 110) { this.orderMove(u, u.hx, u.hy, false); return; } }
-    if (e.k === 0 && dist < 3 && this.finder.clear(Math.floor(u.x), Math.floor(u.y), Math.floor(e.x), Math.floor(e.y))) {
+    if (e.k === 0 && dist < 3 && this.finder.clear(Math.floor(u.x), Math.floor(u.y), Math.floor(e.x), Math.floor(e.y), 2 + p.team)) {
       if (u.mv) this.halt(u);
       this.stepTo(u, e.x, e.y, Math.min(this.speedOf(u), Math.max(0.02, dist - st.range + 0.05)));
       return;
@@ -707,7 +756,7 @@ export class Sim {
     if (u.mv === 0 || (e.k === 0 && (this.tick + u.id) % 9 === 0 && (Math.abs(e.x - u.gx0) > 1.6 || Math.abs(e.y - u.gy0) > 1.6))) this.goEnt(u, e, d.shot ? Math.max(1, Math.floor(st.range) - 1) : 1);
     if (this.follow(u) && u.mv === 0) {
       // boxed in: look for somebody else within reach
-      if ((this.tick + u.id) % 6 === 0) { const f = this.findEnemy(u, 4, true); if (f && f.id !== u.tg) u.tg = f.id; else if (e.k === 0) this.stepTo(u, e.x, e.y, this.speedOf(u) * 0.6); }
+      if ((this.tick + u.id) % 6 === 0) { const f = this.findEnemy(u, 4, true) ?? this.nearWall(u, 5); if (f && f.id !== u.tg) { if (e.k === 1 && !u.am && f.k === 1 && u.q.length < 8) u.q.unshift({ k: 'tg', u: [u.id], t: e.id }); u.tg = f.id; } else if (e.k === 0) this.stepTo(u, e.x, e.y, this.speedOf(u) * 0.6); }
     }
   }
   private strike(u: Unit, e: Ent, st: UStat, dist: number) {
@@ -1039,7 +1088,7 @@ export class Sim {
     }
   }
   private push(u: Unit): number { return u.act === 2 ? 0 : u.act === 3 ? 0.12 : u.act === 1 ? 0.7 : 1; }
-  private nudge(u: Unit, dx: number, dy: number) { if (this.open(u.x + dx, u.y + dy)) { u.x += dx; u.y += dy; } }
+  private nudge(u: Unit, dx: number, dy: number) { if (this.open(u, u.x + dx, u.y + dy)) { u.x += dx; u.y += dy; } }
 
   /** Fingerprint of the state: clients compare it to detect a desync. */
   checksum(): number {

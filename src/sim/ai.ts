@@ -13,9 +13,10 @@ export interface Brain {
   taste: number; // -1 until rolled: which army this opponent likes
   scout: number;
   raids: number;
+  walled: number;
 }
 export function newBrain(lvl: 1 | 2 | 3): Brain {
-  return { lvl, wave: lvl === 1 ? 8 : lvl === 2 ? 11 : 14, attacking: false, target: 0, nextOrder: 0, nextBuild: 0, taste: -1, scout: 0, raids: 0 };
+  return { lvl, wave: lvl === 1 ? 8 : lvl === 2 ? 11 : 14, attacking: false, target: 0, nextOrder: 0, nextBuild: 0, taste: -1, scout: 0, raids: 0, walled: 0 };
 }
 
 const LV = {
@@ -106,7 +107,7 @@ export function aiThink(sim: Sim, p: Player) {
     for (const u of work) { if (u.st === S.Build) continue; const d = (u.x - x) * (u.x - x) + (u.y - y) * (u.y - y) + (u.ca > 5 ? 20 : 0) + (u.st === S.Idle ? -30 : 0); if (d < bd) { bd = d; b = u; } }
     return b;
   };
-  const pending = blds.filter((b) => !b.done).length;
+  const pending = blds.filter((b) => !b.done && !BUILDINGS[b.t].wall).length;
   const place = (t: BuildingType, cx: number, cy: number, r0: number, r1: number, helpers = 1, margin = 1): boolean => {
     if (BUILDINGS[t].age > p.age || !sim.can(p, sim.bCost(p, t))) return false;
     const s = findSpot(sim, t, cx, cy, r0, r1, margin);
@@ -156,6 +157,7 @@ export function aiThink(sim: Sim, p: Player) {
         else if (!cnt(second) && W > 20) did = place(second, hx, hy, 7, 16, 2);
         else if (cnt('tower') < br.lvl && p.res[3]! > 160) did = place('tower', hx, hy, 7, 12, 2);
       }
+      if (!did && !br.walled && br.lvl >= 2 && p.age >= 2 && W > 22 && cnt('tower') && p.res[3]! > 190) did = bulwark(sim, p, hx, hy, work, go);
       if (!did && p.age >= 3) {
         if (!cnt('workshop')) did = place('workshop', hx, hy, 8, 17, 2);
         else if (!cnt('castle')) did = place('castle', hx, hy, 8, 17, 4);
@@ -259,10 +261,25 @@ function towardsCentre(sim: Sim, x: number, y: number, d: number) {
   const c = sim.n / 2, dx = c - x, dy = c - y, l = Math.sqrt(dx * dx + dy * dy) || 1;
   return sim.freeNear(x + (dx / l) * d, y + (dy / l) * d);
 }
+/** A gate with a stretch of wall on both sides, facing the middle of the map. */
+function bulwark(sim: Sim, p: Player, hx: number, hy: number, work: Unit[], go: (c: Parameters<Sim['command']>[1]) => void): boolean {
+  p.brain!.walled = 1;
+  const c = sim.n / 2, dx = c - hx, dy = c - hy, l = Math.sqrt(dx * dx + dy * dy) || 1, along = Math.abs(dx) > Math.abs(dy) ? 1 : 0; // 1: the wall runs along y
+  const gx = Math.floor(hx + (dx / l) * 14), gy = Math.floor(hy + (dy / l) * 14), us = work.filter((u) => u.st !== S.Build).slice(0, 2).map((u) => u.id);
+  if (!us.length) return false;
+  for (const o of [0, 1, -1, 2, -2, 3, -3]) {
+    const x = along ? gx : gx + o, y = along ? gy + o : gy;
+    if (!sim.canPlace('gate', x, y)) continue;
+    go({ k: 'bd', u: us, b: 'gate', x, y });
+    for (const s of [-1, 1]) { const a = s < 0 ? -1 : 2, z = s < 0 ? -7 : 8; const v = (q: number) => Math.max(1, Math.min(sim.n - 2, q)); go({ k: 'wl', u: us, b: 'wall', x: along ? x : v(x + a), y: along ? v(y + a) : y, x1: along ? x : v(x + z), y1: along ? v(y + z) : y, q: 1 }); }
+    return true;
+  }
+  return false;
+}
 function pickTarget(sim: Sim, p: Player, x: number, y: number): Building | null {
   let best: Building | null = null, bs = 1e9;
   for (const b of sim.buildings) {
-    if (b.o < 0 || b.dead || sim.players[b.o]!.team === p.team || b.t === 'farm') continue;
+    if (b.o < 0 || b.dead || sim.players[b.o]!.team === p.team || b.t === 'farm' || BUILDINGS[b.t].wall) continue;
     const s = Math.sqrt(dist2(b.x, b.y, x, y)) + (b.t === 'hall' ? -8 : b.t === 'castle' ? 6 : b.t === 'house' ? 4 : 0);
     if (s < bs) { bs = s; best = b; }
   }

@@ -1,0 +1,174 @@
+import { Room, type Client } from '@colyseus/core';
+import { FACTION_IDS, MAX_PLAYERS, type FactionId } from '../sim/data.ts';
+import type { Command, Seat } from '../sim/sim.ts';
+import { COLORS, SIM_VERSION, TURN_MS, cleanName, teamsFor, type Go, type Lobby, type LobbySeat, type TeamMode, type ToServer, type Turn } from '../shared/protocol.ts';
+
+interface Slot extends LobbySeat { key: string; sid: string; gone: number }
+const BOTS = ['شمس', 'هيثم', 'البرق', 'نورس', 'الذيب', 'عنقاء', 'سيف', 'رعد'];
+const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const KINDS = new Set(['mv', 'tg', 'gt', 'bd', 'tr', 'cx', 'rl', 'rs', 'ag', 'dc', 'st', 'dl', 'gv', 'gg']);
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const code = () => Array.from({ length: 5 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
+
+/**
+ * Lobby plus relay. While playing it collects orders, stamps them into turns ten times a
+ * second and sends the same turn to everybody. It keeps the whole list, so whoever comes
+ * back replays it and is in the same battle again.
+ */
+export class WarRoom extends Room {
+  override maxClients = 16;
+  override autoDispose = false;
+  override patchRate = null;
+  override maxMessagesPerSecond = 60;
+  static readonly BOT_AFTER = 20_000;
+  private slots: Slot[] = [];
+  private host = '';
+  private mode: TeamMode = 'ffa';
+  private speed = 1;
+  private started = false;
+  private paused = false;
+  private seed = 0;
+  private seats: Seat[] = [];
+  private turn = 0;
+  private log: Turn[] = [];
+  private pend: [number, Command][] = [];
+  private count = new Map<number, number>();
+  private hashes = new Map<number, Map<number, number>>();
+  private empty = Date.now();
+  private next = 0;
+
+  override onCreate() {
+    this.roomId = code();
+    this.onMessage('set', (c, m: ToServer) => this.set(c, m));
+    this.onMessage('c', (c, m: Command) => this.order(c, m));
+    this.onMessage('h', (c, m: [number, number]) => this.hash(c, m));
+    this.onMessage('say', (c, s: string) => { const i = this.at(c); const t = typeof s === 'string' ? s.replace(/[\u0000-\u001f<>]/g, '').slice(0, 90).trim() : ''; if (i >= 0 && t) this.broadcast('say', [i, t]); });
+    this.onMessage('pg', (c, m: [number, number]) => {
+      const i = this.at(c); if (i < 0 || !Array.isArray(m) || !num(m[0]) || !num(m[1])) return;
+      const team = this.seats[i]?.team; for (const o of this.clients) { const j = this.at(o); if (j >= 0 && this.seats[j]?.team === team) o.send('pg', [i, m[0], m[1]]); }
+    });
+    this.clock.setInterval(() => this.chores(), 1000);
+  }
+  override onAuth(_c: Client, o: { v?: unknown }) { if (o?.v !== SIM_VERSION) throw new Error('version'); return true; }
+
+  override onJoin(c: Client, o: { name?: unknown; key?: unknown; faction?: unknown }) {
+    const key = typeof o?.key === 'string' ? o.key.slice(0, 64) : c.sessionId;
+    let s = this.slots.find((q) => q.key === key && !q.ai);
+    if (s) {
+      const old = this.clients.find((q) => q.sessionId === s!.sid && q !== c);
+      s.sid = c.sessionId; s.on = true;
+      if (old) old.leave(4002);
+      if (this.started && s.gone < 0) this.pend.push([this.slots.indexOf(s), { k: 'sb', l: 0 }]);
+      s.gone = 0;
+    } else if (!this.started) {
+      if (this.slots.length >= MAX_PLAYERS) { const b = this.slots.findLastIndex((q) => q.ai > 0); if (b >= 0) this.slots.splice(b, 1); }
+      if (this.slots.length < MAX_PLAYERS) {
+        s = { name: cleanName(o?.name), team: 0, faction: FACTION_IDS.includes(o?.faction as FactionId) ? (o.faction as FactionId) : 'palm', color: this.freeColor(), ai: 0, ready: false, on: true, key, sid: c.sessionId, gone: 0 };
+        const firstBot = this.slots.findIndex((q) => q.ai > 0);
+        if (firstBot < 0) this.slots.push(s); else this.slots.splice(firstBot, 0, s);
+        this.teams();
+      }
+    }
+    if (!this.host && s) this.host = key;
+    if (this.started) c.send('go', this.go(s ? this.slots.indexOf(s) : -1));
+    this.lobby();
+  }
+  override onDrop(c: Client) { this.gone(c); }
+  override onLeave(c: Client) { this.gone(c); }
+  private gone(c: Client) {
+    const i = this.at(c); if (i < 0) return;
+    const s = this.slots[i]!;
+    s.on = false; s.sid = ''; s.gone = Date.now(); s.ready = false;
+    if (!this.started) { if (this.host === s.key) this.host = this.slots.find((q) => q.on)?.key ?? s.key; }
+    else if (this.host === s.key) this.host = this.slots.find((q) => q.on)?.key ?? s.key;
+    this.lobby();
+  }
+
+  private at(c: Client): number { return this.slots.findIndex((s) => s.sid === c.sessionId && !s.ai); }
+  private freeColor(): number { for (let i = 0; i < COLORS.length; i++) if (!this.slots.some((s) => s.color === i)) return i; return 0; }
+  private teams() { const t = teamsFor(this.mode, this.slots); this.slots.forEach((s, i) => { s.team = t[i]!; }); }
+  private lobby() {
+    const seats: LobbySeat[] = this.slots.map(({ name, team, faction, color, ai, ready, on }) => ({ name, team, faction, color, ai, ready, on }));
+    const base: Omit<Lobby, 'you'> = { code: this.roomId, seats, host: this.slots.findIndex((s) => s.key === this.host), mode: this.mode, started: this.started, speed: this.speed };
+    for (const c of this.clients) c.send('lobby', { ...base, you: this.at(c) });
+  }
+  private set(c: Client, m: ToServer) {
+    if (!m || typeof m !== 'object') return;
+    const i = this.at(c), me = this.slots[i]; if (!me) return;
+    const boss = me.key === this.host;
+    if (m.m === 'pause') { if (!this.started || !boss) return; this.paused = !!m.on; this.next = 0; this.broadcast('pz', [this.paused, i]); return; }
+    if (this.started) return;
+    if (m.m === 'me') {
+      if (m.name !== undefined) me.name = cleanName(m.name);
+      if (m.faction && FACTION_IDS.includes(m.faction)) me.faction = m.faction;
+      if (num(m.color) && COLORS[m.color] && !this.slots.some((s) => s.color === m.color)) me.color = m.color;
+      if (num(m.team) && Number.isInteger(m.team) && m.team >= 0 && m.team < MAX_PLAYERS) me.team = m.team;
+      if (typeof m.ready === 'boolean') me.ready = m.ready;
+    } else if (boss) {
+      const b = num((m as { i?: number }).i) ? this.slots[(m as { i: number }).i] : undefined;
+      if (m.m === 'mode' && ['ffa', 'teams', 'coop'].includes(m.mode)) { this.mode = m.mode; this.teams(); }
+      else if (m.m === 'speed' && [1, 1.5].includes(m.speed)) this.speed = m.speed;
+      else if (m.m === 'kick' && b && b !== me) { const o = this.clients.find((q) => q.sessionId === b.sid); this.slots.splice(m.i, 1); this.teams(); o?.leave(4001); }
+      else if (m.m === 'bot') {
+        if (m.op === 'add' && this.slots.length < MAX_PLAYERS) { const name = BOTS.find((n) => !this.slots.some((s) => s.name === n)) ?? 'آلي'; this.slots.push({ name, team: 0, faction: FACTION_IDS[Math.floor(Math.random() * FACTION_IDS.length)]!, color: this.freeColor(), ai: 2, ready: true, on: true, key: '', sid: '', gone: 0 }); this.teams(); }
+        else if (b?.ai) {
+          if (m.op === 'del') { this.slots.splice(m.i!, 1); this.teams(); }
+          else if (m.op === 'lvl') b.ai = ((b.ai % 3) + 1) as 1 | 2 | 3;
+          else if (m.op === 'team') b.team = (b.team + 1) % Math.max(2, this.slots.length);
+          else if (m.op === 'faction') b.faction = FACTION_IDS[(FACTION_IDS.indexOf(b.faction) + 1) % FACTION_IDS.length]!;
+        }
+      } else if (m.m === 'start') this.begin();
+    }
+    this.lobby();
+  }
+
+  // ------------------------------------------------------------------ playing
+  private begin() {
+    this.slots = this.slots.filter((s) => s.ai || s.on);
+    if (this.slots.length < 2 || new Set(this.slots.map((s) => s.team)).size < 2) return;
+    this.seed = 1 + Math.floor(Math.random() * 2 ** 30);
+    this.seats = this.slots.map(({ name, team, faction, color, ai }) => ({ name, team, faction, color, ai }));
+    this.started = true; this.turn = 0; this.log = []; this.pend = []; this.next = 0;
+    for (const c of this.clients) c.send('go', this.go(this.at(c)));
+    this.setSimulationInterval(() => this.beat(), 20);
+  }
+  private go(you: number): Go { return { seed: this.seed, seats: this.seats, you, turn: this.turn, log: this.log.filter((t) => t[1]), speed: this.speed, paused: this.paused }; }
+  private beat() {
+    if (this.paused) return;
+    const now = performance.now(), gap = TURN_MS / this.speed;
+    if (!this.next) this.next = now + gap;
+    if (now < this.next) return;
+    this.next = Math.max(this.next + gap, now - gap * 3);
+    const t: Turn = this.pend.length ? [this.turn, this.pend] : [this.turn];
+    if (this.pend.length) { this.log.push(t); this.pend = []; }
+    this.turn++; this.count.clear();
+    this.broadcast('t', t);
+  }
+  private order(c: Client, m: Command) {
+    if (!this.started || !m || typeof m !== 'object' || !KINDS.has(m.k)) return;
+    const i = this.at(c); if (i < 0) return;
+    const n = (this.count.get(i) ?? 0) + 1; this.count.set(i, n);
+    if (n > 24) return;
+    const u = (m as { u?: unknown }).u;
+    if (u !== undefined && (!Array.isArray(u) || u.length > 200 || !u.every(num))) return;
+    if (JSON.stringify(m).length > 2600) return;
+    this.pend.push([i, m]);
+  }
+  private hash(c: Client, m: [number, number]) {
+    const i = this.at(c); if (i < 0 || !Array.isArray(m) || !num(m[0]) || !num(m[1]) || m[0] > this.turn + 1) return;
+    let h = this.hashes.get(m[0]); if (!h) { this.hashes.set(m[0], (h = new Map())); if (this.hashes.size > 12) this.hashes.delete(this.hashes.keys().next().value!); }
+    h.set(i, m[1]);
+    if (h.size < 2) return;
+    // the majority is right; whoever differs replays the log from the start
+    const votes = new Map<number, number>(); for (const v of h.values()) votes.set(v, (votes.get(v) ?? 0) + 1);
+    if (votes.size === 1) return;
+    const best = [...votes].sort((a, b) => b[1] - a[1])[0]!;
+    if (m[1] !== best[0]) { console.warn(`[${this.roomId}] seat ${i} differs at turn ${m[0]}`); c.send('ds', m[0]); c.send('go', this.go(i)); }
+  }
+  private chores() {
+    const now = Date.now();
+    if (this.started) this.slots.forEach((s, i) => { if (!s.ai && !s.on && s.gone > 0 && now - s.gone > WarRoom.BOT_AFTER) { s.gone = -1; this.pend.push([i, { k: 'sb', l: 2 }]); this.lobby(); } });
+    else { const k = this.slots.length; this.slots = this.slots.filter((s) => s.ai || s.on || now - s.gone < 45_000); if (k !== this.slots.length) { this.teams(); if (!this.slots.some((s) => s.key === this.host)) this.host = this.slots.find((s) => s.on)?.key ?? ''; this.lobby(); } }
+    if (this.clients.length) this.empty = now; else if (now - this.empty > (this.started ? 180_000 : 90_000)) void this.disconnect();
+  }
+}

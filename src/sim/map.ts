@@ -1,7 +1,7 @@
 import { Rng, fbm, hash2, noise2 } from './rng.ts';
 import { RES_AMOUNT } from './data.ts';
 
-export const T_WATER = 0, T_SAND = 1, T_GRASS = 2, T_LUSH = 3, T_DIRT = 4, T_ROAD = 5;
+export const T_WATER = 0, T_SAND = 1, T_GRASS = 2, T_LUSH = 3, T_DIRT = 4, T_ROAD = 5, T_BRIDGE = 6;
 export const R_NONE = 0, R_BERRY = 1, R_TREE = 2, R_GOLD = 3, R_STONE = 4;
 /** resource node type -> carried resource */
 export const NODE_RES = [0, 0, 1, 2, 3] as const;
@@ -14,6 +14,8 @@ export interface GameMap {
   starts: { x: number; y: number }[]; // hall top-left tile, by seat order
   beacons: { x: number; y: number }[];
   chests: { x: number; y: number }[];
+  /** three tiles wide, `len` long, along x (ax 0) or y (ax 1) from the top-left tile */
+  bridges: { x: number; y: number; len: number; ax: 0 | 1 }[];
   seed: number;
 }
 
@@ -64,15 +66,41 @@ export function generateMap(seed: number, players: number): GameMap {
     const m = fbm(x / 13, y / 13, s2, 3);
     const d2 = startDist2(x, y);
     const cd = (x - c) * (x - c) + (y - c) * (y - c);
-    const guard = Math.max(0, 1 - d2 / 420) * 0.5 + Math.max(0, 1 - cd / 150) * 0.4;
+    const guard = Math.max(0, 1 - d2 / 420) * 0.5 + Math.max(0, 1 - cd / 520) * 0.5;
     const v = h + guard;
     let t = T_GRASS;
-    if (v < 0.33) t = T_WATER;
-    else if (v < 0.365) t = T_SAND;
+    if (v < 0.285) t = T_WATER;
+    else if (v < 0.325) t = T_SAND;
     else if (m > 0.6) t = T_LUSH;
     else if (m < 0.36) t = T_DIRT;
     terrain[at(x, y)] = t;
   }
+
+  // --- a river flows round an island in the middle and out between the seats
+  const river = new Uint8Array(n * n);
+  const s5 = rng.int(1e6);
+  const flow = (px: number, py: number, w: number) => {
+    for (let y = Math.floor(py) - 5; y <= py + 5; y++) for (let x = Math.floor(px) - 5; x <= px + 5; x++) {
+      if (!inside(x, y)) continue;
+      const d = (x + 0.5 - px) * (x + 0.5 - px) + (y + 0.5 - py) * (y + 0.5 - py), i = at(x, y);
+      if (d > (w + 1.5) * (w + 1.5) || startDist2(x, y) < 11 * 11) continue;
+      if (d <= w * w) { terrain[i] = T_WATER; river[i] = 1; } else if (terrain[i] !== T_WATER) terrain[i] = T_SAND;
+    }
+  };
+  const isle = players > 4 ? 11.5 : 10;
+  for (let k = 0; k < 192; k++) { // a circle in 48 literal steps, blended in between
+    const a = Math.floor(k / 4), f = (k % 4) / 4, cx = cos48(a) * (1 - f) + cos48(a + 1) * f, cy = sin48(a) * (1 - f) + sin48(a + 1) * f;
+    const r = isle + (noise2(cx * 2 + 9, cy * 2 + 9, s5) - 0.5) * 2.6;
+    flow(c + cx * r, c + cy * r, 2.1);
+  }
+  const arms = [spin + Math.floor(24 / players), spin + Math.floor(((Math.floor(players / 2) + 0.5) * 48) / players)];
+  arms.forEach((a, k) => {
+    const cx = cos48(a), cy = sin48(a), ox = cos48(a + 12), oy = sin48(a + 12), side = players > 4 ? 7 : 8;
+    for (let r = isle; r < c * 1.5; r += 0.5) {
+      const t = Math.min(1, (r - isle) / 11), off = side * t * t * (3 - 2 * t) + (noise2(r / 7, k * 5 + 1, s5) - 0.5) * 6 * t;
+      flow(c + cx * r + ox * off, c + cy * r + oy * off, 1.9 + noise2(r / 5, k * 5 + 3, s5) * 1.2);
+    }
+  });
 
   // --- forests: noise blobs away from the seats
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
@@ -81,7 +109,7 @@ export function generateMap(seed: number, players: number): GameMap {
     const d2 = startDist2(x, y);
     if (d2 < 15 * 15) continue;
     const cd = (x - c) * (x - c) + (y - c) * (y - c);
-    if (cd < 90) continue;
+    if (cd < 60) continue;
     const f = fbm(x / 9, y / 9, s3, 2);
     const edge = Math.min(x, y, n - 1 - x, n - 1 - y);
     const lim = edge < 2 ? 0.36 : edge < 4 ? 0.5 : 0.635;
@@ -106,6 +134,7 @@ export function generateMap(seed: number, players: number): GameMap {
         const x = cx + dx, y = cy + dy;
         if (!inside(x, y, 1)) continue;
         const i = at(x, y);
+        if (river[i]) continue;
         if (terrain[i] === T_WATER) terrain[i] = T_SAND;
         if (resType[i] === R_TREE) { resType[i] = 0; resAmt[i] = 0; }
         if (put(x, y, type)) left--;
@@ -118,6 +147,7 @@ export function generateMap(seed: number, players: number): GameMap {
       const k = at(x, y);
       resType[k] = 0; resAmt[k] = 0;
       if (terrain[k] === T_WATER || terrain[k] === T_SAND) terrain[k] = T_GRASS;
+      river[k] = 0;
     }
     // bearings measured from the direction of the map centre, so nobody's gold sits behind the enemy
     const face = angles[i]! + 24;
@@ -160,39 +190,100 @@ export function generateMap(seed: number, players: number): GameMap {
       const k = at(x, y);
       resType[k] = 0; resAmt[k] = 0;
       if (terrain[k] === T_WATER) terrain[k] = T_SAND;
+      river[k] = 0;
       if (d < 7) terrain[k] = T_ROAD;
     }
 
-  // --- roads: guarantee that everyone can reach everyone
+  // --- roads: everyone can reach everyone, over stone bridges where the river is in the way
+  const bridges: GameMap['bridges'] = [];
+  const pave = (px: number, py: number, force = false) => {
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const d = dx * dx + dy * dy;
+      if (d > 4) continue;
+      const x = Math.floor(px) + dx, y = Math.floor(py) + dy;
+      if (!inside(x, y, 1)) continue;
+      const i = at(x, y);
+      if (terrain[i] === T_BRIDGE || (river[i] && !force)) continue;
+      if (resType[i] === R_TREE) { resType[i] = 0; resAmt[i] = 0; }
+      if (terrain[i] === T_WATER) { terrain[i] = T_SAND; river[i] = 0; }
+      if (d <= 1 && !resType[i]) terrain[i] = T_ROAD;
+    }
+  };
+  const lane = (x0: number, y0: number, x1: number, y1: number, force = false) => {
+    const steps = Math.floor(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 1.5) + 1;
+    for (let k = 0; k <= steps; k++) pave(x0 + ((x1 - x0) * k) / steps, y0 + ((y1 - y0) * k) / steps, force);
+  };
+  const wet = (x: number, y: number) => inside(x, y, 1) && terrain[at(x, y)] === T_WATER;
+  /** The shortest straight crossing near a point. */
+  const span = (cx: number, cy: number): GameMap['bridges'][0] | null => {
+    let best: GameMap['bridges'][0] | null = null, bs = 1e9;
+    for (let oy = -4; oy <= 4; oy++) for (let ox = -4; ox <= 4; ox++) for (const ax of [0, 1] as const) {
+      const mx = cx + ox, my = cy + oy;
+      if (!wet(mx, my)) continue;
+      const any = (q: number) => { for (let j = -1; j <= 1; j++) if (ax ? wet(mx + j, my + q) : wet(mx + q, my + j)) return true; return false; };
+      let a = 0, b = 0;
+      while (a > -12 && any(a - 1)) a--;
+      while (b < 12 && any(b + 1)) b++;
+      a--; b++;
+      const x = ax ? mx - 1 : mx + a, y = ax ? my + a : my - 1, len = b - a + 1;
+      if (len > 13 || !inside(x, y, 3) || !inside(ax ? x + 2 : x + len - 1, ax ? y + len - 1 : y + 2, 3)) continue;
+      const sc = len + Math.sqrt(ox * ox + oy * oy) * 0.5;
+      if (sc < bs) { bs = sc; best = { x, y, len, ax }; }
+    }
+    if (!best) return null;
+    for (let q = 0; q < best.len; q++) for (let j = 0; j < 3; j++) { const i = at(best.ax ? best.x + j : best.x + q, best.ax ? best.y + q : best.y + j); terrain[i] = T_BRIDGE; resType[i] = 0; resAmt[i] = 0; }
+    bridges.push(best);
+    return best;
+  };
+  const ends = (b: GameMap['bridges'][0]) => (b.ax ? [b.x + 1.5, b.y - 0.8, b.x + 1.5, b.y + b.len + 0.8] : [b.x - 0.8, b.y + 1.5, b.x + b.len + 0.8, b.y + 1.5]);
+  const far2 = (ax: number, ay: number, bx: number, by: number) => (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
+  const cross = (ix: number, iy: number, ox: number, oy: number) => {
+    const mx = (ix + ox) / 2, my = (iy + oy) / 2;
+    let b: GameMap['bridges'][0] | null = null;
+    for (const q of bridges) if (far2(q.ax ? q.x + 1.5 : q.x + q.len / 2, q.ax ? q.y + q.len / 2 : q.y + 1.5, mx, my) < 81) { b = q; break; }
+    b ??= span(Math.floor(mx), Math.floor(my));
+    if (!b) { lane(ix, iy, ox, oy, true); return; }
+    const e = ends(b), same = far2(ix, iy, e[0]!, e[1]!) + far2(ox, oy, e[2]!, e[3]!) <= far2(ix, iy, e[2]!, e[3]!) + far2(ox, oy, e[0]!, e[1]!);
+    lane(ix, iy, e[same ? 0 : 2]!, e[same ? 1 : 3]!); lane(ox, oy, e[same ? 2 : 0]!, e[same ? 3 : 1]!);
+  };
   const road = (x0: number, y0: number, x1: number, y1: number, salt: number) => {
     const steps = Math.floor(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 1.5) + 1;
+    let ix = x0, iy = y0, inW = false;
     for (let k = 0; k <= steps; k++) {
       const t = k / steps, bend = (noise2(t * 5, salt, s2) - 0.5) * 10 * (4 * t * (1 - t));
-      const px = x0 + (x1 - x0) * t + bend, py = y0 + (y1 - y0) * t - bend;
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-        const d = dx * dx + dy * dy;
-        if (d > 4) continue;
-        const x = Math.floor(px) + dx, y = Math.floor(py) + dy;
-        if (!inside(x, y, 1)) continue;
-        const i = at(x, y);
-        if (resType[i] === R_TREE) { resType[i] = 0; resAmt[i] = 0; }
-        if (terrain[i] === T_WATER) terrain[i] = T_SAND;
-        if (d <= 1 && !resType[i]) terrain[i] = T_ROAD;
-      }
+      const px = x0 + (x1 - x0) * t + bend, py = y0 + (y1 - y0) * t - bend, fx = Math.floor(px), fy = Math.floor(py);
+      const w = inside(fx, fy, 1) && river[at(fx, fy)] === 1;
+      if (w) { inW = true; continue; }
+      if (inW) { inW = false; cross(ix, iy, px, py); }
+      ix = px; iy = py;
+      pave(px, py);
     }
   };
   starts.forEach((s, i) => road(s.x + 2, s.y + 2, c, c, i + 3));
   for (let i = 1; i < beacons.length; i++) road(beacons[i]!.x + 1, beacons[i]!.y + 1, c, c, i + 31);
+  // two more crossings far from the island, so an army can go round
+  arms.forEach((a, k) => {
+    const cx = cos48(a), cy = sin48(a), ox = cos48(a + 12), oy = sin48(a + 12), r = c * (players > 4 ? 0.62 : 0.74);
+    let q = -1;
+    for (let o = 0; o < 16 && q < 0; o++) if (wet(Math.floor(c + cx * r + ox * o), Math.floor(c + cy * r + oy * o))) q = o;
+    if (q >= 0) { const bx = c + cx * r + ox * q, by = c + cy * r + oy * q; cross(bx - ox * 5, by - oy * 5, bx + ox * 7, by + oy * 7); }
+    void k;
+  });
+  // proof that nobody is cut off; a ford is dug if the bridges missed
+  const reach = new Uint8Array(n * n), todo = [at(starts[0]!.x + 2, starts[0]!.y + 2)];
+  reach[todo[0]!] = 1;
+  while (todo.length) { const i = todo.pop()!, x = i % n; for (const j of [x > 0 ? i - 1 : -1, x < n - 1 ? i + 1 : -1, i - n, i + n]) if (j >= 0 && j < n * n && !reach[j] && terrain[j] !== T_WATER && !resType[j]) { reach[j] = 1; todo.push(j); } }
+  for (const q of [...starts.map((s) => ({ x: s.x + 2, y: s.y + 2 })), ...beacons.map((b) => ({ x: b.x + 1, y: b.y + 1 }))]) if (!reach[at(q.x, q.y)]) { lane(q.x, q.y, c, c, true); lane(starts[0]!.x + 2, starts[0]!.y + 2, c, c, true); }
 
   // --- chests reward scouting
   const chests: { x: number; y: number }[] = [];
   for (let tries = 0; tries < 900 && chests.length < players * 3 + 2; tries++) {
     const x = 4 + rng.int(n - 8), y = 4 + rng.int(n - 8), i = at(x, y);
-    if (terrain[i] === T_WATER || resType[i] || startDist2(x, y) < 17 * 17) continue;
+    if (terrain[i] === T_WATER || terrain[i] === T_BRIDGE || resType[i] || !reach[i] || startDist2(x, y) < 17 * 17) continue;
     if (chests.some((q) => (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y) < 100)) continue;
     let open = 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!resType[at(x + dx, y + dy)] && terrain[at(x + dx, y + dy)] !== T_WATER) open++;
     if (open > 5) chests.push({ x, y });
   }
-  return { n, terrain, resType, resAmt, starts, beacons, chests, seed };
+  return { n, terrain, resType, resAmt, starts, beacons, chests, bridges, seed };
 }
