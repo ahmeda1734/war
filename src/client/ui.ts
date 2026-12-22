@@ -29,7 +29,7 @@ export function materials() {
   });
   const parch = mk(384, 384, (g) => {
     g.fillStyle = '#dcc49b'; g.fillRect(0, 0, 384, 384);
-    for (let i = 0; i < 130; i++) { const r = rr(14, 70), x = rnd() * 384, y = rnd() * 384; for (const ox of [0, 384, -384]) for (const oy of [0, 384, -384]) { const q = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); const c = rnd() > 0.5 ? '255,244,214' : '150,108,58'; q.addColorStop(0, `rgba(${c},.10)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2); } }
+    for (let i = 0; i < 130; i++) { const r = rr(14, 70), x = rnd() * 384, y = rnd() * 384, c = rnd() > 0.5 ? '255,244,214' : '150,108,58'; for (const ox of [0, 384, -384]) for (const oy of [0, 384, -384]) { const q = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); q.addColorStop(0, `rgba(${c},.10)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2); } }
     for (let i = 0; i < 900; i++) { g.strokeStyle = `rgba(92,58,26,${rr(0.03, 0.13)})`; g.lineWidth = rr(0.5, 1.2); const x = rnd() * 384, y = rnd() * 384; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rr(-9, 9), y + rr(-3, 3)); g.stroke(); }
   });
   const st = document.documentElement.style; st.setProperty('--wood', wood('#5b3c22', '#2b1a0d', '#94683c')); st.setProperty('--wood2', wood('#40291a', '#1d110a', '#6f4b2c')); st.setProperty('--parch', parch);

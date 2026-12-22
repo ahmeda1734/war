@@ -6,7 +6,7 @@ import type { Command, Seat } from '../sim/sim.ts';
 export const ROOM = 'war';
 export const TURN_MS = 100;
 /** Raise it whenever the simulation changes: old saves and open tabs must not mix with new code. */
-export const SIM_VERSION = 2;
+export const SIM_VERSION = 3;
 export const COLORS = ['#2f63c0', '#b8322c', '#dba520', '#2f8f5b', '#7f4fb0', '#d86f22', '#c9588f', '#2b9aa6'];
 
 export interface LobbySeat { name: string; team: number; faction: FactionId; color: number; ai: 0 | 1 | 2 | 3; ready: boolean; on: boolean }

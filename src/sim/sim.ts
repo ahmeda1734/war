@@ -133,6 +133,8 @@ export class Sim {
       const sc = this.spawnAt(p, 'rider', st.x + 2, st.y - 0.8);
       sc.dir = towards;
       hall.rx = st.x + 2; hall.ry = st.y + 5.5;
+      // a person's first workers go to the berries by themselves until told otherwise
+      if (!p.ai) { const f = this.findNode(st.x + 2, st.y + 2, 1, 12); if (f >= 0) { hall.rt = f; hall.rx = (f % this.n) + 0.5; hall.ry = Math.floor(f / this.n) + 0.5; } }
       p.ax = st.x + 2; p.ay = st.y + 2;
     });
     this.map.chests.forEach((c) => this.chests.push({ x: c.x + 0.5, y: c.y + 0.5, id: this.nextId++ }));
@@ -937,7 +939,7 @@ export class Sim {
     }
     if (u.rt >= 0 && u.rk) { const f = this.findNode((u.rt % this.n) + 0.5, Math.floor(u.rt / this.n) + 0.5, u.rk, 10); if (f >= 0) { this.orderGather(u, f); return; } }
     const f = this.findNode(u.x, u.y, R_TREE, 9);
-    if (f >= 0 && u.rk) { this.orderGather(u, f); return; }
+    if (f >= 0) { this.orderGather(u, f); return; }
     this.idle(u);
   }
 

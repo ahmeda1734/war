@@ -137,7 +137,7 @@ export class Play {
   /** Dragging with a wall in hand stretches it. */
   stretch(x: number, y: number) { const p = this.placing, n = this.sim.n; if (!p) return; p.x1 = Math.max(1, Math.min(n - 2, Math.floor(x))); p.y1 = Math.max(1, Math.min(n - 2, Math.floor(y))); }
   tiles(): [number, number][] { const p = this.placing; return p ? wallTiles(p.x, p.y, p.x1 ?? p.x, p.y1 ?? p.y) : []; }
-  private nudge() { const p = this.placing!, x0 = p.x, y0 = p.y; for (let r = 1; r < 9; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; p.x = x0 + i; p.y = y0 + j; if (this.canPlace()) return; } p.x = x0; p.y = y0; }
+  private nudge() { const p = this.placing!, x0 = p.x, y0 = p.y; for (let r = 1; r < 9; r++) for (let j = r; j >= -r; j--) for (let i = r; i >= -r; i--) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; p.x = x0 + i; p.y = y0 + j; if (this.canPlace()) return; } p.x = x0; p.y = y0; }
   canPlace(): boolean { const p = this.placing; if (!p) return false; const w = BUILDINGS[p.b].w; for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) if (!this.fog.knows(p.x + i, p.y + j)) return false; return this.sim.canPlace(p.b, p.x, p.y, this.me); }
   place(keep = false): boolean {
     const p = this.placing, me = this.player; if (!p || !me) return false;

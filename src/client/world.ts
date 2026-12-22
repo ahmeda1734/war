@@ -47,6 +47,7 @@ export class World extends Phaser.Scene {
   private fixed: Phaser.GameObjects.GameObject[] = [];
   private under!: Phaser.GameObjects.Graphics;
   private over!: Phaser.GameObjects.Graphics;
+  private plan!: Phaser.GameObjects.Graphics;
   private halos = new Map<number, Img>();
   private shotImg = new Map<object, { a: Img; s: Img }>();
   private ghosts: Img[] = [];
@@ -64,7 +65,7 @@ export class World extends Phaser.Scene {
   preload() { this.load.on('progress', (v: number) => this.onProgress(v)); loadArt(this, this.pages); }
   create() {
     indexArt(this, this.pages); makeTextures(this);
-    this.under = this.add.graphics().setDepth(FLOOR); this.over = this.add.graphics().setDepth(OVER + 900);
+    this.under = this.add.graphics().setDepth(FLOOR); this.over = this.add.graphics().setDepth(OVER + 900); this.plan = this.add.graphics().setDepth(OVER - 150);
     const mk = (tex: string, o: Phaser.Types.GameObjects.Particles.ParticleEmitterConfig, d = OVER) => this.add.particles(0, 0, tex, { emitting: false, ...o }).setDepth(d);
     this.em = {
       smoke: mk('puff', { lifespan: { min: 1600, max: 2800 }, speedY: { min: -34, max: -18 }, speedX: { min: 4, max: 16 }, scale: { start: 0.16, end: 0.7 }, alpha: { start: 0.5, end: 0 }, tint: [0x8d8880, 0xa8a29a, 0x6f6a64] }),
@@ -100,7 +101,7 @@ export class World extends Phaser.Scene {
     this.uv.clear(); this.bv.clear(); this.live.clear(); this.halos.clear(); this.shotImg.clear(); this.chestImg.clear(); this.cells.clear(); this.byTile.clear(); this.flagImg = null;
     this.ghosts = []; this.marks = []; this.corpses = []; this.floats = []; this.pings = []; this.range = '';
     for (const f of this.fixed) f.destroy(); this.fixed = []; for (const e of Object.values(this.em)) e.killAll();
-    this.under.clear(); this.over.clear(); this.ground?.destroy(); this.ground = null; this.match = null; this.play = null; this.goal = null;
+    this.under.clear(); this.over.clear(); this.plan.clear(); this.ground?.destroy(); this.ground = null; this.match = null; this.play = null; this.goal = null;
   }
   private take(): Img { const i = this.pool.pop() ?? this.add.image(0, 0, 'soft'); return i.setVisible(true).setActive(true); }
   private give(i: Img) { i.setVisible(false).setActive(false).clearTint().setAlpha(1).setScale(1).setRotation(0).setFlipX(false).setTintMode(Phaser.TintModes.MULTIPLY); if (i.isCropped) i.setCrop(); this.pool.push(i); }
@@ -187,7 +188,7 @@ export class World extends Phaser.Scene {
     cam.setZoom(this.zoom * this.dpr); cam.centerOn(this.cx + (Math.random() - 0.5) * s2, this.cy + (Math.random() - 0.5) * s2);
     const v = this.view();
     this.stills(v);
-    this.under.clear(); this.over.clear();
+    this.under.clear(); this.over.clear(); this.plan.clear();
     this.drawBuildings(sim, v, now); this.drawUnits(sim, v, now, dt); this.drawShots(sim); this.drawExtras(sim, v, now, dt); this.drawPlacing(now);
     this.heat = Math.max(0, this.heat - dt / 9000);
     this.onFrame(dt);
@@ -291,7 +292,7 @@ export class World extends Phaser.Scene {
   private seesB(x: number, y: number, w: number): boolean { for (const [i, j] of [[0, 0], [w - 1, 0], [0, w - 1], [w - 1, w - 1]] as const) if (this.fog.sees(x + i, y + j)) return true; return false; }
   private diamond(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, c: number, t: number, a: number, fill = -1) {
     const p = [wx(x, y), wy(x, y), wx(x + w, y), wy(x + w, y), wx(x + w, y + w), wy(x + w, y + w), wx(x, y + w), wy(x, y + w)] as const;
-    if (fill >= 0) { g.fillStyle(fill, a * 0.4); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.lineTo(p[4], p[5]); g.lineTo(p[6], p[7]); g.closePath(); g.fillPath(); }
+    if (fill >= 0) { g.fillStyle(fill, a * 0.55); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.lineTo(p[4], p[5]); g.lineTo(p[6], p[7]); g.closePath(); g.fillPath(); }
     if (t) { g.lineStyle(t, c, a); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.lineTo(p[4], p[5]); g.lineTo(p[6], p[7]); g.closePath(); g.strokePath(); }
   }
   private range2(b: Building) { const d = BUILDINGS[b.t]; if (!d.range || !b.done || b.o < 0) return; const r = d.range + b.w / 2 + (this.match!.sim.players[b.o]!.mods.range ?? 0), X = wx(b.x + b.w / 2, b.y + b.w / 2), Y = wy(b.x + b.w / 2, b.y + b.w / 2); this.under.lineStyle(2, 0xf6ecd2, 0.35).strokeEllipse(X, Y, r * HW * 2 * Math.SQRT2, r * HH * 2 * Math.SQRT2); }
@@ -332,13 +333,13 @@ export class World extends Phaser.Scene {
     const p = this.play?.placing; let k = 0; const sim = this.match!.sim;
     if (p) {
       const w = BUILDINGS[p.b].w, line = this.play!.isWall() ? this.play!.tiles() : [[p.x, p.y] as [number, number]], set = new Set(line.map(([x, y]) => y * sim.n + x)), rich = sim.can(this.play!.player!, sim.bCost(this.play!.player!, p.b)), ok = this.play!.canPlace() && rich, a = 0.72 + Math.sin(now / 160) * 0.1;
-      if (!this.play!.isWall()) for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const x = p.x + i, y = p.y + j, free = sim.canPlace('house' as BuildingType, x, y) || this.free1(sim, x, y); this.diamond(this.under, x + 0.04, y + 0.04, 0.92, 0, 0, 1, free ? 0x9fce4a : 0xe0452c); }
+      if (!this.play!.isWall()) for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const x = p.x + i, y = p.y + j, free = sim.canPlace('house' as BuildingType, x, y) || this.free1(sim, x, y); this.diamond(this.plan, x + 0.04, y + 0.04, 0.92, 0x1b140e, 1.5, 0.9, free ? 0xa6d94a : 0xe0452c); }
       for (const [x, y] of line) {
         const good = this.play!.isWall() ? sim.canPlace(p.b, x, y) && rich : ok, key = this.play!.isWall() ? `${p.b}/${this.wallPiece(sim, p.b, x, y, set)}` : p.b === 'gate' ? `gate/${this.gateTurn(sim, x, y)}` : p.b === 'farm' ? 'farm/1' : `${p.b}/0`;
         let g = this.ghosts[k]; if (!g) { g = this.take(); this.ghosts.push(g); } k++;
         this.frame(g, key); g.setVisible(true).setPosition(wx(x + w / 2, y + w / 2), wy(x + w / 2, y + w / 2)).setDepth(OVER - 100 + k * 0.01).setAlpha(a).setTint(good ? 0xdfffc4 : 0xff8a72);
       }
-      const d = BUILDINGS[p.b]; if (d.range) { const X = wx(p.x + w / 2, p.y + w / 2), Y = wy(p.x + w / 2, p.y + w / 2), r = d.range + w / 2; this.under.lineStyle(2, 0xf6ecd2, 0.6).strokeEllipse(X, Y, r * HW * 2 * Math.SQRT2, r * HH * 2 * Math.SQRT2); }
+      const d = BUILDINGS[p.b]; if (d.range) { const X = wx(p.x + w / 2, p.y + w / 2), Y = wy(p.x + w / 2, p.y + w / 2), r = d.range + w / 2; this.plan.lineStyle(2, 0xf6ecd2, 0.6).strokeEllipse(X, Y, r * HW * 2 * Math.SQRT2, r * HH * 2 * Math.SQRT2); }
       if (d.drop) this.dropHints(sim, d.drop);
     }
     while (this.ghosts.length > k) this.give(this.ghosts.pop()!);
