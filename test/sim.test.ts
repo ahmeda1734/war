@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Sim, S, type Seat } from '../src/sim/sim.ts';
-import { FACTION_IDS } from '../src/sim/data.ts';
+import { FACTION_IDS, UNITS, UNIT_TYPES, trainsOf } from '../src/sim/data.ts';
 
 const seats = (n: number, ai: 0 | 1 | 2 | 3, teams = n): Seat[] => Array.from({ length: n }, (_, i) => ({ name: `P${i}`, team: i % teams, faction: FACTION_IDS[i % 6]!, ai, color: i }));
 
@@ -48,10 +48,32 @@ describe('simulation', () => {
   });
   it('survives malformed commands', () => {
     const s = new Sim({ seed: 3, seats: seats(2, 0) });
-    const bad = [{ k: 'mv' }, { k: 'mv', u: 'x', x: NaN, y: 1 }, { k: 'bd', u: [1], b: '__proto__', x: 1, y: 1 }, { k: 'rs', b: 1, r: 'constructor' }, { k: 'gt', u: [null], i: 1e9 }, { k: 'gv', p: 9, r: 9, n: -5 }, { k: 'zz' }, { k: 'cx', b: -1, i: 5 }, { k: 'rl', b: 5, x: 1, y: 1 }];
+    const bad = [{ k: 'mv' }, { k: 'mv', u: 'x', x: NaN, y: 1 }, { k: 'bd', u: [1], b: '__proto__', x: 1, y: 1 }, { k: 'rs', b: 1, r: 'constructor' }, { k: 'gt', u: [null], i: 1e9 }, { k: 'gv', p: 9, r: 9, n: -5 }, { k: 'zz' }, { k: 'mk', b: 'x', r: '__proto__', y: {} }, { k: 'mk' }, { k: 'cx', b: -1, i: 5 }, { k: 'rl', b: 5, x: 1, y: 1 }];
     s.step(bad.map((c) => ({ p: 0, c: c as never })));
     for (let i = 0; i < 20; i++) s.step();
     expect(s.over).toBe(-1);
+  });
+});
+
+describe('market and special soldiers', () => {
+  const put = (s: Sim, t: 'market' | 'castle', o: number) => { const h = s.buildings.find((b) => b.o === o && b.t === 'hall')!; for (let r = 0; r < 1600; r++) { const x = h.x - 18 + (r % 40), y = h.y - 18 + Math.floor(r / 40); if (s.canPlace(t, x, y)) return s.addBuilding(t, o, x, y, true); } throw new Error('no room'); };
+  it('trades at a moving price that nobody can milk', () => {
+    const s = new Sim({ seed: 5, seats: seats(2, 0) }), p = s.players[0]!, m = put(s, 'market', 0); p.res = [500, 500, 100, 500];
+    s.step([{ p: 0, c: { k: 'mk', b: m.id, r: 1, y: 0 } }]); expect(p.res).toEqual([500, 400, 175, 500]); expect(s.price[1]).toBeLessThan(100);
+    // buying and selling the same thing always loses gold
+    const gold = p.res[2]; s.step([{ p: 0, c: { k: 'mk', b: m.id, r: 0, y: 1 } }]); s.step([{ p: 0, c: { k: 'mk', b: m.id, r: 0, y: 0 } }]); expect(p.res[0]).toBe(500); expect(p.res[2]).toBeLessThan(gold);
+    const before = [...p.res]; // no gold for gold, no foreign market, no debts
+    s.step([{ p: 0, c: { k: 'mk', b: m.id, r: 2, y: 1 } }, { p: 1, c: { k: 'mk', b: m.id, r: 0, y: 0 } }, { p: 0, c: { k: 'mk', b: m.id, r: 3, y: 1 } }]); expect(p.res).toEqual(before);
+    for (let i = 0; i < 3000; i++) s.step(); expect(s.price).toEqual([100, 100, 0, 120]);
+  });
+  it('each people trains its own soldier, and only its own', () => {
+    const s = new Sim({ seed: 6, seats: seats(6, 0) });
+    FACTION_IDS.forEach((f, o) => {
+      const p = s.players[o]!, c = put(s, 'castle', o); p.age = 3; p.res = [900, 900, 900, 900];
+      const own = UNIT_TYPES.filter((t) => UNITS[t].people === f); expect(own.length).toBe(1); expect(trainsOf('castle', f)).toContain(own[0]);
+      for (const t of UNIT_TYPES) if (UNITS[t].people) s.command(o, { k: 'tr', b: c.id, t }); expect(c.q.length).toBe(1);
+    });
+    for (let i = 0; i < 260; i++) s.step(); expect(s.units.filter((u) => UNITS[u.t].people).length).toBe(6);
   });
 });
 

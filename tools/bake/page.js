@@ -3,10 +3,10 @@ import { BRIDGE, BUILD, NATURE, rubble, scaffold, site } from './world.js';
 import { PORTRAIT, UNIT } from './units.js';
 import { ICON } from './icons.js';
 
-const BW = { hall: 4, house: 2, store: 2, mill: 2, farm: 3, barracks: 3, range: 3, stable: 3, smithy: 3, tower: 2, workshop: 3, castle: 4, beacon: 2, wall: 1, fence: 1, gate: 2 };
-const TALL = { hall: 3.9, castle: 4.1, tower: 4.2, mill: 2.6, farm: 0.6, smithy: 2.4, workshop: 2.1, beacon: 1.9, wall: 1.7, fence: 1.4, gate: 2.6, house: 1.9, store: 1.6 };
+const BW = { hall: 4, house: 2, store: 2, mill: 2, farm: 3, barracks: 3, range: 3, stable: 3, smithy: 3, market: 3, tower: 2, workshop: 3, castle: 4, beacon: 2, wall: 1, fence: 1, gate: 2 };
+const TALL = { hall: 3.9, castle: 4.1, tower: 4.2, mill: 2.6, farm: 0.6, smithy: 2.4, market: 1.9, workshop: 2.1, beacon: 1.9, wall: 1.7, fence: 1.4, gate: 2.6, house: 1.9, store: 1.6 };
 const VARS = { mill: 6, farm: 3, house: 3, wall: 3, fence: 3, gate: 2 };
-const SZ = { worker0: 2.4, worker1: 2.4, archer: 2.4, sword: 2.6, spear: 3.4, rider: 3.6, bearer: 4, ram: 3.2, catapult: 3.2, knight: 3.4 };
+const SZ = { worker0: 2.4, worker1: 2.4, archer: 2.4, sword: 2.6, spear: 3.4, rider: 3.6, bearer: 4, ram: 3.2, catapult: 3.2, knight: 3.4, reaper: 2.7, hawker: 3.2, axeman: 2.8, horsebow: 3.4, javelin: 3.0, firepot: 2.6 };
 // people are drawn finer than the ground and shown smaller (UNIT_RES in src/client/world.ts)
 const UNIT_RES = 1.6;
 // left-facing pictures are mirrored for the other side, so a face always catches the light
@@ -23,7 +23,7 @@ const shootH = (k, s) => { const t = TALL[k] ?? 2, y = t * (s ? (TALL[k] ? 0.5 :
 const shootN = (k, o = {}) => { const big = /^(tree|pine|palm|dead)/.test(k), m = NATURE[k](); if (big) m.scale.multiplyScalar(1.42); return big ? studio.shoot(m, 3.1, 2.9, 1.15, 2.15, { line: 0.95, ...o }) : studio.shoot(m, 2.0, 1.8, 0.85, 1.2, { line: 0.95, ...o }); };
 const shootU = (U, name, d, zoom = 1) => { const s = SZ[name]; U.rotation.y = Math.PI / 2 - (d * Math.PI) / 4; return studio.shoot(U, s, s, s * 0.5, s * 0.66, { line: 0.98, seams: 0.62, front: true, shadow: false, ppt: PPT * UNIT_RES * zoom }); };
 const shadeU = (U, name, d) => { const s = SZ[name] * 1.3; U.rotation.y = Math.PI / 2 - (d * Math.PI) / 4; return studio.shoot(U, s, s, s * 0.4, s * 0.55, { shadow: 'only' }); };
-const scaleU = (name) => (name === 'ram' || name === 'catapult' ? 0.92 : /rider|knight|bearer/.test(name) ? 0.8 : 0.84);
+const scaleU = (name) => (name === 'ram' || name === 'catapult' ? 0.92 : /rider|knight|bearer|horsebow/.test(name) ? 0.8 : 0.84);
 
 window.jobs = {
   buildings(a) {
@@ -36,7 +36,7 @@ window.jobs = {
   icons(a) {
     const o = { shadow: false, line: 1.1 };
     for (const k in ICON) a.add(`i/${k}`, studio.shoot(ICON[k](), 1.64, 1.64, 0.82, 1.14, { ...o, ppt: 78 }));
-    for (const k in UNIT) { if (k === 'worker0') continue; const h = grp(k === 'worker1' ? PORTRAIT.woman() : UNIT[k].make('idle', 0)); h.rotation.y = Math.PI / 4 - 0.35; const big = /rider|knight|ram|catapult/.test(k), s = k === 'bearer' ? 2.5 : k === 'spear' ? 1.75 : big ? 2.1 : 1.35; a.add(k === 'worker1' ? 'u/worker' : `u/${k}`, studio.shoot(h, s, s, s / 2, s * (k === 'bearer' ? 0.88 : 0.86), { ...o, line: 1, seams: 0.6, front: true, ppt: 126 / s })); }
+    for (const k in UNIT) { if (k === 'worker0') continue; const h = grp(k === 'worker1' ? PORTRAIT.woman() : UNIT[k].make('idle', 0)); h.rotation.y = Math.PI / 4 - 0.35; const big = /rider|knight|ram|catapult|horsebow/.test(k), s = k === 'bearer' ? 2.5 : k === 'spear' ? 1.75 : big ? 2.1 : 1.35; a.add(k === 'worker1' ? 'u/worker' : `u/${k}`, studio.shoot(h, s, s, s / 2, s * (k === 'bearer' ? 0.88 : 0.86), { ...o, line: 1, seams: 0.6, front: true, ppt: 126 / s })); }
     for (const k in BUILD) { const w = BW[k], t = TALL[k] ?? 2, f = k === 'farm' ? 2 : k === 'wall' || k === 'fence' ? 0 : 0, S = Math.max(w * 1.416 + 0.15, w * 0.923 + t * 0.7); a.add(`b/${k}`, studio.shoot(BUILD[k](f), S, S, S / 2, S - w * 0.4615 - 0.08, { ...o, ppt: 126 / S })); }
   },
   unit(a, name) {

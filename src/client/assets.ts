@@ -36,8 +36,16 @@ export function icon(key: string, color: number | string = 0): string {
   return u;
 }
 
-export function loadArt(s: Phaser.Scene, pages: string[]) { for (const p of pages) if (!p.startsWith('icons')) s.load.atlas(p, `${base()}art/${p}.webp`, `${base()}art/${p}.json`); }
-export function indexArt(s: Phaser.Scene, pages: string[]) { for (const p of pages) { if (p.startsWith('icons')) continue; for (const n of s.textures.get(p).getFrameNames()) FRAMES.set(n, [p, n]); } }
+const later = (p: string) => p.startsWith('icons') || p.startsWith('own-');
+export function loadArt(s: Phaser.Scene, pages: string[]) { for (const p of pages) if (!later(p)) s.load.atlas(p, `${base()}art/${p}.webp`, `${base()}art/${p}.json`); }
+export function indexArt(s: Phaser.Scene, pages: string[]) { for (const p of pages) { if (later(p)) continue; index(s, p); } }
+const index = (s: Phaser.Scene, p: string) => { for (const n of s.textures.get(p).getFrameNames()) FRAMES.set(n, [p, n]); };
+/** The special soldiers of the peoples in this match, fetched while it is being played. */
+export function loadOwn(s: Phaser.Scene, pages: string[], units: string[]) {
+  const want = pages.filter((p) => units.some((u) => p.startsWith(`own-${u}-`)) && !s.textures.exists(p)); if (!want.length) return;
+  for (const p of want) s.load.atlas(p, `${base()}art/${p}.webp`, `${base()}art/${p}.json`);
+  s.load.once('complete', () => { for (const p of want) if (s.textures.exists(p)) index(s, p); }); s.load.start();
+}
 
 /** Soft dots, sparks and rings used by effects. */
 export function makeTextures(s: Phaser.Scene) {

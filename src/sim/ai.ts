@@ -1,4 +1,4 @@
-import { AGE_UP, BUILDINGS, DECREES, TECHS, TPS, TRAINS, UNITS, type BuildingType, type FactionId, type TechId, type UnitType } from './data.ts';
+import { AGE_UP, BUILDINGS, DECREES, TECHS, TPS, TRAINS, trainsOf, UNITS, type BuildingType, type FactionId, type TechId, type UnitType } from './data.ts';
 import { S, type Building, type Player, type Sim, type Unit } from './sim.ts';
 import { R_BERRY, R_GOLD, R_STONE, R_TREE } from './map.ts';
 
@@ -177,6 +177,7 @@ export function aiThink(sim: Sim, p: Player) {
       if (!did && p.age >= 3) {
         if (!cnt('workshop')) did = place('workshop', hx, hy, 8, 17, 2);
         else if (!cnt('castle')) did = place('castle', hx, hy, 8, 17, 4);
+        else if (br.lvl > 1 && !cnt('market') && p.res[1]! > 260) did = place('market', hx, hy, 7, 17, 2);
         else if (cnt('barracks') < L.prod && p.res[1]! > 350) did = place('barracks', hx, hy, 8, 18, 2);
         else if (cnt(first3(br.taste)) < L.prod && p.res[1]! > 400) did = place(first3(br.taste), hx, hy, 8, 18, 2);
       }
@@ -189,6 +190,13 @@ export function aiThink(sim: Sim, p: Player) {
   const halls = blds.filter((b) => b.t === 'hall' && b.done);
   for (const h of halls) if (W < L.workers && h.q.length < (br.lvl > 1 ? 2 : 1) && !(saving && W >= L.ageWorkers[p.age]! + 2)) go({ k: 'tr', b: h.id, t: 'worker' });
   if (p.age >= 2 && army.length > 8 && !army.some((u) => u.t === 'bearer') && p.res[0]! > 260 && p.res[2]! > 240) go({ k: 'tr', b: hall.id, t: 'bearer' });
+
+  // trade what is piling up for what is missing
+  if (br.lvl > 1 && sim.tick % 40 < 8) {
+    const m = blds.find((b) => b.t === 'market' && b.done), fat = ([1, 0, 3] as const).find((r) => p.res[r]! > (r === 3 ? 450 : 600));
+    if (m && p.res[2]! < 260 && fat !== undefined && sim.deal(fat, false) >= 45) go({ k: 'mk', b: m.id, r: fat, y: 0 });
+    else if (m && p.res[2]! > 650) { const thin = ([0, 1, 3] as const).find((r) => p.res[r]! < (r === 3 && !saving ? 60 : 90)); if (thin !== undefined && sim.deal(thin, true) <= 170) go({ k: 'mk', b: m.id, r: thin, y: 1 }); }
+  }
 
   // techs
   if (sim.tick % 48 < 8 && !saving) {
@@ -204,15 +212,15 @@ export function aiThink(sim: Sim, p: Player) {
   const count = (t: UnitType) => army.reduce((a, u) => a + (u.t === t ? 1 : 0), 0);
   if (army.length < L.army && (!saving || threatened || (p.age > 1 && army.length < 4 + br.lvl * 2))) {
     for (const b of blds) {
-      const list = b.done ? TRAINS[b.t] : undefined;
-      if (!list || b.t === 'hall' || b.q.length >= (br.lvl > 2 ? 2 : 1)) continue;
+      const list = b.done ? trainsOf(b.t, p.faction) : [];
+      if (!list.length || b.t === 'hall' || b.q.length >= (br.lvl > 2 ? 2 : 1)) continue;
       if (p.age === 1 && army.length >= 3 && !threatened) continue;
       if (p.age < 3 && W < L.ageWorkers[p.age]! && army.length >= 7 + br.lvl && !threatened) continue;
       let pick: UnitType = list[0]!;
       if (b.t === 'barracks') pick = count('spear') * 2 < count('sword') + (br.taste === 1 ? 6 : 0) || p.res[2]! < 60 ? 'spear' : 'sword';
       if (b.t === 'stable') pick = p.age >= 3 && p.res[2]! > 120 ? 'knight' : 'rider';
       if (b.t === 'workshop') { if (count('ram') + count('catapult') >= 2 + br.lvl) continue; pick = count('ram') <= count('catapult') ? 'ram' : 'catapult'; }
-      if (b.t === 'castle') pick = br.taste === 1 ? 'archer' : 'knight';
+      if (b.t === 'castle') { const own = list[0]!; pick = (count(own) < 6 + army.length * 0.35 || p.res[2]! < 80) ? own : br.taste === 1 ? 'archer' : 'knight'; }
       if (UNITS[pick].age > p.age) continue;
       go({ k: 'tr', b: b.id, t: pick });
     }

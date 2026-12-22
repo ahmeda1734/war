@@ -156,5 +156,5 @@ export class Play {
   }
 }
 /** how high the walls reach, in tiles, for clicking on them */
-const TALL: Partial<Record<BuildingType, number>> = { hall: 2.4, castle: 2.3, tower: 2.6, mill: 1.7, farm: 0, house: 1.1, store: 1, barracks: 1.3, range: 1.2, stable: 1.3, smithy: 1.4, workshop: 1.4, wall: 0.9, fence: 0.7, gate: 1.6, beacon: 1.2 };
+const TALL: Partial<Record<BuildingType, number>> = { hall: 2.4, castle: 2.3, tower: 2.6, mill: 1.7, farm: 0, house: 1.1, store: 1, barracks: 1.3, range: 1.2, stable: 1.3, smithy: 1.4, market: 1.2, workshop: 1.4, wall: 0.9, fence: 0.7, gate: 1.6, beacon: 1.2 };
 const inside = (x: number, y: number, v: Rect, up: number): boolean => { const X = wx(x, y), Y = wy(x, y) - up; return X > v.x0 && X < v.x1 && Y > v.y0 && Y < v.y1; };

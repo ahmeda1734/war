@@ -1,18 +1,18 @@
 // Everything before and after a battle: title, solo setup, friends' room, result, settings.
-import { FACTION_IDS, type FactionId } from '../sim/data.ts';
+import { FACTION_IDS, UNITS, UNIT_TYPES, type FactionId, type UnitType } from '../sim/data.ts';
 import type { Seat, Sim } from '../sim/sim.ts';
 import { COLORS, SIM_VERSION, cleanName, teamsFor, type Lobby, type TeamMode } from '../shared/protocol.ts';
 import { icon } from './assets.ts';
 import type { Sfx } from './audio.ts';
 import type { Save } from './match.ts';
 import type { Net } from './net.ts';
-import { BOT_NAMES, FACTION_TX, LEVEL } from './text.ts';
+import { BOT_NAMES, FACTION_TX, LEVEL, UNIT_TX } from './text.ts';
 import { DEEDS, keep, profile, rank, savedGame, today, type Outcome } from './store.ts';
 import { $, clock, h, img, isTouch, setText, noteButton } from './ui.ts';
 import { local } from './storage.ts';
 
 export interface Host { sfx: Sfx; solo(seed: number, seats: Seat[], daily?: string, speed?: number): void; resume(s: Save): void; online(code?: string): Promise<Net | string>; leaveRoom(): void }
-const FI: Record<FactionId, string> = { palm: 'i/food', falcon: 'i/bow', mount: 'i/wall', storm: 'i/horse', river: 'i/gold', ember: 'i/swords' };
+const OWN = Object.fromEntries(FACTION_IDS.map((f) => [f, UNIT_TYPES.find((t) => UNITS[t].people === f)!])) as Record<FactionId, UnitType>;
 const MODE: Record<TeamMode, string> = { ffa: 'الكل ضد الكل', teams: 'فريقين', coop: 'كلنا ضد الآلي' };
 
 /** A copy hosted without the game server: everything works except rooms. */
@@ -43,7 +43,7 @@ export class Menu {
   }
 
   // ------------------------------------------------------------------ pieces
-  private factions(now: FactionId, pick: (f: FactionId) => void) { return h('div', 'factions', null, FACTION_IDS.map((f) => h('button', f === now ? 'on' : '', { onclick: this.tap(() => pick(f)) }, img(icon(FI[f], 0)), h('b', '', null, FACTION_TX[f][0]), h('small', '', null, FACTION_TX[f][1])))); }
+  private factions(now: FactionId, pick: (f: FactionId) => void) { return h('div', 'factions', null, FACTION_IDS.map((f) => h('button', f === now ? 'on' : '', { onclick: this.tap(() => pick(f)) }, img(icon(`u/${OWN[f]}`, 0)), h('b', '', null, FACTION_TX[f][0]), h('small', '', null, `${FACTION_TX[f][1]}. جنديهم: ${UNIT_TX[OWN[f]][0]}`)))); }
   private seg<T>(items: [T, string][], now: T, pick: (v: T) => void) { return h('div', 'seg', null, items.map(([v, s]) => h('button', v === now ? 'on' : '', { onclick: this.tap(() => pick(v)) }, s))); }
   private name(done?: (s: string) => void) { return h('input', 'name', { value: profile.name, maxlength: 14, placeholder: 'اسمك', enterkeyhint: 'done', onchange: (e: Event) => { const v = (e.target as HTMLInputElement).value.trim(); profile.name = v ? cleanName(v) : ''; keep(); done?.(profile.name); }, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') (e.target as HTMLElement).blur(); } }); }
 
@@ -109,6 +109,7 @@ export class Menu {
     const li = (ic: string, a: string, b: string) => h('div', 'li', null, img(icon(ic, 0)), h('span', '', null, h('b', '', null, a), b));
     this.modal('شلون ألعب؟', [li('b/hall', 'شلون تفوز', 'اهدم ديوان كل خصومك وأبنيتهم، أو سيطر على كل المنارات 5 دقايق.'), li('i/food', 'الموارد', isTouch ? 'اضغط على صورة المورد فوك، وكل ضغطة تدز عامل يجمعه.' : 'اختار العمال وكليك يمين على الشجر أو التوت أو الذهب.'), li('i/hammer', 'البناء', 'زر «بناء»، وبعدين المكان. البيت يزيد السكان، والمخزن يسرّع الجمع. السور تسحبه سحب.'),
       li('i/crown', 'العصور', 'ابنِ مبنيين من عصرك وبعدين طوّره من الديوان. كل عصر ينطيك مرسوم تختاره.'), li('u/spear', 'منو يغلب منو', 'الرمّاح يكسر الخيل، والخيل تصيد الرماة، والرماة يتعبون المشاة، والسيّاف يغلب الرمّاح. الأسوار يهدمها الكبش والمنجنيق.'),
+      li('b/market', 'السوق', 'بيع الزايد بالذهب واشترِ الناقص. كلما بعت من شي ينزل سعره، ويرجع ويا الوقت.'), li('b/castle', 'جندي قومك', 'كل قوم عنده جندي ما موجود عند غيره، تدرّبه بالقلعة من العصر الثالث.'),
       li('b/beacon', 'المنارات', 'كل منارة تسيطر عليها تنطيك ذهب طول المعركة.'), li('u/bearer', 'حامل الراية', 'خلّيه ويا جيشك: يقوّي اللي حواليه. لا تخسره.'),
       isTouch ? li('i/eye', 'اللمس', 'إصبع يحرّك الخريطة، إصبعين تكبير. ضغطة طويلة وسحب تختار مجموعة. ضغطتين على جندي تختار كل نوعه.') : li('i/eye', 'الماوس والكيبورد', 'يسار اختيار وسحب مجموعة، يمين أمر، العجلة تكبير. Ctrl+رقم يحفظ مجموعة. نقطة: عامل فاضي، فاصلة: الجيش، H: الديوان.')], back);
   }

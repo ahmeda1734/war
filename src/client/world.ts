@@ -1,11 +1,11 @@
 // Draws the battle: reads the simulation, never writes to it.
 import * as Phaser from 'phaser';
-import { BEACON, BUILDINGS, UNITS, type BuildingType } from '../sim/data.ts';
+import { BEACON, BUILDINGS, UNITS, UNIT_TYPES, type BuildingType } from '../sim/data.ts';
 import { R_BERRY, R_GOLD, R_STONE, R_TREE, T_BRIDGE, T_DIRT, T_GRASS, T_LUSH, T_SAND, T_WATER } from '../sim/map.ts';
 import { hash2 } from '../sim/rng.ts';
 import { S, type Building, type Sim, type SimEvent, type Unit } from '../sim/sim.ts';
 import { COLORS } from '../shared/protocol.ts';
-import { FRAMES, indexArt, loadArt, makeTextures } from './assets.ts';
+import { FRAMES, indexArt, loadArt, loadOwn, makeTextures } from './assets.ts';
 import type { Sfx } from './audio.ts';
 import { Fog } from './fog.ts';
 import { Ground } from './ground.ts';
@@ -22,6 +22,9 @@ export const hex = (c: number): number => parseInt((COLORS[c] ?? '#888888').slic
 const FLOOR = -40000;
 /** Units are baked finer than the ground (UNIT_RES in tools/bake/page.js), facing left; the other side is the same picture mirrored. */
 const UNIT_SCALE = 1 / 1.6, FACE = [2, 1, 2, 3, 4, 5, 4, 3], MIRROR = [true, false, false, false, false, false, true, true];
+
+/** stands in for a people's own soldier until its pictures are here */
+const PLAIN: Record<string, string> = { inf: 'sword', arc: 'archer', cav: 'rider' };
 
 export class World extends Phaser.Scene {
   pages: string[] = [];
@@ -88,6 +91,7 @@ export class World extends Phaser.Scene {
     this.match = m; this.fog = fog; this.play = play; this.id++;
     const sim = m.sim, n = sim.n; this.col = sim.players.map((p) => hex(p.color));
     this.ground = new Ground(this, sim, fog, this.id);
+    loadOwn(this, this.pages, UNIT_TYPES.filter((t) => sim.players.some((p) => p.faction === UNITS[t].people)));
     for (const b of sim.buildings) if (b.o < 0 || fog.off) this.ground.wear(b);
     this.lay(sim); void n;
     const h = m.me >= 0 ? sim.buildings.find((b) => b.o === m.me && b.t === 'hall') : null;
@@ -230,7 +234,7 @@ export class World extends Phaser.Scene {
     if (fight > 5) this.heat = Math.min(1, this.heat + dt / 1500);
   }
   /** which set of drawings a unit uses: workers are men and women */
-  private kind(u: Unit): string { return u.t === 'worker' ? `worker${u.id % 2}` : u.t; }
+  private kind(u: Unit): string { return u.t === 'worker' ? `worker${u.id % 2}` : UNITS[u.t].people && !FRAMES.has(`${u.t}/idle/1/0`) ? PLAIN[UNITS[u.t].cls] ?? 'sword' : u.t; }
   private pose(u: Unit, q: UView, now: number, moved: number, al: number): string {
     const T = u.t, L = this.kind(u), d = FACE[u.dir];
     if (u.act === 3) {
@@ -313,7 +317,7 @@ export class World extends Phaser.Scene {
   private drawShots(sim: Sim) {
     const live = new Set<object>(sim.shots), al = this.match!.alpha;
     for (const s of sim.shots) {
-      let q = this.shotImg.get(s); if (!q) { q = { a: this.take(), s: this.take() }; q.a.setTexture(s.kind === 1 ? 'arrow' : 'boulder').setOrigin(0.5).setScale(s.kind === 1 ? 0.62 : 0.72); q.s.setTexture('streak').setOrigin(1, 0.5).setTint(s.kind === 1 ? 0xfff2c8 : 0xe8e2d6).setAlpha(s.kind === 1 ? 0.75 : 0.5); this.shotImg.set(s, q); }
+      let q = this.shotImg.get(s); if (!q) { q = { a: this.take(), s: this.take() }; q.a.setTexture(s.kind === 1 ? 'arrow' : s.by === 'firepot' ? 'flame' : 'boulder').setOrigin(0.5).setScale(s.kind === 1 ? (s.by === 'javelin' ? 1.05 : 0.62) : s.by === 'firepot' ? 0.4 : 0.72); q.s.setTexture('streak').setOrigin(1, 0.5).setTint(s.kind === 1 ? 0xfff2c8 : s.by === 'firepot' ? 0xff9a3c : 0xe8e2d6).setAlpha(s.kind === 1 ? 0.75 : 0.5); this.shotImg.set(s, q); }
       const k = Math.min(1, Math.max(0, (sim.tick - s.t0 + al - 1) / (s.t1 - s.t0))), e = sim.ent(s.tg), gx = e && e.k === 0 && s.kind === 1 ? e.x : s.tx, gy = e && e.k === 0 && s.kind === 1 ? e.y : s.ty;
       const D = Math.hypot(gx - s.x, gy - s.y), up = s.kind === 1 ? 6 + D * 6.5 : 30 + D * 15, h0 = s.from && BUILDINGS[s.by as BuildingType] ? 92 : 26;
       const at = (t: number) => { const x = s.x + (gx - s.x) * t, y = s.y + (gy - s.y) * t; return [wx(x, y), wy(x, y) - h0 * (1 - t) - 16 * t - Math.sin(Math.PI * t) * up] as const; };
@@ -372,7 +376,8 @@ export class World extends Phaser.Scene {
         case 'arrow': this.snd('arrow', e.x, e.y); break;
         case 'sling': this.snd('sling', e.x, e.y); if (on) this.em.dust.explode(4, X, Y); break;
         case 'thud': this.snd('thud', e.x, e.y); break;
-        case 'boom': this.snd('boom', e.x, e.y); if (on) { this.em.rock.explode(10, X, Y); this.em.dust.explode(9, X, Y); this.shake = Math.min(1, this.shake + 0.28); } break;
+        case 'deal': if (e.o === m.me && on) this.float(e.x, e.y, `±${e.n}`, '#ffd45a'); break;
+        case 'boom': if (e.t === 'firepot') { this.snd('smash', e.x, e.y, 0.7); if (on) { this.em.fire.explode(4, X, Y - 4); this.em.spark.emitParticleAt(X, Y - 8, 4); } break; } this.snd('boom', e.x, e.y); if (on) { this.em.rock.explode(10, X, Y); this.em.dust.explode(9, X, Y); this.shake = Math.min(1, this.shake + 0.28); } break;
         case 'raze': {
           const big = (e.n ?? 1) > 1; this.snd(big ? 'raze' : 'smash', e.x, e.y);
           if (on) { this.em.dust.explode(big ? 22 : 6, X, Y - 10); this.em.rock.explode(big ? 20 : 5, X, Y - 20); this.em.chip.explode(big ? 16 : 5, X, Y - 20); if (big) { this.em.fire.explode(5, X, Y - 12); this.shake = Math.min(1, this.shake + 0.55); } }

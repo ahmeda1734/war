@@ -1,5 +1,5 @@
 import {
-  AGE_MAX, AGE_UP, AURA, BEACON, BUILDINGS, CARRY, CHEST_GOLD, DECREES, DECREE_IDS, FACTIONS, GATHER, POP_MAX, START_RES, TECHS, TPS, TRAINS, UNITS, UNIT_TYPES,
+  AGE_MAX, AGE_UP, AURA, BEACON, BUILDINGS, CARRY, CHEST_GOLD, DECREES, DECREE_IDS, FACTIONS, GATHER, POP_MAX, START_RES, TECHS, TPS, MARKET, trainsOf, TRAINS, UNITS, UNIT_TYPES,
   type BuildingType, type Cost, type DecreeId, type FactionId, type ModKey, type Mods, type Res, type TechId, type UnitClass, type UnitType,
 } from './data.ts';
 import { NODE_RES, R_TREE, T_BRIDGE, T_ROAD, T_WATER, generateMap, type GameMap } from './map.ts';
@@ -48,6 +48,7 @@ export type Command =
   | { k: 'st'; u: number[] }
   | { k: 'dl'; e: number }
   | { k: 'gv'; p: number; r: Res; n: number }
+  | { k: 'mk'; b: number; r: Res; y: 0 | 1 }
   | { k: 'gg' }
   /** server only: a bot of level `l` holds the seat, 0 gives it back */
   | { k: 'sb'; l: 0 | 1 | 2 | 3 };
@@ -100,6 +101,9 @@ export class Sim {
   private head: Int32Array;
   private nextU: Int32Array = new Int32Array(256);
 
+  /** gold for a hundred food, wood, (gold), stone */
+  price: number[] = [...MARKET.base];
+
   constructor(public cfg: SimConfig) {
     this.rng = new Rng(cfg.seed ^ 0x77);
     this.map = generateMap(cfg.seed, cfg.seats.length);
@@ -147,6 +151,8 @@ export class Sim {
     if (a < 0 || b < 0 || a === b) return false;
     return this.players[a]!.team !== this.players[b]!.team;
   }
+  /** gold for one lot: more to buy, less when you sell */
+  deal(r: number, buy: boolean): number { return Math.max(1, Math.round((this.price[r]! * (100 + (buy ? MARKET.fee : -MARKET.fee))) / 100)); }
   mod(p: Player, k: ModKey): number { return p.mods[k] ?? 0; }
 
   addMods(p: Player, m: Mods) {
@@ -345,7 +351,7 @@ export class Sim {
       }
       case 'tr': {
         const b = this.ownB(pid, c.b);
-        if (!b || !b.done || !TRAINS[b.t]?.includes(c.t)) return;
+        if (!b || !b.done || !trainsOf(b.t, p.faction).includes(c.t)) return;
         const d = UNITS[c.t];
         if (d.age > p.age) return;
         const cnt = Math.max(1, Math.min(5, (c.n ?? 1) | 0));
@@ -402,6 +408,14 @@ export class Sim {
         if (!q || q === p || q.team !== p.team || !q.alive || r < 0 || r > 3 || !(amt > 0) || p.res[r]! < amt) return;
         p.res[r]! -= amt; q.res[r]! += amt;
         this.events.push({ e: 'gift', x: 0, y: 0, o: q.id, n: amt, t: String(r), id: pid });
+        break;
+      }
+      case 'mk': {
+        const b = this.ownB(pid, c.b), r = c.r | 0; if (!b || !b.done || b.t !== 'market' || (r !== 0 && r !== 1 && r !== 3)) return;
+        const g = this.deal(r, !!c.y);
+        if (c.y) { if (p.res[2]! < g) return; p.res[2]! -= g; p.res[r]! += MARKET.lot; } else { if (p.res[r]! < MARKET.lot) return; p.res[r]! -= MARKET.lot; p.res[2]! += g; }
+        this.price[r] = Math.max(MARKET.low, Math.min(MARKET.high, this.price[r]! + (c.y ? MARKET.step : -MARKET.step)));
+        this.events.push({ e: 'deal', x: b.x + b.w / 2, y: b.y + b.w / 2, o: pid, n: g, t: String(r) });
         break;
       }
       case 'gg': this.defeat(p); break;
@@ -825,7 +839,7 @@ export class Sim {
     for (const s of this.shots) {
       if (this.tick < s.t1) { this.shots[w++] = s; continue; }
       if (s.kind === 1) { const e = this.ents.get(s.tg); if (e) { this.damage(e, s.dmg, s.by, s.o, true, s.from); this.events.push({ e: 'thud', x: s.tx, y: s.ty, o: s.o }); } continue; }
-      this.events.push({ e: 'boom', x: s.tx, y: s.ty, o: s.o });
+      this.events.push({ e: 'boom', x: s.tx, y: s.ty, o: s.o, t: s.by });
       const team = this.players[s.o]!.team, hit: [Unit, number][] = [];
       this.near(s.tx, s.ty, s.splash + 0.4, (u, d2) => { if (this.players[u.o]!.team !== team) hit.push([u, d2 < 0.5 ? 1 : 0.55]); });
       for (const [u, m] of hit) this.damage(u, s.dmg, s.by, s.o, true, s.from, m);
@@ -1010,6 +1024,7 @@ export class Sim {
   // -------------------------------------------------------------- once a second
   private second() {
     const t = this.tick;
+    if (t % MARKET.drift === 0) for (const r of [0, 1, 3]) this.price[r] = this.price[r]! + Math.sign(MARKET.base[r]! - this.price[r]!);
     for (const p of this.players) {
       if (!p.alive) continue;
       p.acc[0] += this.mod(p, 'trickleFood'); p.acc[1] += this.mod(p, 'trickleWood'); p.acc[2] += this.mod(p, 'trickleGold'); p.acc[3] += this.mod(p, 'trickleStone');
@@ -1100,6 +1115,7 @@ export class Sim {
     for (const u of this.units) { mix(u.id); mix(Math.floor(u.x * 4096)); mix(Math.floor(u.y * 4096)); mix(Math.floor(u.hp * 16)); mix(u.st); }
     for (const b of this.buildings) { mix(b.id); mix(Math.floor(b.hp * 16)); mix(b.qt); }
     for (const p of this.players) { mix(p.res[0]); mix(p.res[1]); mix(p.res[2]); mix(p.res[3]); }
+    for (const q of this.price) mix(q);
     mix(this.rng.s);
     return h >>> 0;
   }

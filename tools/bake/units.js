@@ -1,7 +1,7 @@
 // Who is in the game: clothes, tools and every movement, frame by frame. Bodies come from people.js.
 import * as THREE from 'three';
 import { C, ball, box, cone, cyl, grp, mat, rot, team } from './kit.js';
-import { LOAD, SHIELD, TOOL, aim, gold, horse, iron, person, stand, star8, steel, stride, sweep } from './people.js';
+import { LOAD, SHIELD, TOOL, falcon, aim, gold, horse, iron, person, stand, star8, steel, stride, sweep } from './people.js';
 
 const PI = Math.PI, lin = (c) => mat(c, { map: ['linen', 1, 1] }), tc = () => team({ map: ['linen', 1, 1] }), hide = (c) => mat(c, { rough: 0.7 }), mail = () => mat('#a3abb3', { metal: 0.3, rough: 0.55, map: ['mail', 3, 2] });
 const add = (p, d, k) => { const l = Math.hypot(...d); return p.map((q, i) => q + (d[i] / l) * k); };
@@ -88,6 +88,25 @@ const mounted = (k, h, tool, shield, rest, act) => (anim, f) => {
   const q = anim === 'act' ? act[f] : rest, P = arm(tool(), { left: shield ? undefined : [0.08, 0.1, 0.24], ...q }, shield?.(), ride); P.hip = 0.57; P.feet = ride.feet; P.lean = (q.lean ?? 0) + (m ? 0.12 : 0);
   const r = person(k, P); r.position.y = H.userData.seat - 0.57 + 0.055; const g = grp(H, r); if (anim === 'act') g.rotation.x = [0, -0.05, -0.1, 0.05, 0.01][f]; return grp(g);
 };
+/** a bow from the saddle */
+const horseArcher = (k, h) => (anim, f) => {
+  const m = anim === 'walk', H = horse(h, f, m), act = anim === 'act', T = act ? -0.95 : 0, A = -T, dir = [Math.sin(A), 0.06, Math.cos(A)], pull = act ? [0, 0.55, 1, 0, 0][f] : 0;
+  const P = { ride: true, hip: 0.57, feet: [[-0.255, 0.14, 0.1], [0.255, 0.14, 0.1]], toe: 0.1, cape: m ? 0.42 : 0.12, lean: m ? 0.12 : 0.02 };
+  if (act) { const L = [0.163 + dir[0] * 0.37, [0.24, 0.32, 0.35, 0.35, 0.32][f], dir[2] * 0.37], b = L.map((q, i) => q - dir[i] * 0.12), back = [0, 0.55, 1, 0.95, 0.5][f], R = L.map((q, i) => q - dir[i] * (0.17 + back * 0.27)); Object.assign(P, { twist: T, look: [0, A], hands: [R, L], elbow: [[-0.8, 0.15, -0.8], [0.3, -1, 0]], things: aim(TOOL.bow(pull), b, [0, 1, 0], dir) }); }
+  else { const L = [0.23, 0.13, 0.17]; Object.assign(P, { hands: [[-0.08, 0.1, 0.24], L], things: aim(at(TOOL.bow(0), 0, 0, -0.12), L, [0.12, 0.92, 0.36], [0.3, -0.4, 0.85]) }); }
+  const r = person(k, P); r.position.y = H.userData.seat - 0.57 + 0.055; const g = grp(H, r); if (act) g.rotation.x = [0, -0.02, -0.03, 0.01, 0][f]; return grp(g);
+};
+/** throwing: what is in the hand leaves it on the fourth picture */
+const thrower = (k, tool, shield, rest, march, act) => (anim, f) => {
+  if (anim === 'idle') return person(k, arm(tool(), rest, shield?.(), stand()));
+  if (anim === 'walk') { const w = stride(f, 0.175); return person(k, arm(tool(), { ...march, p: [march.p[0], march.p[1], march.p[2] - w.sw * 0.04] }, shield?.(), { ...w, twist: w.twist * 0.6 })); }
+  return person(k, arm(f > 2 ? grp() : tool(), act[f], shield?.(), { hip: 0.56, feet: LUNGE }));
+};
+const THROW = [
+  { p: [-0.25, 0.34, 0.06], d: [0.08, 0.22, 1], twist: -0.2, lean: 0.02 }, { p: [-0.28, 0.45, -0.06], d: [0.1, 0.26, 1], twist: -0.45, lean: -0.08 }, { p: [-0.28, 0.5, -0.14], d: [0.12, 0.3, 1], twist: -0.62, lean: -0.15 },
+  { p: [-0.06, 0.4, 0.33], d: [0.05, -0.1, 1], twist: 0.35, lean: 0.26, hip: 0.53 }, { p: [-0.02, 0.2, 0.33], d: [0.05, -0.3, 1], twist: 0.3, lean: 0.24, hip: 0.54 },
+];
+const withBird = (make) => (anim, f) => { const fly = anim === 'act' && f > 0 && f < 4, b = falcon(fly ? [0, 0.45, 0.15, -0.3][f] : 0); if (fly) b.position.set(-0.1, 1.72 + f * 0.05, -0.05); else b.position.set(anim === 'act' ? 0.05 : 0.17, 1.075, anim === 'act' ? -0.19 : -0.02); b.rotation.x = fly ? 0.1 : -0.5; b.scale.setScalar(1.25); return grp(make(anim, f), b); };
 const chestStar = (k, P) => { const g = person(k, P); return g; }; void chestStar;
 
 const SWORD = { hat: 'helm', beard: 0.6, hair: 'dark', top: mail(), sleeve: mail(), long2: true, glove: '#4c3120', vest: tc(), open: 0.0001, tabard: tc(), skirt: mail(), len: 0.3, pads: steel(), pants: '#4b4038', boot: '#4c3323', strap: true };
@@ -96,6 +115,18 @@ const ARCHER = { hat: 'hood', hair: 'fair', mantle: tc(), top: lin('#66703f'), s
 const RIDER = { hat: 'kettle', beard: 0.5, hair: 'dark', top: lin('#8a6540'), vest: hide('#6d472b'), open: 0.25, sleeve: cream(), brace: '#4c3120', long2: true, skirt: tc(), cape: true, pants: '#5a4a3a', glove: '#5a3822', len: 0.2 };
 const KNIGHT = { hat: 'great', plate: true, top: steel(), sleeve: steel(), long2: true, vest: tc(), open: 0.0001, skirt: tc(), pads: steel(), cape: true, len: 0.22, belt: '#3a2415' };
 const BEARER = { hat: 'crown', beard: 1, hair: 'dark', top: mail(), sleeve: mail(), long2: true, vest: tc(), open: 0.0001, skirt: mail(), tabard: tc(), pads: gold(), cape: true, glove: '#4c3120', len: 0.22, pants: '#4b4038' };
+// each people's own
+const REAPER = { hat: 'turban', beard: 0.8, hair: 'dark', top: lin('#d9c79c'), sleeve: lin('#d9c79c'), long2: true, brace: '#5a3822', vest: tc(), open: 0.3, skirt: lin('#d9c79c'), trim: tc(), apron: tc(), pants: '#7a6242', boot: '#6b4327', len: 0.32, strap: true, pouch: 1 };
+const HAWKER = { hat: 'cap', beard: 0.45, hair: 'dark', mantle: hide('#7a5533'), top: tc(), sleeve: tc(), long2: true, brace: '#5a3822', glove: '#6a4529', skirt: lin('#ded2b4'), trim: tc(), vest: hide('#5f4330'), open: 0.45, pants: '#4d4336', quiver: true, strap: true, cape: true, len: 0.28 };
+const AXEMAN = { hat: 'helm', beard: 1.35, hair: 'red', top: mail(), sleeve: mail(), long2: true, glove: '#4c3120', vest: hide('#5f4330'), open: 0.25, mantle: mat('#8d8177', { rough: 0.95, map: ['thatch', 2, 1] }), skirt: tc(), trim: hide('#4a3020'), pads: steel(), pants: '#4b4038', boot: '#4c3323', len: 0.3, belt: '#3a2415' };
+const HORSEBOW = { hat: 'turban', beard: 0.5, hair: 'dark', top: tc(), sleeve: cream(), long2: true, brace: '#5a3822', vest: hide('#7a5533'), open: 0.35, skirt: tc(), cape: true, quiver: true, strap: true, pants: '#6b573f', glove: '#5a3822', len: 0.2 };
+const JAVELIN = { hat: 'band', beard: 0.35, hair: 'brown', top: cream(), sleeve: cream(), cuff: tc(), brace: '#6b4327', vest: tc(), open: 0.5, skirt: tc(), trim: cream(), pants: '#5b5a4c', boot: '#6b4a2f', len: 0.26, strap: true, pouch: 1 };
+const FIREPOT = { hat: 'hood', beard: 0.6, hair: 'dark', mantle: tc(), top: lin('#4a3f38'), sleeve: lin('#4a3f38'), long2: true, glove: '#3a2519', bib: hide('#5a3622'), apron: hide('#5a3622'), skirt: lin('#4a3f38'), trim: tc(), pants: '#3d342d', boot: '#33241a', len: 0.3, pouch: 2 };
+const MAUL = CHOP.map((q, i) => ({ ...q, p: [q.p[0], q.p[1] + (i === 2 ? 0.08 : 0.02), q.p[2]], lean: (q.lean ?? 0) * 1.15 }));
+const axeman = (k) => (anim, f) => {
+  if (anim === 'act') return person(k, { hip: 0.56, feet: WIDE, ...two(TOOL.greataxe(), MAUL[f]) });
+  const w = anim === 'walk' ? stride(f, 0.165) : stand(); return person(k, { ...w, twist: (w.twist ?? 0) * 0.5, ...two(TOOL.greataxe(), { p: [-0.12, 0.13, 0.24], d: [-0.62, 0.78, 0.12], face: [0.3, 0.1, 1], lean: 0.03 }) });
+};
 const FOOT = { idle: 1, walk: 6, act: 5 }, WORK = { idle: 1, walk: 6, chop: 5, mine: 5, hoe: 5, build: 5, wood: 6, food: 6, gold: 6, stone: 6 };
 const WAVE = [{ p: [-0.16, 0.12, 0.24], d: [-0.05, 1, 0.12] }, { p: [-0.18, 0.24, 0.22], d: [-0.1, 1, -0.05] }, { p: [-0.2, 0.34, 0.18], d: [-0.12, 1, -0.2] }, { p: [-0.12, 0.2, 0.3], d: [0, 0.9, 0.55], lean: 0.1 }, { p: [-0.14, 0.15, 0.27], d: [0, 1, 0.3], lean: 0.05 }].map((q) => ({ ...q, face: [0, 0, 1] }));
 
@@ -109,6 +140,12 @@ export const UNIT = {
   rider: { anims: FOOT, make: mounted(RIDER, { coat: '#8a5532', mane: '#2c1b13', blaze: true, socks: true }, TOOL.spear, SHIELD.round, { p: [-0.24, 0.12, 0.15], d: [-0.1, 0.9, 0.45], face: [0, -0.4, 1] }, STAB.map((q) => ({ ...q, d: [q.d[0], q.d[1] - 0.22, 1], face: [0, 1, 0], hip: undefined }))) },
   knight: { anims: FOOT, make: mounted(KNIGHT, { coat: '#d9d2c4', mane: '#efe8da', muzzle: '#9a8d80', drape: true }, TOOL.sword, SHIELD.kite, { p: [-0.24, 0.1, 0.18], d: [-0.1, 0.92, 0.38] }, SLASH.map((q) => ({ ...q, d: [q.d[0], q.d[1] - (q.lean > 0.1 ? 0.3 : 0), q.d[2]], hip: undefined }))) },
   bearer: { anims: FOOT, make: mounted(BEARER, { coat: '#39302f', mane: '#141010', muzzle: '#1c1615', drape: true }, TOOL.banner, null, { p: [-0.17, 0.12, 0.22], d: [-0.05, 1, 0.06], face: [0.5, 0, 0.8] }, WAVE.map((q) => ({ ...q, face: [0.5, 0, 0.8] }))) },
+  reaper: { anims: FOOT, make: soldier(REAPER, TOOL.hook, TOOL.hook, { p: [-0.23, 0.08, 0.17], d: [-0.2, 0.9, 0.35], face: [0, -0.4, 1], left: [0.23, 0.07, 0.13], sh: [0.2, 0, 1] }, { p: [-0.23, 0.12, 0.14], d: [-0.2, 1, 0.15], face: [0, -0.2, 1], left: [0.23, 0.09, 0.13], sh: [0.2, 0, 1] }, SLASH.map((q, i) => ({ ...q, face: q.face ?? [0, -0.3, 1], left: [[0.2, 0.15, 0.2], [0.1, 0.16, 0.3], [0.05, 0.15, 0.32], [0.26, 0.24, 0.02], [0.24, 0.18, 0.1]][i], sh: [0.3, 0, 1] }))) },
+  hawker: { anims: FOOT, make: withBird(archer(HAWKER)) },
+  axeman: { anims: FOOT, make: axeman(AXEMAN) },
+  horsebow: { anims: FOOT, make: horseArcher(HORSEBOW, { coat: '#c79a5e', mane: '#f0e2c2', socks: true, blaze: true }) },
+  javelin: { anims: FOOT, make: thrower(JAVELIN, TOOL.javelin, SHIELD.river, { p: [-0.24, 0.16, 0.13], d: [-0.03, 1, 0.05], face: [0, 0, 1] }, { p: [-0.23, 0.16, 0.14], d: [-0.05, 0.9, 0.4], face: [0, -0.4, 1] }, THROW.map((q) => ({ ...q, face: [0, 1, 0] }))) },
+  firepot: { anims: FOOT, make: thrower(FIREPOT, TOOL.ember, null, { p: [-0.12, 0.12, 0.27], d: [0, 1, 0], face: [0, 0, 1], left: [0.1, 0.1, 0.27] }, { p: [-0.12, 0.14, 0.27], d: [0, 1, 0.05], face: [0, 0, 1], left: [0.1, 0.12, 0.27] }, THROW.map((q, i) => ({ ...q, d: [0, 1, 0.1], face: [0, 0, 1], left: i < 3 ? [0.16, 0.26, 0.3] : [0.22, 0.05, 0.02] }))) },
   ram: { anims: { idle: 1, walk: 4, act: 5 }, make: (a, f) => { const g = grp(), roll = a === 'walk' ? (f / 4) * (PI / 3) : 0, off = a === 'act' ? [0, -0.16, -0.3, 0.32, 0.12][f] : 0; for (const s of [-1, 1]) for (const z of [-0.42, 0.42]) { const w = grp(rot(cyl(0.2, 0.2, 0.08, mat(C.woodDark), 0, 0, 0, 16), 0, 0, PI / 2), [0, 1, 2].map((i) => { const b = box(0.1, 0.34, 0.05, mat(C.wood), 0, -0.17, 0); const q = grp(b); q.rotation.x = (i * PI) / 3; return q; })); w.position.set(0.36 * s, 0.2, z); w.rotation.x = roll; g.add(w); }
     g.add(box(0.58, 0.08, 1.25, mat(C.wood, { map: ['plank', 1, 2] }), 0, 0.26, 0)); for (const s of [-1, 1]) for (const z of [-0.5, 0.5]) g.add(box(0.07, 0.5, 0.07, mat(C.woodDark), 0.25 * s, 0.3, z)); for (const s of [-1, 1]) { const r = box(0.5, 0.05, 1.42, mat('#8a5f38', { map: ['plank', 2, 1] }), 0.2 * s, 0, 0); r.position.y = 0.88; r.rotation.z = -0.72 * s; g.add(r); } g.add(box(0.1, 0.07, 1.46, team(), 0, 1.02, 0), ...[-1, 1].map((s) => { const q = grp(box(0.36, 0.02, 0.5, team(), 0, 0.03, 0)); q.position.set(0.2 * s, 0.88, 0); q.rotation.z = -0.72 * s; return q; }));
     const l = grp(rot(cyl(0.1, 0.1, 1.45, mat(C.woodLight), 0, -0.72, 0, 12), PI / 2), rot(cone(0.14, 0.3, mat('#7b848d', { metal: 0.5, rough: 0.35 }), 0, 0, 0, 12), PI / 2).translateY(0.7), rot(cyl(0.14, 0.14, 0.1, gold(), 0, 0, 0, 12), PI / 2).translateY(0.6)); l.position.set(0, 0.5, 0.15 + off); g.add(l); return g; } },

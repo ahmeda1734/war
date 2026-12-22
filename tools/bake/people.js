@@ -61,8 +61,20 @@ export const TOOL = {
     g.add(sweep([[0, -0.47, -0.02], [0, 0, z], [0, 0.47, -0.02]], [0.006, 0.006, 0.006], S, { up: [1, 0, 0], seg: 5 }));
     if (pull > 0.1) g.add(aim(ARROW(), [0, 0, z], [0, 0, 1], [0, 1, 0])); return g;
   },
+  /** a long hooked blade, the harvest tool made for war */
+  hook: () => grp(cyl(0.022, 0.026, 0.2, leather('#5a3822'), 0, -0.1, 0, 8), cyl(0.036, 0.036, 0.025, gold(), 0, 0.095, 0, 12), sweep([[0, 0.1, 0], [0, 0.22, -0.045], [0, 0.36, -0.05], [0, 0.49, 0.01], [0, 0.55, 0.11], [0, 0.52, 0.22]], [0.016, 0.026, 0.032, 0.032, 0.022, 0.004], steel(), { up: [1, 0, 0], seg: 6, smooth: 3 })),
+  greataxe() { const S = new THREE.Shape([[-0.03, -0.05], [0.05, -0.06], [0.2, -0.2], [0.27, -0.09], [0.285, 0.02], [0.27, 0.12], [0.2, 0.2], [0.05, 0.06], [-0.03, 0.05]].map((p) => new THREE.Vector2(...p))), o = { depth: 0.036, bevelEnabled: true, bevelSize: 0.007, bevelThickness: 0.007, bevelSegments: 1 }, a = mesh(new THREE.ExtrudeGeometry(S, o), steel(), 0, 0.62, -0.018), b = grp(mesh(new THREE.ExtrudeGeometry(S, o), steel(), 0, 0.62, -0.018)); a.scale.setScalar(1); b.rotation.y = PI; b.scale.set(0.8, 1, 1); return grp(shaft(1.0, -0.22, 0.024), a, b, cyl(0.04, 0.04, 0.16, gold(), 0, 0.54, 0, 12), cone(0.03, 0.12, steel(), 0, 0.77, 0, 6)); },
+  javelin: () => { const g = TOOL.spear(); g.scale.set(1.05, 0.74, 1.05); return g; },
+  /** a clay jar of embers, burning at the neck */
+  ember: () => grp(ball(0.115, mat('#8a4326'), 0, 0.03, 0, 1, 1.05, 1), cyl(0.06, 0.075, 0.07, mat('#6b3018'), 0, 0.12, 0, 14), cyl(0.118, 0.118, 0.03, tcloth(), 0, 0.02, 0, 18), ball(0.055, mat('#ffb347', { glow: '#ff7a1c', gi: 1.6 }), 0, 0.2, 0, 1, 1.1, 1), cone(0.05, 0.2, mat('#ff8a2c', { glow: '#ff5a1c', gi: 1.5 }), 0.004, 0.2, 0, 8), cone(0.026, 0.13, mat('#ffe08a', { glow: '#ffc04a', gi: 1.7 }), 0.02, 0.21, 0.02, 7)),
   banner() { return grp(shaft(1.95, -0.5, 0.022, C.woodDark), flagCloth(), ball(0.05, gold(), 0, 1.48, 0), cone(0.03, 0.14, gold(), 0, 1.5, 0, 6)); },
 };
+/** the falconer's bird: wings folded (0) or raised by an angle */
+export function falcon(up = 0) {
+  const b = mat('#6b4a30'), w = mat('#8a6644'), l = mat('#efe2c6'), g = grp(ball(0.062, l, 0, 0, 0, 0.9, 0.95, 1.5), ball(0.058, b, 0, 0.022, -0.02, 0.98, 0.8, 1.5), ball(0.046, b, 0, 0.075, 0.085), ball(0.03, l, 0, 0.06, 0.105), cone(0.014, 0.045, gold(), 0, 0.06, 0.125, 6), box(0.075, 0.012, 0.15, b, 0, -0.01, -0.17));
+  for (const s of [-1, 1]) { const q = grp(up ? sweep([[0, 0, 0], [0.1 * s, 0.01, 0.025], [0.2 * s, 0.01, 0], [0.29 * s, 0, -0.06]], [[0.075, 0.014], [0.09, 0.013], [0.07, 0.01], [0.012, 0.006]].map((r) => r[0] * 0.8), w, { up: [0, 1, 0], seg: 6, smooth: 2 }) : ball(0.05, w, 0.02 * s, 0.005, -0.045, 0.45, 0.85, 2.1)); q.scale.y = up ? 0.35 : 1; const h = grp(q); h.position.set(0.035 * s, 0.03, 0); h.rotation.z = up * s; g.add(h); }
+  return g;
+}
 const ARROW = () => grp(cyl(0.008, 0.008, 0.56, mat('#c39a62'), 0, 0, 0, 5), cone(0.02, 0.07, steel(), 0, 0.55, 0, 5), box(0.035, 0.09, 0.006, mat(C.white), 0, 0.01, 0), box(0.006, 0.09, 0.035, mat(C.white), 0, 0.01, 0));
 function ribbon(w, h, y) { return surface(Array.from({ length: 4 }, (_, j) => Array.from({ length: 8 }, (_, i) => { const u = i / 7; return V(0.02 + u * w, y + (j / 3 - 0.5) * h * (1 - u * 0.75) - u * 0.07, Math.sin(u * 6) * 0.035 * u); })), mat2(tcloth())); }
 function flagCloth() { return grp(surface(Array.from({ length: 9 }, (_, j) => Array.from({ length: 12 }, (_, i) => { const u = i / 11, v = j / 8, tail = v < 0.2 ? Math.abs(u - 0.5) * 0.34 - 0.17 : 0; return V(0.03 + u * 0.6, 0.58 + v * 0.78 + (v === 0 ? tail : 0), Math.sin(u * 5 + v * 1.5) * 0.05 * (0.3 + u)); })), mat2(tcloth())), box(0.6, 0.03, 0.03, gold(), 0.33, 1.35, 0), star8(0.33, 1.0, 0.05, 0.2)); }
@@ -73,6 +85,8 @@ const kite = (k) => { const s = new THREE.Shape(); s.moveTo(0, -0.36 * k); s.qua
 /** Shields face +z. */
 export const SHIELD = {
   kite: () => grp(plate(kite(1.1), iron(), 0.024), plate(kite(0.97), tcloth(), 0.04), star8(0, 0.03, 0.035, 0.17)),
+  /** long river shield, a boat stood on end */
+  river: () => { const s = new THREE.Shape(); s.moveTo(0, -0.4); s.quadraticCurveTo(0.24, -0.12, 0.2, 0.16); s.quadraticCurveTo(0.14, 0.34, 0, 0.42); s.quadraticCurveTo(-0.14, 0.34, -0.2, 0.16); s.quadraticCurveTo(-0.24, -0.12, 0, -0.4); const q = plate(s, tcloth(), 0.03), r = plate(s, mat('#e9dcc0'), 0.02); r.scale.set(1.1, 1.08, 1); return grp(r, q, box(0.026, 0.66, 0.02, gold(), 0, -0.33, 0.02), ball(0.055, steel(), 0, 0.03, 0.03, 1, 1, 0.6)); },
   round: () => { const d = (r, h, m, z) => { const c = cyl(r, r, h, m, 0, 0, 0, 26), g = grp(c); g.rotation.x = PI / 2; g.position.z = z; return g; }; return grp(d(0.215, 0.03, mat('#8a5c36', { map: ['plank', 1, 1] }), -0.01), mesh(new THREE.TorusGeometry(0.213, 0.019, 8, 28), iron(), 0, 0, 0.006), mesh(new THREE.TorusGeometry(0.135, 0.034, 6, 26), tcloth(), 0, 0, 0.012), ball(0.055, steel(), 0, 0, 0.026, 1, 1, 0.7)); },
 };
 

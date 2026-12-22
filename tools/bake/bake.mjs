@@ -18,8 +18,8 @@ if (mode === 'preview') {
   await writeFile(out, Buffer.from(url.split(',')[1], 'base64'));
 } else {
   const dir = path.join(root, 'public/art'); await mkdir(dir, { recursive: true });
-  const all = { icons: [['icons']], world: [['buildings'], ['nature']], man: [['unit', 'worker0']], woman: [['unit', 'worker1']], foot: [['unit', 'sword'], ['unit', 'spear'], ['unit', 'archer']], horse: [['unit', 'rider'], ['unit', 'knight']], siege: [['unit', 'bearer'], ['unit', 'ram'], ['unit', 'catapult']] };
-  const only = mode ? mode.split(',') : Object.keys(all);
+  const all = { icons: [['icons']], world: [['buildings'], ['nature']], man: [['unit', 'worker0']], woman: [['unit', 'worker1']], foot: [['unit', 'sword'], ['unit', 'spear'], ['unit', 'archer']], horse: [['unit', 'rider'], ['unit', 'knight']], siege: [['unit', 'bearer'], ['unit', 'ram'], ['unit', 'catapult']], ...Object.fromEntries(['reaper', 'hawker', 'axeman', 'horsebow', 'javelin', 'firepot'].map((n) => [`own-${n}-`, [['unit', n]]])) }; // a sheet each: a match loads only the peoples in it
+  const only = Object.keys(all).filter((n) => !mode || mode.split(',').some((q) => n === q || n.startsWith(`${q}-`)));
   for (const f of await readdir(dir)) if (only.some((n) => new RegExp(`^${n}\\d+\\.`).test(f))) await rm(path.join(dir, f));
   await Promise.all(only.map(async (n) => { const t = Date.now(), p = await open(), pages = await p.evaluate(([a, b]) => window.run(a, b), [n, all[n]]); for (const g of pages) { await writeFile(path.join(dir, `${g.name}.webp`), Buffer.from(g.url.split(',')[1], 'base64')); await writeFile(path.join(dir, `${g.name}.json`), JSON.stringify(g.json)); } console.log(n, pages.length, 'pages', ((Date.now() - t) / 1000).toFixed(0) + 's'); await p.close(); }));
   const names = (await readdir(dir)).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5)).sort(); await writeFile(path.join(dir, 'index.json'), JSON.stringify(names));
