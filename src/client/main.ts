@@ -92,7 +92,7 @@ async function boot() {
     world.onFrame = (dt) => { if (demo) { if (match) driftDemo(dt); return; } input.frame(dt); hud?.frame(); sfx.heat = world.heat; if (match && !match.online && !ended && match.me >= 0 && match.sim.tick - savedAt > 300) { savedAt = match.sim.tick; saveGame(match.save(daily)); } };
     $('load').classList.add('hide'); startDemo(); const r = new URLSearchParams(location.search).get('r'); if (r && /^[A-Za-z0-9]{5}$/.test(r)) { void rejoin(r.toUpperCase()); } else menu.title();
   };
-  game = new Phaser.Game({ type: Phaser.WEBGL, parent: 'game', backgroundColor: '#1d1611', scale: { mode: Phaser.Scale.NONE, width: innerWidth, height: innerHeight }, render: { antialias: true, powerPreference: 'high-performance', roundPixels: false }, audio: { noAudio: true }, input: { mouse: false, touch: false, keyboard: false }, banner: false, scene: world, fps: { smoothStep: false } });
+  game = new Phaser.Game({ type: Phaser.WEBGL, parent: 'game', backgroundColor: '#1d1611', scale: { mode: Phaser.Scale.NONE, width: innerWidth, height: innerHeight }, render: { antialias: true, mipmapFilter: 'LINEAR_MIPMAP_LINEAR', powerPreference: 'high-performance', roundPixels: false }, audio: { noAudio: true }, input: { mouse: false, touch: false, keyboard: false }, banner: false, scene: world, fps: { smoothStep: false } });
   game.events.once('ready', size); addEventListener('resize', size); visualViewport?.addEventListener('resize', size);
   addEventListener('pagehide', () => { if (match && !demo && !match.online && !ended && match.me >= 0) saveGame(match.save(daily)); keep(); });
   if (new URLSearchParams(location.search).has('debug')) sessionStorage.setItem('rayat.debug', '1');

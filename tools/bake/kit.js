@@ -56,6 +56,13 @@ export function detail(kind, rx = 1, ry = 1) {
       for (let i = 0; i < 420; i++) { const x = rnd() * w, y = rnd() * h, r = rr(6, 13), v = 178 + rnd() * 77; for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { g.fillStyle = shade(v | 0); g.beginPath(); g.arc(x + ox, y + oy, r, 0, 7); g.fill(); g.strokeStyle = 'rgba(18,34,16,.42)'; g.lineWidth = 1.5; g.beginPath(); g.arc(x + ox, y + oy, r, 0.35, 2.5); g.stroke(); } }
     } else if (kind === 'dome') {
       for (let x = 0; x < 8; x++) { g.fillStyle = x % 2 ? '#fff' : '#dadada'; g.fillRect(x * 32, 0, 32, h); g.fillStyle = `${INK}.4)`; g.fillRect(x * 32, 0, 2, h); }
+    } else if (kind === 'mail') { // rows of small rings
+      g.fillStyle = '#8b8b8b'; g.fillRect(0, 0, w, h); for (let y = 0; y < 16; y++) for (let x = 0; x < 17; x++) { g.strokeStyle = y % 2 ? '#fff' : '#dcdcdc'; g.lineWidth = 3.4; g.beginPath(); g.arc(x * 16 + (y % 2) * 8, y * 16 + 8, 6.5, 0.5, 5.6); g.stroke(); }
+    } else if (kind === 'wicker') {
+      g.fillStyle = '#6d6258'; g.fillRect(0, 0, w, h); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const v = 205 + rnd() * 50; g.fillStyle = shade(v | 0); g.beginPath(); g.roundRect(x * 32 + (y % 2) * 16 - 15, y * 32 + 4, 30, 24, 9); g.fill(); if (x === 7) { g.beginPath(); g.roundRect(-32 + (y % 2) * 16 + 17, y * 32 + 4, 30, 24, 9); g.fill(); } }
+    } else if (kind === 'bark') {
+      g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++) { const x = rnd() * w, y = rnd() * h, l = rr(50, 150); g.strokeStyle = `${INK}${rr(0.25, 0.6)})`; g.lineWidth = rr(2, 5); g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 7, y + l * 0.3, x - 7, y + l * 0.6, x + 3, y + l); g.stroke(); }
+    } else if (kind === 'linen') { wash(34, 0.028); hatch(34, 12, 0.1);
     } else if (kind === 'cloth') { wash(50, 0.06); hatch(60, 10, 0.12); }
   }, rx, ry);
   texCache.set(key, t);
@@ -168,9 +175,9 @@ export function drape(w, h, x, y, z, ry = 0) { const s = new THREE.Shape(); s.mo
 const INK_FRAG = `
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D tC, tN, tD;
+uniform sampler2D tC, tN, tD, tI;
 uniform vec2 px;
-uniform float ink, outer, range;
+uniform float ink, outer, range, seams;
 float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
 vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1./2.4)) - 0.055, step(0.0031308, c)); }
@@ -190,6 +197,8 @@ void main(){
       e = max(e, smoothstep(.055, .16, abs(a + b - 2. * d0) * range));
       vec3 na = texture2D(tN, u + o).xyz * 2. - 1., nb = texture2D(tN, u - o).xyz * 2. - 1.;
       e = max(e, smoothstep(.28, .62, 1. - dot(normalize(na), normalize(nb))) * .85);
+      // where one material meets another
+      if (seams > 0.) e = max(e, smoothstep(.06, .2, length(texture2D(tI, u + o * .62).rgb - texture2D(tI, u - o * .62).rgb)) * seams);
     }
   }
   float near = 0.;
@@ -224,12 +233,14 @@ export class Studio {
     this.ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.4, color: '#1d1a12' })); this.ground.rotation.x = -Math.PI / 2; this.ground.receiveShadow = true;
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 41);
     const hide = (o) => Object.assign(new THREE.MeshBasicMaterial(o), { shadowSide: THREE.DoubleSide });
-    this.hold = hide({ colorWrite: false, side: THREE.DoubleSide }); this.ghost = hide({ colorWrite: false, depthWrite: false }); this.nrm = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
-    this.neutral = new Map();
-    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: INK_FRAG, uniforms: { tC: { value: null }, tN: { value: null }, tD: { value: null }, px: { value: new THREE.Vector2() }, ink: { value: 1 }, outer: { value: 1 }, range: { value: 40 } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending }));
+    this.hold = hide({ color: 0, transparent: true, opacity: 0, blending: THREE.NoBlending, side: THREE.DoubleSide }); this.ghost = hide({ colorWrite: false, depthWrite: false }); this.nrm = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
+    this.neutral = new Map(); this.ids = new Map(); this.sunAt = [this.sun.position.clone(), from(0.85, 1.5, 0.95)];
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: INK_FRAG, uniforms: { tC: { value: null }, tN: { value: null }, tD: { value: null }, tI: { value: null }, seams: { value: 0 }, px: { value: new THREE.Vector2() }, ink: { value: 1 }, outer: { value: 1 }, range: { value: 40 } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending }));
     this.flat = new THREE.Scene(); this.flat.add(this.quad); this.fcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.rt = {};
   }
+  /** a flat colour for each material, only used to find the seams between them */
+  idOf(m) { const key = m.uuid; let q = this.ids.get(key); if (!q) { const i = this.ids.size + 1, f = (k) => (i * k) % 1; q = Object.assign(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), { shadowSide: THREE.DoubleSide }); q.color.setRGB(f(0.618), f(0.4142), f(0.732)); this.ids.set(key, q); } return q; }
   target(k, w, h, depth) { let t = this.rt[k]; if (!t) { t = this.rt[k] = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, samples: depth ? 0 : 0 }); if (depth) { t.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType); t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.NearestFilter; } } else if (t.width !== w || t.height !== h) t.setSize(w, h); return t; }
   /**
    * Draws `obj` (origin on the ground, tile edges along x and z) into w×h tile lengths; the
@@ -248,14 +259,18 @@ export class Studio {
     const U = this.quad.material.uniforms; U.tN.value = N.texture; U.tD.value = N.depthTexture; U.px.value.set(1 / RW, 1 / RH); U.range.value = c.far - c.near;
     const down = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(R.domElement, 0, 0, W, H); return cv; };
     const inked = (ink, outer) => { U.tC.value = A.texture; U.ink.value = ink * SS * 0.5; U.outer.value = outer * SS; R.setRenderTarget(null); R.clear(); R.render(this.flat, this.fcam); return down(); };
+    U.seams.value = o.seams ?? 0; if (o.seams) { const I = this.target('i', RW, RH); for (const [q, m] of list) q.material = this.idOf(m); R.setRenderTarget(I); R.clear(); R.render(S, c); U.tI.value = I.texture; }
+    this.sun.position.copy(this.sunAt[o.front ? 1 : 0]);
     const lw = o.line ?? 1;
     for (const [q, m] of list) if (m.userData.team) { let n = this.neutral.get(m); if (!n) { n = m.clone(); n.color.set('#8f8a84'); n.shadowSide = THREE.DoubleSide; this.neutral.set(m, n); } q.material = n; } else q.material = m;
     R.setRenderTarget(A); R.clear(); R.render(S, c); const body = inked(1.25 * lw, 1.25 * lw);
     let mask = null;
     if (teamy) { for (const [q, m] of list) q.material = m.userData.team ? m : this.hold; R.setRenderTarget(A); R.clear(); R.render(S, c); mask = inked(1.25 * lw, 0.001); }
     const out = document.createElement('canvas'); out.width = W; out.height = H; const g = out.getContext('2d');
+    this.sun.position.copy(this.sunAt[0]);
     if (o.shadow !== false) {
       // only the ground is drawn: the model still blocks the light
+      if (o.shadow === 'only') { mask = null; body.width = 1; }
       for (const [q] of list) q.material = this.ghost; S.add(this.ground); R.setRenderTarget(null); R.clear(); R.render(S, c); g.drawImage(down(), 0, 0); S.remove(this.ground);
     }
     g.drawImage(body, 0, 0);

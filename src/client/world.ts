@@ -15,11 +15,13 @@ import type { Mark, Play } from './play.ts';
 
 type Img = Phaser.GameObjects.Image;
 interface Still { X: number; Y: number; key: string; s: number; d: number; flip: boolean; tile: number; img: Img | null }
-interface UView { b: Img; m: Img; key: string; ph: number; lift: number; flash: number; hp: number; seen: number }
-interface BView { b: Img; m: Img; site: Img | null; key: string; hp: number; flash: number; x: number; y: number; w: number; t: BuildingType; o: number; id: number; pop: number; seen: number; smoke: number }
+interface UView { b: Img; m: Img; sh: Img; dir: number; key: string; ph: number; lift: number; flash: number; hp: number; seen: number }
+interface BView { b: Img; m: Img; site: Img | null; key: string; hp: number; flash: number; x: number; y: number; w: number; t: BuildingType; o: number; id: number; pop: number; seen: number; smoke: number; has: boolean }
 const CELL = 560, OVER = 85000;
 export const hex = (c: number): number => parseInt((COLORS[c] ?? '#888888').slice(1), 16);
 const FLOOR = -40000;
+/** Units are baked finer than the ground (UNIT_RES in tools/bake/page.js), facing left; the other side is the same picture mirrored. */
+const UNIT_SCALE = 1 / 1.6, FACE = [2, 1, 2, 3, 4, 5, 4, 3], MIRROR = [true, false, false, false, false, false, true, true];
 
 export class World extends Phaser.Scene {
   pages: string[] = [];
@@ -94,7 +96,7 @@ export class World extends Phaser.Scene {
   }
   close() {
     if (!this.match) return;
-    for (const v of this.uv.values()) { this.give(v.b); this.give(v.m); } for (const v of this.bv.values()) this.dropB(v);
+    for (const v of this.uv.values()) { this.give(v.b); this.give(v.m); this.give(v.sh); } for (const v of this.bv.values()) this.dropB(v);
     for (const s of this.live) { if (s.img) this.give(s.img); s.img = null; } for (const i of this.halos.values()) this.give(i); for (const q of this.shotImg.values()) { this.give(q.a); this.give(q.s); }
     for (const g of this.ghosts) this.give(g); for (const q of this.marks) this.give(q.img); for (const q of this.corpses) { this.give(q.b); this.give(q.m); } for (const i of this.chestImg.values()) this.give(i); for (const f of this.floats) f.t.destroy();
     if (this.flagImg) this.give(this.flagImg);
@@ -203,36 +205,41 @@ export class World extends Phaser.Scene {
       const x = u.px + (u.x - u.px) * al, y = u.py + (u.y - u.py) * al, X = wx(x, y); let Y = wy(x, y);
       const on = X > v.x0 - 60 && X < v.x1 + 60 && Y > v.y0 - 40 && Y < v.y1 + 90 && (u.o === me || this.fog.sees(x, y));
       let q = this.uv.get(u.id);
-      if (!on) { if (q) { this.give(q.b); this.give(q.m); this.uv.delete(u.id); } continue; }
-      if (!q) { q = { b: this.take(), m: this.take(), key: '', ph: u.id % 6, lift: 0, flash: 0, hp: u.hp, seen: 0 }; q.lift = sim.map.terrain[Math.floor(y) * n + Math.floor(x)] === T_BRIDGE ? 11 : 0; this.uv.set(u.id, q); q.m.setTint(this.col[u.o]!); }
+      if (!on) { if (q) { this.give(q.b); this.give(q.m); this.give(q.sh); this.uv.delete(u.id); } continue; }
+      if (!q) { q = { b: this.take(), m: this.take(), sh: this.take(), key: '', dir: -1, ph: u.id % 6, lift: 0, flash: 0, hp: u.hp, seen: 0 }; q.lift = sim.map.terrain[Math.floor(y) * n + Math.floor(x)] === T_BRIDGE ? 11 : 0; this.uv.set(u.id, q); q.m.setTint(this.col[u.o]!); }
       q.seen = now;
       const moved = Math.hypot(u.x - u.px, u.y - u.py), gait = UNITS[u.t].cls === 'cav' ? 4.2 : UNITS[u.t].cls === 'siege' ? 3 : 5.4;
       if (moved > 0.003) q.ph += (moved * gait * dt * this.match!.speed) / 100;
       const key = this.pose(u, q, now, moved, al);
-      if (key !== q.key) { q.key = key; this.frame(q.b, key); this.frame(q.m, `${key}+`); if (q.flash < now) q.m.setTint(this.col[u.o]!); }
+      if (key !== q.key || q.dir !== u.dir) {
+        const sx = MIRROR[u.dir] ? -UNIT_SCALE : UNIT_SCALE; q.key = key; this.frame(q.b, key); this.frame(q.m, `${key}+`); q.b.setScale(sx, UNIT_SCALE); q.m.setScale(sx, UNIT_SCALE);
+        if (q.dir !== u.dir) { q.dir = u.dir; this.frame(q.sh, `${this.kind(u)}/shade/${u.dir}/0`); } if (q.flash < now) q.m.setTint(this.col[u.o]!);
+      }
       q.lift += ((sim.map.terrain[Math.floor(y) * n + Math.floor(x)] === T_BRIDGE ? 11 : 0) - q.lift) * Math.min(1, dt / 90);
       if (u.hp < q.hp - 0.5) { q.flash = now + 85; q.b.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL); q.m.setVisible(false); }
       q.hp = u.hp;
       if (q.flash && q.flash < now) { q.flash = 0; q.b.clearTint().setTintMode(Phaser.TintModes.MULTIPLY); q.m.setVisible(true).setTint(this.col[u.o]!); }
-      const gy = Y - q.lift; q.b.setPosition(X, gy).setDepth(Y); q.m.setPosition(X, gy).setDepth(Y + 0.01);
+      const gy = Y - q.lift; q.b.setPosition(X, gy).setDepth(Y); q.m.setPosition(X, gy).setDepth(Y + 0.01); q.sh.setPosition(X, gy).setDepth(FLOOR + 2000);
       const picked = sel?.has(u.id); Y = gy;
       if (picked) { const r = UNITS[u.t].radius * 62 + 5; this.under.lineStyle(4, 0x1b140e, 0.75).strokeEllipse(X, Y, r * 2, r * 1.3); this.under.lineStyle(2, u.o === me ? 0xf6ecd2 : 0xff6a4d, 1).strokeEllipse(X, Y, r * 2, r * 1.3); }
       else if (u.au > sim.tick && u.t !== 'bearer') this.under.lineStyle(1.5, 0xf2c14e, 0.55).strokeEllipse(X, Y, 34, 22);
       if (picked || (u.hp < u.mhp && sim.tick - u.hurt < 60)) this.bar(X, Y - (UNITS[u.t].cls === 'cav' ? 76 : UNITS[u.t].cls === 'siege' ? 60 : 58), UNITS[u.t].cls === 'cav' || UNITS[u.t].cls === 'siege' ? 34 : 26, u.hp / u.mhp, u.o);
       if (u.st === S.Attack) fight++;
     }
-    for (const [id, q] of this.uv) if (q.seen !== now) { this.give(q.b); this.give(q.m); this.uv.delete(id); }
+    for (const [id, q] of this.uv) if (q.seen !== now) { this.give(q.b); this.give(q.m); this.give(q.sh); this.uv.delete(id); }
     if (fight > 5) this.heat = Math.min(1, this.heat + dt / 1500);
   }
+  /** which set of drawings a unit uses: workers are men and women */
+  private kind(u: Unit): string { return u.t === 'worker' ? `worker${u.id % 2}` : u.t; }
   private pose(u: Unit, q: UView, now: number, moved: number, al: number): string {
-    const T = u.t, d = u.dir;
+    const T = u.t, L = this.kind(u), d = FACE[u.dir];
     if (u.act === 3) {
       const r = this.match!.sim.players[u.o]!.stat[T].rate, w = UNITS[T].wind, e = Math.max(0, r - u.cd + al), a = T === 'worker' ? 'chop' : 'act';
-      const f = e < w ? Math.min(2, Math.floor((e / w) * 3)) : e < w + 2 ? 3 : e < w + 5 ? 4 : -1; return f < 0 ? `${T}/idle/${d}/0` : `${T}/${a}/${d}/${f}`;
+      const f = e < w ? Math.min(2, Math.floor((e / w) * 3)) : e < w + 2 ? 3 : e < w + 5 ? 4 : -1; return f < 0 ? `${L}/idle/${d}/0` : `${L}/${a}/${d}/${f}`;
     }
-    if (u.act === 2 && T === 'worker') { const a = u.st === S.Build ? 'build' : u.rt === -2 || u.rk === R_BERRY ? 'hoe' : u.rk === R_TREE ? 'chop' : 'mine', f = [0, 1, 2, 2, 3, 4][Math.floor(now / 105 + u.id * 1.7) % 6]!; return `worker/${a}/${d}/${f}`; }
-    if (u.act === 1 || moved > 0.02) { let a = 'walk'; if (T === 'worker' && u.ca >= 1 && u.st === S.Return) a = ['food', 'wood', 'gold', 'stone'][u.ck]!; return `${T}/${a}/${d}/${Math.floor(q.ph) % 6}`; }
-    return `${T}/idle/${d}/0`;
+    if (u.act === 2 && T === 'worker') { const a = u.st === S.Build ? 'build' : u.rt === -2 || u.rk === R_BERRY ? 'hoe' : u.rk === R_TREE ? 'chop' : 'mine', f = [0, 1, 2, 2, 3, 4][Math.floor(now / 105 + u.id * 1.7) % 6]!; return `${L}/${a}/${d}/${f}`; }
+    if (u.act === 1 || moved > 0.02) { let a = 'walk'; if (T === 'worker' && u.ca >= 1 && u.st === S.Return) a = ['food', 'wood', 'gold', 'stone'][u.ck]!; return `${L}/${a}/${d}/${Math.floor(q.ph) % 6}`; }
+    return `${L}/idle/${d}/0`;
   }
   private bar(X: number, Y: number, w: number, k: number, o: number) {
     const g = this.over, c = k > 0.6 ? 0x8fbf3f : k > 0.3 ? 0xe6b030 : 0xd9482f; k = Math.max(0, Math.min(1, k));
@@ -254,13 +261,13 @@ export class World extends Phaser.Scene {
     for (const b of sim.buildings) {
       let q = this.bv.get(b.id);
       const mine = b.o >= 0 && sim.players[b.o]!.team === team, vis = this.fog.off || mine || this.seesB(b.x, b.y, b.w);
-      if (!q) { if (!vis) continue; q = { b: this.take(), m: this.take(), site: null, key: '', hp: b.hp, flash: 0, x: b.x, y: b.y, w: b.w, t: b.t, o: b.o, id: b.id, pop: b.done ? 0 : 1, seen: 0, smoke: 0 }; this.bv.set(b.id, q); this.ground?.wear(b); }
+      if (!q) { if (!vis) continue; q = { b: this.take(), m: this.take(), site: null, key: '', hp: b.hp, flash: 0, x: b.x, y: b.y, w: b.w, t: b.t, o: b.o, id: b.id, pop: b.done ? 0 : 1, seen: 0, smoke: 0, has: true }; this.bv.set(b.id, q); this.ground?.wear(b); }
       q.seen = now;
       const cx = b.x + b.w / 2, cy = b.y + b.w / 2, X = wx(cx, cy), Y = wy(cx, cy), R = b.w * HW, on = X > v.x0 - R - 40 && X < v.x1 + R && Y > v.y0 - R && Y < v.y1 + R + 160;
-      q.b.setVisible(on); q.m.setVisible(on); q.site?.setVisible(on); if (!on) continue;
+      q.b.setVisible(on); q.m.setVisible(on && q.has); q.site?.setVisible(on); if (!on) continue;
       const flat = b.t === 'farm', D = flat ? FLOOR + 40 + Y * 0.01 : Y;
       const wall = !!BUILDINGS[b.t].wall, key = this.bKey(sim, b, now);
-      if (key !== q.key) { q.key = key; this.frame(q.b, key); this.frame(q.m, `${key}+`); q.b.setPosition(X, Y).setDepth(D); q.m.setPosition(X, Y).setDepth(D + 0.01).setTint(b.o >= 0 ? this.col[b.o]! : b.wk ? this.col[b.wk - 1]! : 0xb9b09c); }
+      if (key !== q.key) { q.key = key; this.frame(q.b, key); q.has = this.frame(q.m, `${key}+`); q.b.setPosition(X, Y).setDepth(D); q.m.setPosition(X, Y).setDepth(D + 0.01).setTint(b.o >= 0 ? this.col[b.o]! : b.wk ? this.col[b.wk - 1]! : 0xb9b09c); }
       if (b.t === 'beacon') q.m.setTint(b.wk ? this.col[b.wk - 1]! : 0xb9b09c);
       if (!b.done) {
         const k = b.prog / Math.max(1, BUILDINGS[b.t].time * 10);
@@ -333,7 +340,7 @@ export class World extends Phaser.Scene {
     const p = this.play?.placing; let k = 0; const sim = this.match!.sim;
     if (p) {
       const w = BUILDINGS[p.b].w, line = this.play!.isWall() ? this.play!.tiles() : [[p.x, p.y] as [number, number]], set = new Set(line.map(([x, y]) => y * sim.n + x)), rich = sim.can(this.play!.player!, sim.bCost(this.play!.player!, p.b)), ok = this.play!.canPlace() && rich, a = 0.72 + Math.sin(now / 160) * 0.1;
-      if (!this.play!.isWall()) for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const x = p.x + i, y = p.y + j, free = sim.canPlace('house' as BuildingType, x, y) || this.free1(sim, x, y); this.diamond(this.plan, x + 0.04, y + 0.04, 0.92, 0x1b140e, 1.5, 0.9, free ? 0xa6d94a : 0xe0452c); }
+      if (!this.play!.isWall()) for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const x = p.x + i, y = p.y + j, free = ok || (this.free1(sim, x, y) && rich); this.diamond(this.plan, x + 0.04, y + 0.04, 0.92, 0x1b140e, 1.5, 0.9, free ? 0xa6d94a : 0xe0452c); }
       for (const [x, y] of line) {
         const good = this.play!.isWall() ? sim.canPlace(p.b, x, y) && rich : ok, key = this.play!.isWall() ? `${p.b}/${this.wallPiece(sim, p.b, x, y, set)}` : p.b === 'gate' ? `gate/${this.gateTurn(sim, x, y)}` : p.b === 'farm' ? 'farm/1' : `${p.b}/0`;
         let g = this.ghosts[k]; if (!g) { g = this.take(); this.ghosts.push(g); } k++;
@@ -371,7 +378,7 @@ export class World extends Phaser.Scene {
           const i = this.take(); this.frame(i, `rubble${e.n ?? 2}/0`); i.setPosition(X, Y).setDepth(FLOOR + 30); this.tweens.add({ targets: i, alpha: 0, delay: 22000, duration: 6000, onComplete: () => this.give(i) }); break;
         }
         case 'die': {
-          this.snd('die', e.x, e.y); const q = this.uv.get(e.id!); if (q && on) { this.uv.delete(e.id!); q.b.clearTint().setTintMode(Phaser.TintModes.MULTIPLY); q.m.setVisible(true).setTint(this.col[e.o]!); this.corpses.push({ b: q.b, m: q.m, t: this.time.now, r: (e.id! % 2 ? 1 : -1) * 1.35 }); this.em.dust.explode(3, X, Y); } break;
+          this.snd('die', e.x, e.y); const q = this.uv.get(e.id!); if (q && on) { this.uv.delete(e.id!); this.give(q.sh); q.b.clearTint().setTintMode(Phaser.TintModes.MULTIPLY); q.m.setVisible(true).setTint(this.col[e.o]!); this.corpses.push({ b: q.b, m: q.m, t: this.time.now, r: (e.id! % 2 ? 1 : -1) * 1.35 }); this.em.dust.explode(3, X, Y); } break;
         }
         case 'chop': if (on) { const s = this.byTile.get(e.n!); if (s) { this.em.chip.emitParticleAt((X + s.X) / 2, (Y + s.Y) / 2 - 18, 2); if (s.img && !this.tweens.isTweening(s.img)) this.tweens.add({ targets: s.img, rotation: 0.035, duration: 60, yoyo: true, onComplete: () => s.img?.setRotation(0) }); } } this.snd('chop', e.x, e.y); break;
         case 'mine': if (on) { const s = this.byTile.get(e.n!); if (s) this.em.spark.emitParticleAt((X + s.X) / 2, (Y + s.Y) / 2 - 16, 1); } this.snd('mine', e.x, e.y); break;

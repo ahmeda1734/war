@@ -95,7 +95,7 @@ table { width: 100%; border-collapse: collapse; margin-top: 10px; font-variant-n
 #box { position: fixed; z-index: 15; border: 2px solid #fff3d0; background: #fff3d022; box-shadow: 0 0 0 1px #1f140c; pointer-events: none; border-radius: 3px; }
 
 /* phone, upright */
-@media (max-width: 699px) { .mini { left: calc(6px + var(--sl)); bottom: calc(var(--dh, 150px) + 6px); width: 142px; } .quicks { right: calc(6px + var(--sr)); bottom: calc(var(--dh, 150px) + 6px); } .toast { bottom: calc(var(--dh, 150px) + 112px); } .dock.none .info { display: none; } .seat { grid-template-columns: 18px 1fr auto auto 30px; } .seat > small { display: none; } .cards { gap: 7px; } .card { padding: 10px 6px; font-size: 14px; } .card b { font-size: 16px; } .card img { width: 52px; height: 52px; } }
+@media (max-width: 699px) { .chip { padding: 0 3px; gap: 3px; font-size: 15px; min-width: 0; } .chip img { width: 22px; height: 22px; } .chip > i { font-size: 12px; min-width: 17px; padding: 4px 3px 1px; } .chips { min-width: 0; } .mini { left: calc(6px + var(--sl)); bottom: calc(var(--dh, 150px) + 6px); width: 142px; } .quicks { right: calc(6px + var(--sr)); bottom: calc(var(--dh, 150px) + 6px); } .toast { bottom: calc(var(--dh, 150px) + 112px); } .dock.none .info { display: none; } .seat { grid-template-columns: 18px 1fr auto auto 30px; } .seat > small { display: none; } .cards { gap: 7px; } .card { padding: 10px 6px; font-size: 14px; } .card b { font-size: 16px; } .card img { width: 52px; height: 52px; } }
 /* wide: everything along the bottom, map in the corner */
 @media (min-width: 700px) {
   .top { flex-wrap: nowrap; } .chips { flex: 1; max-width: 520px; } .chips.two { flex: 1; max-width: 420px; } .under { top: calc(50px + var(--st)); }

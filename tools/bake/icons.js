@@ -1,7 +1,8 @@
 // Small still lifes for buttons, in the same style as the world. Centred on (0, .5, 0), about one tile wide.
 import * as THREE from 'three';
 import { C, arch, ball, box, cap, cone, crate, cyl, dome, grp, log, mat, mesh, reseed, rock, rot, rr, team } from './kit.js';
-import { TOOL, SHIELD, HAT } from './units.js';
+import { TOOL, SHIELD, HAT } from './people.js';
+import { PORTRAIT } from './units.js';
 
 const PI = Math.PI;
 const steel = () => mat(C.steel, { metal: 0.45, rough: 0.35 });
@@ -28,7 +29,7 @@ export const ICON = {
   wood: () => { const g = grp(log(0.95, 0.15, 0, 0, -0.17, 0.12), log(0.95, 0.15, 0, 0, 0.17, 0.05), log(0.95, 0.15, 0, 0.25, 0, -0.06)); g.rotation.y = 0.5; return g; },
   gold: () => { reseed(3); return grp(coin(-0.2, 0, 0.1), coin(-0.18, 0.08, 0.12), coin(0.22, 0, 0.14), coin(0, 0, -0.2), coin(0.02, 0.08, -0.18), coin(0.02, 0.16, -0.16), coin(-0.19, 0.16, 0.1), coin(0.24, 0.08, 0.12)); },
   stone: () => { reseed(8); return grp(rock(0.32, mat('#b7bcc8', { flat: true }), -0.12, 0.2, 0), rock(0.24, mat('#a4aab8', { flat: true }), 0.26, 0.14, 0.12), rock(0.17, mat('#ccd0d9', { flat: true }), 0.02, 0.1, 0.34)); },
-  pop: () => put(grp(ball(0.2, mat(C.skin), 0, 0.62, 0), cap(0.24, 0.16, team(), 0, 0.18, 0), mesh(new THREE.TorusGeometry(0.17, 0.05, 8, 18), mat(C.white), 0, 0.7, 0).rotateX(PI / 2), ball(0.19, mat(C.white), 0, 0.72, -0.01, 1.02, 0.7, 1.02)), 0, 0, 0, -0.35),
+  pop: () => put(PORTRAIT.man(), 0, 0, 0, 0, PI / 4 - 0.35, 0, 1.0),
   axe: () => put(grp(put(TOOL.axe(), 0, 0, 0, 0, PI / 2, 0, 1.45)), -0.22, 0.05, 0, -0.6, 0, -0.5),
   pick: () => put(grp(put(TOOL.pick(), 0, 0, 0, 0, PI / 2, 0, 1.45)), -0.2, 0.05, 0, -0.6, 0, -0.5),
   plow: () => grp(rot(box(1.0, 0.08, 0.1, mat(C.wood), 0, 0, 0, 0.02), 0, 0, 0.35).translateY(0.3), rot(box(0.08, 0.6, 0.08, mat(C.woodDark), -0.3, 0.1, 0, 0.02), 0, 0, 0.5), rot(cone(0.17, 0.42, steel(), 0, 0, 0, 3), 0, 0, 2.4).translateX(-0.05).translateY(-0.4), box(1.1, 0.06, 0.5, mat('#7a4c2c', { map: ['soil', 1, 1] }), 0, -0.08, 0.05, 0.02)),
@@ -44,7 +45,7 @@ export const ICON = {
   armor: () => put(grp(cap(0.27, 0.22, steel(), 0, 0.36, 0), ball(0.16, steel(), -0.32, 0.58, 0), ball(0.16, steel(), 0.32, 0.58, 0), box(0.2, 0.5, 0.06, team(), 0, 0.12, 0.25, 0.02), cyl(0.3, 0.27, 0.12, gold(), 0, 0.04, 0, 20)), 0, 0, 0, -0.4),
   wall, hammer: () => put(TOOL.hammer(), -0.18, 0.04, 0, -0.6, PI / 2 - 1.57, -0.5, 1.7), horn: () => put(horn(), 0, 0.02, 0, -0.5), drum, crown, heart: () => put(heart(), 0, 0.45, 0, -0.6), horse: () => put(horseHead(), -0.05, 0, 0, -0.45), eye: () => put(eye(), 0, 0.05, 0, -0.5), scroll: () => put(scroll(), 0, 0, 0, -0.6), boot: () => put(boot(), 0.08, 0.05, 0, -0.35, -0.3), wheel: () => put(wheelI(), 0, 0, 0, -0.5, 0.3),
   chest: () => grp(box(0.78, 0.36, 0.5, mat(C.wood, { map: ['plank', 1, 0.4] }), 0, 0, 0, 0.03), put(rot(cyl(0.25, 0.25, 0.78, mat(C.woodLight, { map: ['plank', 1, 0.5] }), 0, -0.39, 0, 20), 0, 0, PI / 2), 0, 0.36, 0), box(0.8, 0.06, 0.52, gold(), 0, 0.31, 0), box(0.14, 0.18, 0.05, gold(), 0, 0.26, 0.26)),
-  flag: () => put(TOOL.banner(), -0.26, 0.16, 0, -0.5, 0, 0, 0.72), family: () => grp(put(grp(ball(0.17, mat(C.skin), 0, 0.52, 0), cap(0.19, 0.12, team(), 0, 0.18, 0), cone(0.27, 0.14, mat(C.hay), 0, 0.58, 0, 16)), -0.22, 0, 0), put(grp(ball(0.17, mat(C.skin2), 0, 0.52, 0), cap(0.19, 0.12, mat('#e9dcc0'), 0, 0.18, 0), cone(0.27, 0.14, mat(C.hay), 0, 0.58, 0, 16)), 0.24, 0, 0.1)),
+  flag: () => put(TOOL.banner(), -0.26, 0.16, 0, -0.5, 0, 0, 0.72), family: () => grp(put(PORTRAIT.man(), -0.2, 0, -0.1, 0, PI / 4 - 0.6, 0, 0.92), put(PORTRAIT.woman(), 0.26, 0, 0.12, 0, PI / 4, 0, 0.92)),
   tower: () => put(grp(cyl(0.3, 0.25, 0.72, mat(C.stone, { map: ['stone', 2, 1] }), 0, 0, 0, 20), cyl(0.34, 0.34, 0.12, mat(C.stoneDark), 0, 0.7, 0, 20), cone(0.36, 0.38, team({ map: ['tile', 1, 1] }), 0, 0.82, 0, 20), arch(0.16, 0.28, mat(C.dark), 0, 0.02, 0.27)), 0, -0.05, 0, -0.15), dome: () => put(dome(0.42, team({ map: ['dome', 2, 1], rough: 0.4 }), 0, 0.1, 0, 1.05), 0, 0, 0, -0.1),
   stop: () => put(grp(cyl(0.44, 0.44, 0.1, mat('#d8453b'), 0, 0, 0, 8), box(0.56, 0.05, 0.14, mat('#fff'), 0, 0.09, 0, 0.02)), 0, 0.2, 0, 0.3), trash: () => { reseed(5); return grp([...Array(9)].map((_, i) => rock(rr(0.09, 0.17), mat(i % 2 ? C.mudDark : C.stoneDark, { flat: true }), rr(-0.3, 0.3), rr(0.05, 0.2), rr(-0.25, 0.25))), rot(box(0.7, 0.08, 0.09, mat('#4a3020'), 0, 0.2, 0), 0.2, 0.5, 0.35)); },
 };
