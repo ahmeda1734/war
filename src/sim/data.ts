@@ -117,6 +117,8 @@ export const TRAINS: Partial<Record<BuildingType, UnitType[]>> = {
   castle: ['sword', 'archer', 'knight'],
 };
 
+/** a people for one more seat: the ones least seen in this match come first (r: 0..1) */
+export function freshPeople(taken: FactionId[], r: number): FactionId { const n = (f: FactionId) => taken.filter((q) => q === f).length, low = Math.min(...FACTION_IDS.map(n)), free = FACTION_IDS.filter((f) => n(f) === low); return free[Math.floor(r * free.length) % free.length]!; }
 /** what a building of this people trains */
 export const trainsOf = (b: BuildingType, f: FactionId): UnitType[] => (b === 'castle' ? [...UNIT_TYPES.filter((t) => UNITS[t].people === f), ...TRAINS.castle!] : TRAINS[b] ?? []);
 
@@ -194,11 +196,11 @@ export const DECREE_IDS = Object.keys(DECREES) as DecreeId[];
 
 export type FactionId = 'palm' | 'falcon' | 'mount' | 'storm' | 'river' | 'ember';
 export const FACTIONS: Record<FactionId, { mods: Mods; start?: Cost }> = {
-  palm: { mods: { gFarm: 8, gFood: 3, pop: 5 } },
+  palm: { mods: { gFarm: 9, gFood: 5, pop: 5 } },
   falcon: { mods: { cArc: -20, sight: 1, sArc: 8 } },
   mount: { mods: { hBld: 20, gStone: 25, hInf: 10 } },
   storm: { mods: { sCav: 8, hCav: 12, cCav: -14 } },
-  river: { mods: { gGold: 22, cAge: -18 } },
+  river: { mods: { gGold: 15, cAge: -14 } },
   ember: { mods: { loot: 14, cSiege: -25, bonusBld: 20 } },
 };
 export const FACTION_IDS = Object.keys(FACTIONS) as FactionId[];

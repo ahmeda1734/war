@@ -1,5 +1,5 @@
 import { Room, type Client } from '@colyseus/core';
-import { FACTION_IDS, MAX_PLAYERS, type FactionId } from '../sim/data.ts';
+import { freshPeople, FACTION_IDS, MAX_PLAYERS, type FactionId } from '../sim/data.ts';
 import type { Command, Seat } from '../sim/sim.ts';
 import { COLORS, SIM_VERSION, TURN_MS, cleanName, teamsFor, type Go, type Lobby, type LobbySeat, type TeamMode, type ToServer, type Turn } from '../shared/protocol.ts';
 
@@ -113,7 +113,7 @@ export class WarRoom extends Room {
       else if (m.m === 'speed' && [1, 1.5].includes(m.speed)) this.speed = m.speed;
       else if (m.m === 'kick' && b && b !== me) { const o = this.clients.find((q) => q.sessionId === b.sid); this.slots.splice(m.i, 1); this.teams(); o?.leave(4001); }
       else if (m.m === 'bot') {
-        if (m.op === 'add' && this.slots.length < MAX_PLAYERS) { const name = BOTS.find((n) => !this.slots.some((s) => s.name === n)) ?? 'آلي'; this.slots.push({ name, team: 0, faction: FACTION_IDS[Math.floor(Math.random() * FACTION_IDS.length)]!, color: this.freeColor(), ai: 2, ready: true, on: true, key: '', sid: '', gone: 0 }); this.teams(); }
+        if (m.op === 'add' && this.slots.length < MAX_PLAYERS) { const name = BOTS.find((n) => !this.slots.some((s) => s.name === n)) ?? 'آلي'; this.slots.push({ name, team: 0, faction: freshPeople(this.slots.map((s) => s.faction), Math.random()), color: this.freeColor(), ai: 2, ready: true, on: true, key: '', sid: '', gone: 0 }); this.teams(); }
         else if (b?.ai) {
           if (m.op === 'del') { this.slots.splice(m.i!, 1); this.teams(); }
           else if (m.op === 'lvl') b.ai = ((b.ai % 3) + 1) as 1 | 2 | 3;

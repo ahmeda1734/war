@@ -1,5 +1,5 @@
 // Everything before and after a battle: title, solo setup, friends' room, result, settings.
-import { FACTION_IDS, UNITS, UNIT_TYPES, type FactionId, type UnitType } from '../sim/data.ts';
+import { freshPeople, FACTION_IDS, UNITS, UNIT_TYPES, type FactionId, type UnitType } from '../sim/data.ts';
 import type { Seat, Sim } from '../sim/sim.ts';
 import { COLORS, SIM_VERSION, cleanName, teamsFor, type Lobby, type TeamMode } from '../shared/protocol.ts';
 import { icon } from './assets.ts';
@@ -61,7 +61,7 @@ export class Menu {
   }
   private seats(foes: number, lvl: 1 | 2 | 3, mode: TeamMode, rnd = Math.random): Seat[] {
     const s: Seat[] = [{ name: profile.name || 'أنت', team: 0, faction: profile.faction, ai: 0, color: 0 }], names = [...BOT_NAMES].sort(() => rnd() - 0.5);
-    for (let i = 0; i < foes; i++) s.push({ name: names[i]!, team: 0, faction: FACTION_IDS[Math.floor(rnd() * FACTION_IDS.length)]!, ai: lvl, color: (i + 1) % COLORS.length });
+    for (let i = 0; i < foes; i++) s.push({ name: names[i]!, team: 0, faction: freshPeople(s.map((q) => q.faction), rnd()), ai: lvl, color: (i + 1) % COLORS.length });
     const t = teamsFor(mode, s); s.forEach((q, i) => { q.team = t[i]!; }); return s;
   }
   private daily() {
