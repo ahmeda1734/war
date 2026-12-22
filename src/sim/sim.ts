@@ -548,7 +548,8 @@ export class Sim {
     if (t % 5 === 0) this.auras();
     for (const p of this.players) if (p.brain && p.alive && (t + p.id * 3) % 8 === 0) aiThink(this, p);
     this.runPaths();
-    for (let i = 0; i < this.units.length; i++) { const u = this.units[i]!; u.px = u.x; u.py = u.y; if (!u.dead) this.updUnit(u); }
+    // turn about, so nobody always strikes first
+    for (let i = 0, n = this.units.length, back = t & 1; i < n; i++) { const u = this.units[back ? n - 1 - i : i]!; u.px = u.x; u.py = u.y; if (!u.dead) this.updUnit(u); }
     this.separate();
     this.updShots();
     for (let i = 0; i < this.buildings.length; i++) { const b = this.buildings[i]!; if (!b.dead) this.updBuilding(b); }

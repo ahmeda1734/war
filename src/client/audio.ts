@@ -1,8 +1,9 @@
-// Every sound is made here from noise, sines and plucked strings. No audio files.
+// Effects are made here from noise, sines and horns; the orchestra lives in music.ts.
 import { local } from './storage.ts';
+import { Music } from './music.ts';
 type Make = (c: AudioContext, o: AudioNode, t: number, v: number) => void;
-const S = { sfx: 0.8, music: 0.45 };
-try { Object.assign(S, JSON.parse(local.getItem('rayat.vol') ?? '{}')); } catch { /* first visit */ }
+const KEY = 'rayat.sound', S = { sfx: 0.8, music: 0.6, on: true };
+try { Object.assign(S, JSON.parse(local.getItem(KEY) ?? '{}')); } catch { /* first visit */ }
 
 let noiseBuf: AudioBuffer | null = null;
 const noise = (c: AudioContext): AudioBuffer => { if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return noiseBuf; };
@@ -50,10 +51,8 @@ const BANK: Record<string, { v: number; gap: number; f: Make }> = {
 export class Sfx {
   private c: AudioContext | null = null;
   private out: GainNode | null = null;
-  private mus: GainNode | null = null;
   private last = new Map<string, number>();
-  /** 0 calm .. 1 battle, set by the scene */
-  heat = 0;
+  readonly music = new Music();
   vol = S;
   constructor() {
     const wake = () => { this.start(); if (this.c && this.c.state !== 'running') void this.c.resume(); };
@@ -64,47 +63,19 @@ export class Sfx {
     if (this.c) return;
     try { this.c = new AudioContext({ latencyHint: 'interactive' }); } catch { return; }
     const lim = this.c.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 5; lim.connect(this.c.destination);
-    this.out = this.c.createGain(); this.out.connect(lim); this.mus = this.c.createGain(); this.mus.connect(lim); this.apply();
-    this.music();
+    this.out = this.c.createGain(); this.out.connect(lim); this.music.attach(this.c, this.c.destination); this.apply();
   }
-  apply() { if (this.out) this.out.gain.value = S.sfx; if (this.mus) this.mus.gain.value = S.music * 0.7; local.setItem('rayat.vol', JSON.stringify(S)); }
+  apply() { if (this.out) this.out.gain.value = S.sfx; this.music.level(S.on, S.music); local.setItem(KEY, JSON.stringify(S)); }
+  /** one tap: music on or off, remembered */
+  toggle(): boolean { S.on = !(S.on && S.music > 0); if (S.on && S.music === 0) S.music = 0.6; this.apply(); dispatchEvent(new Event('rayat-music')); return S.on; }
+  get tune() { return S.on && S.music > 0; }
   /** pan -1..1, gain 0..1 for distance */
   play(id: string, gain = 1, pan = 0) {
+    if ((id === 'win' || id === 'lose' || (id === 'age' && gain === 1)) && this.music.sting(id)) return;
     const c = this.c, b = BANK[id]; if (!c || !this.out || !b || c.state !== 'running' || S.sfx === 0 || gain <= 0.02) return;
     const now = performance.now(); if (now - (this.last.get(id) ?? -1e9) < b.gap) return; this.last.set(id, now);
     let o: AudioNode = this.out; if (pan) { const p = c.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); p.connect(this.out); o = p; }
     b.f(c, o, c.currentTime + 0.005, b.v * gain);
   }
 
-  // ------------------------------------------------------------------ music: a lute, a drum and a drone in hijaz on D
-  private strings = new Map<number, AudioBuffer>();
-  private pluck(f: number): AudioBuffer {
-    const k = Math.round(f * 10); let b = this.strings.get(k); if (b) return b;
-    const c = this.c!, sr = c.sampleRate, N = Math.round(sr / f), len = Math.floor(sr * 1.9), ring = new Float32Array(N); b = c.createBuffer(1, len, sr); const d = b.getChannelData(0);
-    for (let i = 0; i < N; i++) ring[i] = (Math.random() * 2 - 1) * (i < N * 0.6 ? 1 : 0.4);
-    let lp = 0; for (let i = 0; i < len; i++) { const j = i % N, v = ring[j]!; d[i] = v; lp = (v + ring[(j + 1) % N]!) * 0.4985; ring[j] = lp; }
-    for (let i = 0; i < 60; i++) d[i]! *= i / 60; this.strings.set(k, b); return b;
-  }
-  private music() {
-    const c = this.c!, m = this.mus!, SC = [0, 1, 4, 5, 7, 8, 10, 12, 13, 16], f = (n: number) => 146.83 * 2 ** (n / 12);
-    const wet = c.createDelay(1), fb = c.createGain(), wg = c.createGain(); wet.delayTime.value = 0.33; fb.gain.value = 0.32; wg.gain.value = 0.3; wet.connect(fb); fb.connect(wet); wet.connect(wg); wg.connect(m);
-    const lute = (t: number, n: number, v: number) => { const s = c.createBufferSource(), g = c.createGain(), b = c.createBiquadFilter(); s.buffer = this.pluck(f(n)); b.type = 'lowpass'; b.frequency.value = 2300; g.gain.value = v; s.connect(b); b.connect(g); g.connect(m); g.connect(wet); s.start(t); };
-    let t = c.currentTime + 0.4, bar = 0, step = 0, at = 4; let phrase: (number | null)[] = [];
-    const line = () => { // eight bars wander over the scale and come home
-      const out: (number | null)[] = []; for (let i = 0; i < 16; i++) { if (i === 15) { out.push(0); continue; } if (Math.random() < (i % 2 ? 0.5 : 0.15)) { out.push(null); continue; } at = Math.max(0, Math.min(SC.length - 1, at + Math.round(r(-2.2, 2.2)))); out.push(SC[at]!); } if (Math.random() < 0.6) out[8] = SC[at]!; return out;
-    };
-    const beat = () => {
-      const hot = this.heat > 0.4, q = hot ? 0.235 : 0.31;
-      while (t < c.currentTime + 0.7) {
-        if (step % 16 === 0) { if (bar % 4 === 0 || !phrase.length || Math.random() < 0.4) phrase = line(); if (!hot || bar % 2 === 0) { tone(c, m, t, 0.07, f(-12), q * 15, 'triangle', f(-12), 0.5); tone(c, m, t, 0.04, f(-5), q * 15, 'triangle', f(-5), 0.6); } bar++; }
-        const n = phrase[step % 16]; const rest = !hot && bar % 9 > 6;
-        if (n != null && !rest) { lute(t, n, 0.3); if (Math.random() < 0.16) lute(t + q * 0.5, n + 1, 0.16); }
-        if (step % 8 === 0 && !rest) lute(t, -12, 0.24);
-        // maqsum: dum tek . tek dum . tek .
-        const k = 'DT.TD.T.'[step % 8]; if (!rest && (hot || bar % 8 > 1)) { if (k === 'D') drum(c, m, t, hot ? 0.5 : 0.26, 62); else if (k === 'T') hiss(c, m, t, hot ? 0.16 : 0.07, 2300, 1.6, 0.06); if (hot && step % 2) hiss(c, m, t, 0.05, 6500, 2, 0.03); }
-        t += q; step++;
-      }
-    };
-    setInterval(() => { if (c.state === 'running' && S.music > 0) { if (t < c.currentTime) t = c.currentTime + 0.1; beat(); } }, 180);
-  }
 }

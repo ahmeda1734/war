@@ -9,7 +9,7 @@ import type { Match } from './match.ts';
 import type { Play } from './play.ts';
 import { AGE_NAME, BUILD_TX, DECREE_TX, RES_NAME, TECH_TX, UNIT_TX } from './text.ts';
 import { profile, keep } from './store.ts';
-import { add, clock, h, img, isTouch, setText } from './ui.ts';
+import { add, clock, h, img, isTouch, setText, noteButton } from './ui.ts';
 import type { World } from './world.ts';
 
 const RI = ['i/food', 'i/wood', 'i/gold', 'i/stone'], KEYS = ['Q', 'W', 'E', 'R', 'T', 'A', 'S', 'D', 'F', 'G', 'Z', 'X', 'C', 'V', 'B'];
@@ -46,7 +46,7 @@ export class Hud {
     this.pop = h('b'); this.time = h('span', 'clock'); this.age = h('b'); this.ageBar = h('u');
     this.hold = h('div', 'hold hide'); this.net = h('div', 'net hide');
     const ageBtn = h('button', 'chip age', { onclick: () => this.gotoAge() }, img(icon('i/crown')), this.age, this.ageBar);
-    r.append(h('div', 'top wood', null, h('div', 'chips', null, chips), h('div', 'chips two', null, h('button', 'chip pop', { onclick: () => { if (!this.spectator) this.startBuild('house'); } }, img(icon('i/pop')), this.pop), ageBtn, h('span', 'chip plain', null, this.time), h('button', 'chip menu', { 'aria-label': 'القائمة', onclick: () => this.onMenu() }, h('span', 'bars')))));
+    r.append(h('div', 'top wood', null, h('div', 'chips', null, chips), h('div', 'chips two', null, h('button', 'chip pop', { onclick: () => { if (!this.spectator) this.startBuild('house'); } }, img(icon('i/pop')), this.pop), ageBtn, h('span', 'chip plain', null, this.time), noteButton('chip', this.play.sfx), h('button', 'chip menu', { 'aria-label': 'القائمة', onclick: () => this.onMenu() }, h('span', 'bars')))));
     this.feed = h('div', 'feed'); this.quest = h('button', 'quest parch hide', { onclick: () => this.quest.classList.toggle('mini') });
     r.append(h('div', 'under', null, this.hold, this.net, this.quest, this.feed));
     // map

@@ -1,4 +1,4 @@
-import { AGE_UP, BUILDINGS, DECREES, TECHS, TPS, TRAINS, UNITS, type BuildingType, type TechId, type UnitType } from './data.ts';
+import { AGE_UP, BUILDINGS, DECREES, TECHS, TPS, TRAINS, UNITS, type BuildingType, type FactionId, type TechId, type UnitType } from './data.ts';
 import { S, type Building, type Player, type Sim, type Unit } from './sim.ts';
 import { R_BERRY, R_GOLD, R_STONE, R_TREE } from './map.ts';
 
@@ -28,9 +28,13 @@ export const LV = {
   3: { workers: 50, army: 70, farms: 20, first: 330, pause: 30, beacon: 150, gather: 100, prod: 3, ageWorkers: [0, 15, 25, 36] },
 } as const;
 
+/** 0 infantry, 1 archers, 2 riders */
+const LIKES: Partial<Record<FactionId, number>> = { falcon: 1, storm: 2, mount: 0, ember: 0 };
+
 export function aiThink(sim: Sim, p: Player) {
   const br = p.brain!, L = LV[br.lvl], pid = p.id, sec = sim.tick / TPS;
-  if (br.taste < 0) br.taste = sim.rng.int(3);
+  // most armies follow what the people are good at; some surprise you
+  if (br.taste < 0) br.taste = sim.rng.int(5) < 3 && LIKES[p.faction] !== undefined ? LIKES[p.faction]! : sim.rng.int(3);
   const work: Unit[] = [], army: Unit[] = [], blds: Building[] = [];
   for (const u of sim.units) if (u.o === pid && !u.dead) (u.t === 'worker' ? work : army).push(u);
   for (const b of sim.buildings) if (b.o === pid && !b.dead) blds.push(b);

@@ -8,7 +8,7 @@ import type { Save } from './match.ts';
 import type { Net } from './net.ts';
 import { BOT_NAMES, FACTION_TX, LEVEL } from './text.ts';
 import { DEEDS, keep, profile, rank, savedGame, today, type Outcome } from './store.ts';
-import { $, clock, h, img, isTouch, setText } from './ui.ts';
+import { $, clock, h, img, isTouch, setText, noteButton } from './ui.ts';
 import { local } from './storage.ts';
 
 export interface Host { sfx: Sfx; solo(seed: number, seats: Seat[], daily?: string, speed?: number): void; resume(s: Save): void; online(code?: string): Promise<Net | string>; leaveRoom(): void }
@@ -32,7 +32,7 @@ export class Menu {
   // ------------------------------------------------------------------ title
   title() {
     this.net = null; const r = rank(profile.xp), s = savedGame(SIM_VERSION), t = today(), done = profile.daily === t;
-    this.page('title', h('div', 'logo', null, h('h1', '', null, 'رايات'), h('p', '', null, 'ابنِ مملكتك، وارفع رايتك')),
+    this.page('title', noteButton('float wood', this.g.sfx), h('div', 'logo', null, h('h1', '', null, 'رايات'), h('p', '', null, 'ابنِ مملكتك، وارفع رايتك')),
       h('div', 'stack', null,
         s ? h('button', 'big wood glow', { onclick: this.tap(() => this.g.resume(s)) }, img(icon('i/scroll')), h('span', '', null, 'كمّل معركتك', h('small', '', null, `الدقيقة ${clock(s.tick)} ضد ${s.seats.length - 1}`))) : null,
         h('button', 'big wood', { onclick: this.tap(() => this.solo()) }, img(icon('i/sword')), h('span', '', null, 'العب وحدك', h('small', '', null, 'ضد الكمبيوتر، من سهل لحد صعب'))),
@@ -113,8 +113,8 @@ export class Menu {
       isTouch ? li('i/eye', 'اللمس', 'إصبع يحرّك الخريطة، إصبعين تكبير. ضغطة طويلة وسحب تختار مجموعة. ضغطتين على جندي تختار كل نوعه.') : li('i/eye', 'الماوس والكيبورد', 'يسار اختيار وسحب مجموعة، يمين أمر، العجلة تكبير. Ctrl+رقم يحفظ مجموعة. نقطة: عامل فاضي، فاصلة: الجيش، H: الديوان.')], back);
   }
   settings(back: () => void, extra: Node[] = []) {
-    const v = this.g.sfx.vol, sl = (n: string, k: 'sfx' | 'music') => h('label', 'slide', null, n, h('input', '', { type: 'range', min: 0, max: 1, step: 0.05, value: v[k], oninput: (e: Event) => { v[k] = +(e.target as HTMLInputElement).value; this.g.sfx.apply(); }, onchange: () => this.g.sfx.play('ok') }));
-    this.modal('الإعدادات', [sl('المؤثرات', 'sfx'), sl('الموسيقى', 'music'), ...extra], back);
+    const v = this.g.sfx.vol, sl = (n: string, k: 'sfx' | 'music') => h('label', 'slide', null, n, h('input', '', { type: 'range', min: 0, max: 1, step: 0.05, value: v[k], oninput: (e: Event) => { v[k] = +(e.target as HTMLInputElement).value; if (k === 'music') v.on = v.music > 0; this.g.sfx.apply(); if (k === 'music') dispatchEvent(new Event('rayat-music')); }, onchange: () => this.g.sfx.play('ok') }));
+    this.modal('الإعدادات', [sl('المؤثرات', 'sfx'), sl('الموسيقى', 'music'), noteButton('go soft', this.g.sfx, true), ...extra], back);
   }
   modal(t: string, body: Node[], back: () => void) { document.querySelector('.modal.sys')?.remove(); const close = () => { m.remove(); back(); }, m = h('div', 'modal sys', null, h('div', 'panel parch', null, h('header', '', null, this.back(close), h('h2', '', null, t)), h('div', 'scroll', null, body))); document.body.append(m); return m; }
 

@@ -25,7 +25,7 @@ function closeMatch() { if (match) match.leave(); hud?.destroy(); hud = null; in
 
 /** a battle between computers behind the menu */
 function startDemo() {
-  closeMatch(); demo = true; ended = false; const f = ['palm', 'falcon', 'storm', 'ember'] as const, seats: Seat[] = f.map((q, i) => ({ name: '', team: i % 2, faction: q, ai: 3, color: [0, 1, 0, 1][i]! }));
+  closeMatch(); demo = true; ended = false; sfx.music.scene = 'title'; sfx.music.heat = 0; const f = ['palm', 'falcon', 'storm', 'ember'] as const, seats: Seat[] = f.map((q, i) => ({ name: '', team: i % 2, faction: q, ai: 3, color: [0, 1, 0, 1][i]! }));
   match = new Match(1 + Math.floor(Math.random() * 1e6), seats, -1); const m = match, fog = new Fog(m.sim); fog.off = true; const t0 = performance.now(); while (m.sim.tick < 2600 && performance.now() - t0 < 700) m.sim.step();
   world.zoom = startZoom() * 1.05; world.open(m, fog, null); m.onEvents = () => { if (m.sim.cleared.length) world.hear([]); }; demoT = 0;
 }
@@ -36,7 +36,7 @@ function driftDemo(dt: number) {
 }
 
 function begin(m: Match, turnsBehind = false) {
-  closeMatch(); demo = false; ended = false; match = m; spectating = m.me < 0; savedAt = 0;
+  closeMatch(); demo = false; ended = false; sfx.music.scene = 'game'; sfx.music.heat = 0; window.setTimeout(() => sfx.music.ready(), 25000); match = m; spectating = m.me < 0; savedAt = 0;
   const fog = new Fog(m.sim); fog.off = m.me < 0; const play = new Play(m, fog, sfx); world.zoom = startZoom(); world.open(m, fog, play); play.mark = (x, y, k) => world.mark(x, y, k); if (!isTouch) play.aggressive = false;
   hud = new Hud(m, play, world, spectating); document.body.append(hud.root); document.body.classList.add('playing'); menu.hide(); input.reset(); input.play = play; input.hud = hud;
   play.ping = (x, y) => net?.ping(x, y); hud.onChat = (s) => net?.say(s); hud.onMenu = pauseMenu;
@@ -92,7 +92,7 @@ async function boot() {
   world.onReady = () => {
     input = new Input(game.canvas, world); input.onEsc = () => { const x = document.querySelector<HTMLElement>('.modal .back'); if (x) x.click(); else if (document.querySelector('.modal')) document.querySelector('.modal')!.remove(); else pauseMenu(); };
     input.onSelf = () => { const b = match?.sim.buildings.find((q) => q.o === match!.me && q.t === 'hall'); if (b) world.look(b.x + 2, b.y + 2); };
-    world.onFrame = (dt) => { if (demo) { if (match) driftDemo(dt); return; } input.frame(dt); hud?.frame(); sfx.heat = world.heat; if (match && !match.online && !ended && match.me >= 0 && match.sim.tick - savedAt > 300) { savedAt = match.sim.tick; saveGame(match.save(daily)); } };
+    world.onFrame = (dt) => { if (demo) { if (match) driftDemo(dt); return; } input.frame(dt); hud?.frame(); sfx.music.heat = world.heat; if (match && !match.online && !ended && match.me >= 0 && match.sim.tick - savedAt > 300) { savedAt = match.sim.tick; saveGame(match.save(daily)); } };
     $('load').classList.add('hide'); startDemo(); const r = new URLSearchParams(location.search).get('r'); if (r && /^[A-Za-z0-9]{5}$/.test(r)) { void rejoin(r.toUpperCase()); } else menu.title();
   };
   game = new Phaser.Game({ type: Phaser.WEBGL, parent: 'game', backgroundColor: '#1d1611', scale: { mode: Phaser.Scale.NONE, width: innerWidth, height: innerHeight }, render: { antialias: true, mipmapFilter: 'LINEAR_MIPMAP_LINEAR', powerPreference: 'high-performance', roundPixels: false }, audio: { noAudio: true }, input: { mouse: false, touch: false, keyboard: false }, banner: false, scene: world, fps: { smoothStep: false } });

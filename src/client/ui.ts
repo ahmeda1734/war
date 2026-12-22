@@ -13,6 +13,14 @@ export const setText = (e: Element, s: string | number) => { const t = String(s)
 export const clock = (ticks: number): string => { const s = Math.floor(ticks / 10); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 export const isTouch = matchMedia('(pointer: coarse)').matches;
 
+const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.6V6.1l10-2.3v11.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M9 9.4l10-2.3" stroke="currentColor" stroke-width="2.2"/><ellipse cx="6.6" cy="17.7" rx="3" ry="2.4" fill="currentColor"/><ellipse cx="16.6" cy="15.4" rx="3" ry="2.4" fill="currentColor"/><path class="off" d="M3.5 3.5l17 17" stroke="#e2563a" stroke-width="3" stroke-linecap="round"/></svg>';
+/** The music switch: one tap, everywhere the same, always showing the truth. */
+export function noteButton(cls: string, sfx: { tune: boolean; toggle(): boolean }, words = false): HTMLButtonElement {
+  const t = h('span'), b = h('button', `note ${cls}`, { onclick: () => { sfx.toggle(); } }), box = document.createElement('i'); box.innerHTML = NOTE; b.append(box); if (words) b.append(t);
+  const draw = () => { const on = sfx.tune; b.classList.toggle('mute', !on); b.setAttribute('aria-label', on ? 'شيل الموسيقى' : 'رجّع الموسيقى'); b.setAttribute('aria-pressed', String(!on)); b.title = on ? 'شيل الموسيقى' : 'رجّع الموسيقى'; setText(t, on ? 'شيل الموسيقى' : 'رجّع الموسيقى'); };
+  const hear = () => { if (b.isConnected) draw(); else removeEventListener('rayat-music', hear); }; addEventListener('rayat-music', hear); draw(); return b;
+}
+
 /** Paints the wood and parchment once and hands them to the style sheet. */
 export function materials() {
   let seed = 5; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, rr = (a: number, b: number) => a + rnd() * (b - a);
