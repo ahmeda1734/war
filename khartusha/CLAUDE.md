@@ -9,8 +9,8 @@ machine, item set, interface or music.
 ## State
 
 Rules, look (two drawn moods, one for each round: `ink` with the power on, `night` in the power cut), online play for 2 to 4,
-all items and the baked sound effects are done. **No music until the owner says so.** Next: his opinion after playing, then
-Render (ask before pushing to `main`).
+all items and the baked sound effects are done. **No music until the owner says so.** Next: he plays the offline copy and says what to change.
+He said not to put it on Render yet; ask again before that and before pushing to `main`.
 
 ## Rules that must hold
 
@@ -28,6 +28,9 @@ Render (ask before pushing to `main`).
 - `node tools/playtest.mjs solo 1 40 out` or `online 2 40`: plays by itself in real browsers (`SPEED=14` is faster); `node tools/rejoin.mjs`:
   somebody loses the page and comes back; `node tools/ui.mjs out 4 night`: the words over the picture at phone size.
 - `node tools/warm.mjs`: every shader must be made behind the loading screen (`Stage.warm`), or a phone freezes at the first shot. `WHICH=1` names the late ones.
+
+- `npm run offline` makes the whole game one HTML file for trying without a server (`offline.ts`: files come out of the page, `store` instead of `localStorage`);
+  `node tools/offline-check.mjs out` opens it with the network off and plays. The owner tries this copy before anything goes on Render.
 
 Not more than two or three of these at once: rendering is in software.
 

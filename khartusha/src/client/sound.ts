@@ -1,20 +1,21 @@
 // Recorded effects and the hum of the room. No music: the owner has not asked for it yet.
+import { store, urlOf } from './offline.ts';
 import type * as THREE from 'three';
 
 const NAMES = ['shot', 'shotbig', 'click', 'pump', 'insert', 'lift', 'put', 'shell', 'glass', 'clink', 'cup', 'stir', 'drop', 'pick', 'slap', 'dice', 'rattle', 'beads', 'coin', 'clang', 'hook', 'crush', 'can', 'tray', 'body', 'saw', 'whoosh', 'slide', 'smoke', 'sip', 'gulp', 'choke', 'oath', 'eye', 'lie', 'power', 'round', 'win', 'breath', 'heart'] as const;
 export type SoundName = (typeof NAMES)[number];
 const GAIN: Partial<Record<SoundName, number>> = { shot: 0.95, shotbig: 1.25, power: 2.2, click: 1.3, beads: 1.6, coin: 1.5, dice: 1.6, clink: 1.2, shell: 1.5, can: 1.4 };
 export class Sound {
-  private ctx: AudioContext | null = null; private out!: GainNode; private dull!: BiquadFilterNode; private readonly buf = new Map<string, AudioBuffer>(); private readonly loops = new Map<string, { s: AudioBufferSourceNode; g: GainNode }>(); private vol = Number(localStorage.getItem('kh-vol') ?? 1); private readonly late = new Map<string, number>();
+  private ctx: AudioContext | null = null; private out!: GainNode; private dull!: BiquadFilterNode; private readonly buf = new Map<string, AudioBuffer>(); private readonly loops = new Map<string, { s: AudioBufferSourceNode; g: GainNode }>(); private vol = Number(store.get('kh-vol') ?? 1); private readonly late = new Map<string, number>();
   /** Browsers only allow sound after a touch, so this is called on the first one. */
   wake() {
     if (this.ctx) { if (this.ctx.state !== 'running') void this.ctx.resume(); return; }
     const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }); this.out = c.createGain(); this.out.gain.value = this.vol; this.dull = c.createBiquadFilter(); this.dull.type = 'lowpass'; this.dull.frequency.value = 20000; const comp = c.createDynamicsCompressor(); comp.threshold.value = -8; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.18; this.dull.connect(comp).connect(this.out).connect(c.destination); this.room();
-    for (const n of NAMES) void fetch(`${import.meta.env.BASE_URL}sfx/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((b) => c.decodeAudioData(b)).then((b) => { this.buf.set(n, b); }).catch(() => { /* a missing noise must not stop a game */ });
+    for (const n of NAMES) void fetch(urlOf(`sfx/${n}.mp3`)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((b) => c.decodeAudioData(b)).then((b) => { this.buf.set(n, b); }).catch(() => { /* a missing noise must not stop a game */ });
     document.addEventListener('visibilitychange', () => { if (document.hidden) void c.suspend(); else void c.resume(); });
   }
   get volume() { return this.vol; }
-  set volume(v: number) { this.vol = v; localStorage.setItem('kh-vol', String(v)); if (this.ctx) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
+  set volume(v: number) { this.vol = v; store.set('kh-vol', String(v)); if (this.ctx) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   /** Wind through the ceiling and a bad wire in the lamp. */
   private room() {
     const c = this.ctx!; const b = c.createBuffer(1, c.sampleRate * 6, c.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = l * 0.985 + (Math.random() * 2 - 1) * 0.015; d[i] = l * 6; } for (let i = 0; i < 4000; i++) { const k = i / 4000; d[i] = d[i]! * k + d[d.length - 4000 + i]! * (1 - k); }

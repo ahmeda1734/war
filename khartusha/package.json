@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "node tools/dev.mjs",
+    "offline": "node tools/offline.mjs",
     "build": "vite build && node tools/build-server.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

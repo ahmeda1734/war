@@ -1,4 +1,5 @@
 // Everything on the page that is not the picture. It shows what it is told and answers what was pressed.
+import { OFFLINE, store } from './offline.ts';
 import type { ItemId, Kind, View } from '../sim/rules.ts';
 import { ITEM_IDS } from '../sim/rules.ts';
 import type { Lobby } from '../shared/protocol.ts';
@@ -61,10 +62,10 @@ export class Ui implements Hud {
 
   title(name: string, code: string, d: TitleDo) {
     const e = this.show('title', `<h1>شوتكن روليت</h1><p>گهوة مهجورة، شوتكن واحد، والكل يحلف. آخر واحد باقي استكانه مليان يفوز.</p><div class="name"><input class="who" maxlength="14" placeholder="اكتب اسمك" autocomplete="off" spellcheck="false" enterkeyhint="done"></div>
-      ${code ? '<div class="row"><button class="red join">ادخل على الميز</button><button class="dark make">سوّي ميز غيره</button></div>' : '<div class="row"><button class="red make">سوّي ميز لأصدقائك</button><button class="dark solo">العب ضد الكمبيوتر</button></div><div class="row"><input class="code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="dark join">ادخل بالكود</button></div>'}
+      ${code ? '<div class="row"><button class="red join">ادخل على الميز</button><button class="dark make">سوّي ميز غيره</button></div>' : OFFLINE ? '<div class="row"><button class="red solo">العب ضد الكمبيوتر</button></div>' : '<div class="row"><button class="red make">سوّي ميز لأصدقائك</button><button class="dark solo">العب ضد الكمبيوتر</button></div><div class="row"><input class="code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="dark join">ادخل بالكود</button></div>'}
       <div class="row foes hide"><span>كم واحد گدامك؟</span><button class="red" data-n="1">١</button><button class="red" data-n="2">٢</button><button class="red" data-n="3">٣</button></div><div class="err" role="status"></div><button class="plain how">شلون تنلعب؟</button>`);
     const who = $<HTMLInputElement>('.who', e)!, err = $('.err', e)!, c = $<HTMLInputElement>('.code', e); who.value = name; if (c) c.value = ''; let busy = false;
-    const need = () => { const n = who.value.trim(); if (!n) { err.textContent = 'اكتب اسمك أول، راح ينكتب گدامك عالميز.'; who.focus(); return null; } localStorage.setItem('kh-name', n); return n; };
+    const need = () => { const n = who.value.trim(); if (!n) { err.textContent = 'اكتب اسمك أول، راح ينكتب گدامك عالميز.'; who.focus(); return null; } store.set('kh-name', n); return n; };
     const go = async (f: (n: string) => Promise<string | null>) => { const n = need(); if (!n || busy) return; busy = true; err.textContent = 'لحظة…'; const w = await f(n); busy = false; if (w && e.isConnected) err.textContent = w; };
     on($('.make', e), () => void go((n) => d.create(n))); on($('.join', e), () => { const k = (c ? c.value : code).trim(); if (k.length !== 4) { err.textContent = 'الكود أربع حروف.'; c?.focus(); return; } void go((n) => d.join(n, k)); }); on($('.solo', e), () => { if (need()) $('.foes', e)!.classList.toggle('hide'); }); for (const b of e.querySelectorAll<HTMLElement>('[data-n]')) on(b, () => { const n = need(); if (n) d.solo(n, Number(b.dataset.n)); }); on($('.how', e), () => this.help(() => this.title(who.value, code, d)));
     c?.addEventListener('keydown', (k) => { if (k.key === 'Enter') $('.join', e)!.click(); });

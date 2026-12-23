@@ -33,4 +33,6 @@
 
 `npm install` وبعدها `node tools/dev.mjs`، وتفتح `http://127.0.0.1:5199`.
 
+نسخة بملف واحد تفتح بدون نت (ضد الكمبيوتر بس): `npm run offline`، وتطلع بـ`dist/offline/shotgun-roulette.html`.
+
 </div>
