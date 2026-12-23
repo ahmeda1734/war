@@ -28,7 +28,8 @@ const server = new Server({
       r.sendFile(f);
     });
     app.use('/assets', express.static(path.join(pub, 'assets'), { maxAge: '1y', immutable: true }));
-    app.use(['/models', '/tex', '/sfx'], (_q, r, next) => { r.setHeader('Cache-Control', 'public, max-age=604800'); next(); });
+    // their address changes when they do (`fresh` in src/client/offline.ts)
+    app.use(['/models', '/tex', '/sfx', '/music'], (q, r, next) => { r.setHeader('Cache-Control', q.query.v ? 'public, max-age=31536000, immutable' : 'no-cache'); next(); });
     app.use(express.static(pub, { maxAge: 0 }));
   },
 });

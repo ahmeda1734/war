@@ -10,8 +10,10 @@ const local = (url: string) => {
   const key = url.replace(/^\.?\//, ''); let u = urls.get(key); if (u) return u; const text = files[key]; if (text === undefined) return url;
   const raw = atob(text), b = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) b[i] = raw.charCodeAt(i); u = URL.createObjectURL(new Blob([b], { type: TYPE[key.split('.').pop()!] ?? '' })); urls.set(key, u); delete files[key]; return u;
 };
-if (OFFLINE) DefaultLoadingManager.setURLModifier(local);
-export const urlOf = (path: string) => { const u = import.meta.env.BASE_URL + path; return OFFLINE ? local(u) : u; };
+/** Behind the address of everything in public/ stands what was in it when the page was built. */
+const fresh = (url: string) => (/^(\.?\/)?(models|tex|sfx|music)\//.test(url) ? `${url}?v=${__FILES__}` : url);
+DefaultLoadingManager.setURLModifier(OFFLINE ? local : fresh);
+export const urlOf = (path: string) => { const u = import.meta.env.BASE_URL + path; return OFFLINE ? local(u) : fresh(u); };
 
 /** What the browser keeps between visits. A page opened as a file may not be allowed any. */
 export const store = {
