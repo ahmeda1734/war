@@ -26,8 +26,11 @@ export function tooth(w: number, h: number, d: number, r: () => number): THREE.B
 export const enamelled = once(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0.6 }));
 
 /** Pump gun along +x (muzzle), its right side on +z, origin near the trigger. */
-export function gun(): { root: THREE.Group; pump: THREE.Group; muzzle: THREE.Object3D } {
-  const root = new THREE.Group(), pump = new THREE.Group(); const I = iron(), E = edge(), G = grip();
+export interface Gun { root: THREE.Group; pump: THREE.Group; /** the front end, which a saw takes off */ tip: THREE.Group; muzzle: THREE.Object3D; port: THREE.Object3D; /** `L`, `R`: aiming. On the table: `stock` and `pump` have the thumbs facing each other, `tableR` and `tableL` have them turned away: one hand reaching across, and one that presses the pump down */ grip: Record<'L' | 'R' | 'tableL' | 'tableR' | 'pump' | 'stock', THREE.Object3D>; saw(off: boolean): void }
+/** Where the saw goes through. */
+export const CUT = 0.402;
+export function gun(): Gun {
+  const root = new THREE.Group(), pump = new THREE.Group(), tip = new THREE.Group(); root.add(tip); const I = iron(), E = edge(), G = grip();
   // the body: one heavy slab with cut corners and a real opening
   const s = new THREE.Shape(([[-0.135, 0.006], [-0.118, 0.040], [-0.080, 0.056], [0.112, 0.056], [0.136, 0.044], [0.136, -0.038], [0.118, -0.050], [0.018, -0.050], [0.004, -0.043], [-0.094, -0.043], [-0.126, -0.030]] as const).map(([x, y]) => new THREE.Vector2(x, y)));
   s.holes.push(new THREE.Path(([[-0.012, 0.002], [-0.020, 0.012], [-0.020, 0.030], [-0.010, 0.038], [0.078, 0.038], [0.088, 0.028], [0.088, 0.010], [0.080, 0.002]] as const).map(([x, y]) => new THREE.Vector2(x, y))));
@@ -37,10 +40,11 @@ export function gun(): { root: THREE.Group; pump: THREE.Group; muzzle: THREE.Obj
   // a patch riveted over an old split
   { const p = new THREE.Group(); p.add(mesh(facet(boxGeo(0.058, 0.036, 0.004)), cheek())); for (const [x, y] of [[-0.022, 0.011], [0.022, 0.011], [-0.022, -0.011], [0.022, -0.011]] as const) p.add(mesh(new THREE.SphereGeometry(0.0034, 6, 4), E, x, y, 0.003)); p.position.set(-0.064, 0.022, 0.030); p.rotation.z = 0.07; root.add(p); }
   // eight-sided barrel, the tube under it, and what holds them together
-  root.add(mesh(bar([[0.0165, 0], [0.0255, 0], [0.0255, 0.395], [0.0165, 0.395]]), I, 0.130, 0.026, 0), mesh(bar([[0.0165, 0], [0.0305, 0.003], [0.0335, 0.016], [0.0335, 0.040], [0.0290, 0.046], [0.0165, 0.040]]), E, 0.512, 0.026, 0), mesh(new THREE.CircleGeometry(0.0168, 10).rotateY(Math.PI / 2), pit(), 0.545, 0.026, 0, false));
-  root.add(mesh(bar([[0, 0], [0.0205, 0], [0.0205, 0.305], [0, 0.305]]), I, 0.130, -0.026, 0), mesh(bar([[0, 0], [0.0255, 0], [0.0265, 0.010], [0.0265, 0.026], [0.0160, 0.036], [0, 0.036]]), E, 0.432, -0.026, 0));
-  for (const x of [0.412, 0.150]) root.add(mesh(facet(boxGeo(0.018, 0.110, 0.058)), E, x, 0.001, 0));
-  root.add(mesh(facet(new THREE.ConeGeometry(0.0075, 0.020, 4)), E, 0.535, 0.067, 0)); const w = pbr('rusty_metal_02', 8, 8, { color: 0x6a5648, metal: 0.1, rough: 1, env: 0.4 }); for (let i = 0; i < 6; i++) { const t = mesh(new THREE.TorusGeometry(0.0285, 0.0020, 5, 12), w, 0.452 + i * 0.0056, 0.026, 0); t.rotation.set(0, Math.PI / 2 + ((i % 3) - 1) * 0.09, 0); root.add(t); }
+  root.add(mesh(bar([[0.0165, 0], [0.0255, 0], [0.0255, CUT - 0.130], [0.0165, CUT - 0.130]]), I, 0.130, 0.026, 0));
+  tip.add(mesh(bar([[0.0165, 0], [0.0255, 0], [0.0255, 0.525 - CUT], [0.0165, 0.525 - CUT]]), I, CUT, 0.026, 0), mesh(bar([[0.0165, 0], [0.0305, 0.003], [0.0335, 0.016], [0.0335, 0.040], [0.0290, 0.046], [0.0165, 0.040]]), E, 0.512, 0.026, 0), mesh(new THREE.CircleGeometry(0.0168, 10).rotateY(Math.PI / 2), pit(), 0.545, 0.026, 0, false));
+  root.add(mesh(bar([[0, 0], [0.0205, 0], [0.0205, CUT - 0.130], [0, CUT - 0.130]]), I, 0.130, -0.026, 0)); tip.add(mesh(bar([[0, 0], [0.0205, 0], [0.0205, 0.435 - CUT], [0, 0.435 - CUT]]), I, CUT, -0.026, 0), mesh(bar([[0, 0], [0.0255, 0], [0.0265, 0.010], [0.0265, 0.026], [0.0160, 0.036], [0, 0.036]]), E, 0.432, -0.026, 0));
+  for (const x of [0.412, 0.150]) (x > CUT ? tip : root).add(mesh(facet(boxGeo(0.018, 0.110, 0.058)), E, x, 0.001, 0));
+  tip.add(mesh(facet(new THREE.ConeGeometry(0.0075, 0.020, 4)), E, 0.535, 0.067, 0)); const w = pbr('rusty_metal_02', 8, 8, { color: 0x6a5648, metal: 0.1, rough: 1, env: 0.4 }); for (let i = 0; i < 6; i++) { const t = mesh(new THREE.TorusGeometry(0.0285, 0.0020, 5, 12), w, 0.452 + i * 0.0056, 0.026, 0); t.rotation.set(0, Math.PI / 2 + ((i % 3) - 1) * 0.09, 0); tip.add(t); }
   // the pump: a block of dark wood with deep cuts
   const cuts: [number, number][] = [[0, 0], [0.034, 0], [0.042, 0.007]]; for (let i = 0; i < 7; i++) { const x = 0.012 + i * 0.0245; cuts.push([0.043, x], [0.043, x + 0.0145], [0.0345, x + 0.0165], [0.0345, x + 0.0225]); } cuts.push([0.043, 0.184], [0.042, 0.196], [0.034, 0.203], [0, 0.203]);
   const block = bar(cuts, 8); block.scale(1, 0.92, 0.95); pump.add(mesh(block, G, 0.188, -0.024, 0)); root.add(pump);
@@ -52,7 +56,15 @@ export function gun(): { root: THREE.Group; pump: THREE.Group; muzzle: THREE.Obj
   const rag = pbr('fabric_pattern_05', 12, 12, { noMap: true, color: 0x8a7656, metal: 0, bump: 1.4, rough: 1, env: 0.3 }); for (let i = 0; i < 7; i++) { const t = mesh(new THREE.TorusGeometry(0.0325, 0.0068, 6, 16), rag, -0.158 - i * 0.0088, -0.002 - i * 0.0042, 0); t.rotation.set(0, Math.PI / 2 + 0.22 * ((i % 2) - 0.5), 0); t.scale.set(0.80, 1.06, 1); root.add(t); }
   root.add(mesh(tube([[-0.190, -0.050, 0.014], [-0.196, -0.086, -0.002], [-0.200, -0.112, -0.018]], 0.0022, 14, 5), rag), put(eyeBead(0.019), -0.202, -0.130, -0.022));
   const r = dice(77); const row: THREE.BufferGeometry[] = []; for (let i = 0; i < 7; i++) { if (i === 4) continue; row.push(tooth(0.0125 + r() * 0.004, 0.024 + r() * 0.007, 0.009, r).rotateZ((r() - 0.5) * 0.3 + 0.12).translate(-0.300 - i * 0.0205, -0.030 - i * 0.0036, 0.032 + i * 0.0002)); } root.add(mesh(mergeGeometries(row), enamelled()));
-  const muzzle = new THREE.Object3D(); muzzle.position.set(0.565, 0.026, 0); root.add(muzzle); return { root, pump, muzzle };
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0.565, 0.026, 0); root.add(muzzle); const port = new THREE.Object3D(); port.position.set(0.034, 0.020, 0.03); root.add(port);
+  // what the saw leaves: two raw rings, bright and torn
+  const raw = new THREE.Group(); raw.visible = false; const bright = new THREE.MeshStandardMaterial({ color: 0xb9a98a, roughness: 0.6, emissive: 0xff6a20, emissiveIntensity: 0.25 }); for (const [y, r0, r1] of [[0.026, 0.0155, 0.0275], [-0.026, 0.006, 0.0225]] as const) { const g = new THREE.RingGeometry(r0, r1, 13, 1).rotateY(Math.PI / 2); const p = g.attributes.position!; for (let i = 0; i < p.count; i++) p.setX(i, (r() - 0.5) * 0.007); raw.add(mesh(g, bright, CUT + 0.002, y, 0, false), mesh(new THREE.CircleGeometry(r0, 10).rotateY(Math.PI / 2), pit(), CUT + 0.0005, y, 0, false)); } root.add(raw);
+  // both hands come from below; the right one is turned back along the arm
+  const place = (x: number, y: number, roll: number, back: number) => { const o = new THREE.Object3D(); o.position.set(x, y, 0); o.rotation.set(Math.PI + roll, 0, 0); o.rotateY(back); return o; };
+  const holds = { R: place(-0.150, -0.004, 0.35, -0.62), L: place(0.300, -0.026, 0.10, 0.30) }; const basis = (p: [number, number, number], x: THREE.Vector3, y: THREE.Vector3) => { const o = new THREE.Object3D(); o.position.set(...p); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y))); return o; }; const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const more = { tableR: basis([-0.165, -0.004, 0.022], v(-1, 0, 0), v(0, 0, 1)), tableL: basis([0.285, -0.020, 0.020], v(1, 0, 0), v(0, 0, 1)), stock: basis([-0.165, -0.004, 0.022], v(1, 0, 0), v(0, 0, 1)), pump: basis([0.285, -0.020, 0.020], v(-1, 0, 0), v(0, 0, 1)) };
+  root.add(holds.R, more.tableR, more.stock); pump.add(holds.L, more.tableL, more.pump);
+  return { root, pump, tip, muzzle, port, grip: { ...holds, ...more }, saw(off) { tip.visible = !off; raw.visible = off; muzzle.position.x = off ? CUT + 0.01 : 0.565; } };
 }
 
 // no highlight at all here: under the lamp it would wash the red out, and the red is the one thing that must be read right

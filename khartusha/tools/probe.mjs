@@ -1,0 +1,7 @@
+// Numbers instead of pictures: node tools/probe.mjs scene@sec "<expression using board, stage, b(object)>"   b() gives a world box
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright'); const [what, ...code] = process.argv.slice(2); const [name, sec] = what.split('@');
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); const p = await b.newPage({ viewport: { width: 160, height: 90 } }); p.on('pageerror', (e) => console.log('PAGE', e.stack?.slice(0, 500)));
+await p.goto('http://127.0.0.1:5199/dev.html'); await p.waitForFunction(() => document.title === 'ready', null, { timeout: 280000 }); await p.evaluate((n) => window.stagehand.scene(n), name);
+for (const s of sec.split(',')) { await p.evaluate((t) => window.stagehand.at(t), +s); for (const c of code) console.log(s, c.slice(0, 60), '→', JSON.stringify(await p.evaluate((c) => { const { board, stage } = window.stagehand; const r = (v) => v.toArray().map((x) => +x.toFixed(3)); const w = (o) => { o.updateWorldMatrix(true, false); return r(o.getWorldPosition(o.position.clone())); }; const d = (o) => { o.updateWorldMatrix(true, false); const e = o.matrixWorld.elements; return [0, 4, 8].map((i) => { const l = Math.hypot(e[i], e[i + 1], e[i + 2]); return [0, 1, 2].map((k) => +(e[i + k] / l).toFixed(2)).join(' '); }); }; const find = (n) => { let f; stage.scene.traverse((o) => { if (o.name === n) f = o; }); return f; }; void board; return eval(c); }, c))); }
+await b.close();

@@ -1,5 +1,5 @@
 // The seated figure: coat, shirt, neck, head cloth and hands. Metres; faces +z; origin on the floor under the seat.
-// node tools/sculpt/keeper.mjs [coat|collar|shirt|neck|skull|hat|sidara|hand|cloth]   (cloth takes half a minute)
+// node tools/sculpt/keeper.mjs [coat|collar|shirt|neck|skull|hat|sidara|hand|half|fist|cloth]   (cloth takes half a minute)
 import { cap, clamp, ell, fold, len, mix, noise, sculpt, smax, smin, smooth } from './mesh.mjs';
 import { drape, table } from './cloth.mjs';
 const { atan2, sin, cos, abs, max, min, PI } = Math;
@@ -94,18 +94,23 @@ const FING = [
   { j: [B(-0.031, 0.046, 0.082), B(-0.045, 0.056, 0.117), B(-0.054, 0.036, 0.146), B(-0.058, 0.008, 0.158)], r: [0.0094, 0.0080, 0.0072, 0.0058] },
   { j: [B(0.026, 0.040, 0.026), B(0.052, 0.038, 0.060), B(0.070, 0.026, 0.090), B(0.078, 0.009, 0.112)], r: [0.0150, 0.0115, 0.0096, 0.0072] },
 ];
-function nail(x, y, z, f) { const a = f.j[2], b = f.j[3]; const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = len(dx, dy, dz); const c = [mix(a[0], b[0], 0.86), mix(a[1], b[1], 0.86), mix(a[2], b[2], 0.86)]; const n = [0, dz / l, -dy / l]; const s = n[2] < 0 ? -1 : 1; const px = x - c[0], py = y - c[1], pz = z - c[2]; const h = (px * n[0] + py * n[1] + pz * n[2]) * s, t = (px * dx + py * dy + pz * dz) / l; const w = len(px, py, pz) ** 2 - h * h - t * t; return { h, t, w: Math.sqrt(max(0, w)) }; }
-function hand(x, y, z) {
+/** The same hand shut around a bar that runs along x: for the gun, and for anything it picks up. `BAR` is the middle of that bar. */
+const BAR = [0, -0.010, 0.075]; const round = (x, a, r) => B(x, BAR[1] + r * cos(a * PI / 180), BAR[2] + r * sin(a * PI / 180));
+const FIST = [[0.029, 0.030], [0.009, 0.010], [-0.012, -0.011], [-0.031, -0.029]].map(([x0, x1], i) => ({ j: [round(x0, 21 - i, 0.057 - i * 0.001), round(mix(x0, x1, 0.4), 78 - i * 2, 0.0505), round(mix(x0, x1, 0.8), 134 - i * 3, 0.0490), round(x1, 184 - i * 5, 0.0480)], r: FING[i].r, out: BAR })); FIST.push({ j: [B(0.026, 0.036, 0.024), round(0.047, -52, 0.054), round(0.050, -102, 0.050), round(0.045, -142, 0.049)], r: FING[4].r, out: BAR });
+/** Reaching: the fingers already know the shape of what they are about to close on. */
+const HALF = [[0.031, 0.036], [0.009, 0.011], [-0.013, -0.015], [-0.033, -0.040]].map(([x0, x1], i) => ({ j: [round(x0, 16 - i, 0.064 - i * 0.001), round(mix(x0, x1, 0.4), 52 - i * 2, 0.074), round(mix(x0, x1, 0.8), 88 - i * 3, 0.074), round(x1, 116 - i * 4, 0.068)], r: FING[i].r, out: BAR })); HALF.push({ j: [B(0.026, 0.037, 0.025), B(0.054, 0.024, 0.046), B(0.070, -0.004, 0.058), B(0.074, -0.030, 0.062)], r: FING[4].r, out: BAR });
+function nail(x, y, z, f) { const a = f.j[2], b = f.j[3]; const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = len(dx, dy, dz); const c = [mix(a[0], b[0], 0.86), mix(a[1], b[1], 0.86), mix(a[2], b[2], 0.86)]; const n = [0, dz / l, -dy / l]; const s = f.out ? Math.sign(n[1] * (c[1] - f.out[1]) + n[2] * (c[2] - f.out[2])) : n[2] < 0 ? -1 : 1; const px = x - c[0], py = y - c[1], pz = z - c[2]; const h = (px * n[0] + py * n[1] + pz * n[2]) * s, t = (px * dx + py * dy + pz * dz) / l; const w = len(px, py, pz) ** 2 - h * h - t * t; return { h, t, w: Math.sqrt(max(0, w)) }; }
+function hand(x, y, z, F = FING) {
   const n1 = noise(x * 60, y * 60, z * 60), n2 = noise(x * 170, y * 170, z * 170);
   let d = ell(x, y, z, [-0.001, 0.046, 0.052], [0.043, 0.0205, 0.056]); d = smin(d, cap(x, y, z, [0.012, 0.042, -0.01], [-0.012, 0.042, -0.01], 0.021, 0.02)[0], 0.02);
   d = smin(d, cap(x, y, z, [0, 0.046, -0.12], [0, 0.043, 0.0], 0.027, 0.0235)[0], 0.02);
-  for (const f of FING) {
+  for (const f of F) {
     let q = 1; for (let i = 0; i < 3; i++) { const [c, t] = cap(x, y, z, f.j[i], f.j[i + 1], f.r[i], f.r[i + 1]); q = smin(q, c + 0.0013 * smooth(0.25, 0.5, t) * smooth(0.75, 0.5, t), 0.004); }
     for (let i = 0; i < 3; i++) q = smin(q, len(x - f.j[i][0], y - f.j[i][1] - 0.0015, z - f.j[i][2]) - f.r[i] * (i ? 1.14 : 1.12), 0.005);
     for (let i = 1; i < 3; i++) { const g = len(x - f.j[i][0], y - f.j[i][1], z - f.j[i][2]); q += 0.0007 * smooth(0.013, 0.006, g) * sin((z * 0.8 - y) * 2600); }
     const nl = nail(x, y, z, f); const ov = max(abs(nl.t) - 0.0095 + nl.w * nl.w * 90, nl.w - f.r[3] * 0.66, abs(nl.h - f.r[3] * 1.0) - 0.0009); q = smin(q, ov, 0.0015);
     d = smin(d, q, 0.0085);
-    if (f !== FING[4]) d = smin(d, cap(x, y, z, [f.j[0][0] * 0.35, 0.061, 0.01], [f.j[0][0], f.j[0][1] + 0.0065, f.j[0][2]], 0.0022, 0.0034)[0], 0.007); // tendons
+    if (f !== F[4]) d = smin(d, cap(x, y, z, [f.j[0][0] * 0.35, 0.061, 0.01], [f.j[0][0], f.j[0][1] + 0.0065, f.j[0][2]], 0.0022, 0.0034)[0], 0.007); // tendons
   }
   d = smin(d, cap(x, y, z, [0.012, 0.0640, 0.02], [-0.014, 0.0675, 0.068], 0.0016, 0.0014)[0], 0.004); // a vein
   d += 0.0006 * n1 + 0.00035 * n2;
@@ -114,10 +119,10 @@ function hand(x, y, z) {
   return min(d, wrap(-0.052, 0.0036, 0.044), wrap(0.052, 0.0026, 0.011)) * 0.8;
 }
 const bandage = (x, y, z) => { const a = z + 0.052 - x * 0.35, b = z - 0.052 - x * 0.35; return abs(a) < 0.0445 || (abs(b) < 0.0112 && y > 0.02); };
-function handTint(x, y, z) {
+function handTint(x, y, z, _n, F = FING) {
   if (bandage(x, y, z)) { const s = smooth(0.1, 0.7, noise(x * 45, y * 45, z * 45)); return [mix(0.72, 0.30, s), mix(0.62, 0.17, s), mix(0.47, 0.11, s)]; }
-  for (const f of FING) { const nl = nail(x, y, z, f); if (abs(nl.t) < 0.0095 && nl.w < f.r[3] * 0.62 && nl.h > f.r[3] * 0.85) return [0.42, 0.31, 0.15]; }
-  let tip = 0; for (const f of FING) tip = max(tip, smooth(0.05, 0.008, len(x - f.j[3][0], y - f.j[3][1], z - f.j[3][2]))); const k = noise(x * 80, y * 80, z * 80) * 0.12;
+  for (const f of F) { const nl = nail(x, y, z, f); if (abs(nl.t) < 0.0095 && nl.w < f.r[3] * 0.62 && nl.h > f.r[3] * 0.85) return [0.42, 0.31, 0.15]; }
+  let tip = 0; for (const f of F) tip = max(tip, smooth(0.05, 0.008, len(x - f.j[3][0], y - f.j[3][1], z - f.j[3][2]))); const k = noise(x * 80, y * 80, z * 80) * 0.12;
   const c = [0.50 + k, 0.37 + k, 0.29 + k]; return c.map((v, i) => mix(v, [0.07, 0.055, 0.05][i], tip * 0.85));
 }
 const coatTint = (x, y, z) => { const a = noise(x * 7, y * 7, z * 7), b = noise(x * 26 + 4, y * 26, z * 26), c = noise(x * 70, y * 70, z * 70); const k = 0.80 + 0.20 * a + 0.14 * b + 0.08 * c, s = smooth(0.18, 0.5, noise(x * 11 + 9, y * 9, z * 11)); return [k, k * mix(0.96, 0.70, s), k * mix(0.92, 0.60, s)].map((v) => clamp(v * mix(1, 0.62, s))); };
@@ -131,3 +136,5 @@ if (want('skull')) await sculpt('keeper_skull', { min: [-0.14, 1.36, -0.12], max
 if (want('hat')) await sculpt('keeper_hat', { min: [-0.24, -0.05, -0.26], max: [0.24, 0.16, 0.26], step: 0.0031, sdf: hat, uv: cyl(0, 0, 0.12, 3), ratio: 0.10, error: 0.003, ao: 0.03, tint: hatTint });
 if (want('sidara')) await sculpt('keeper_sidara', { min: [-0.14, -0.012, -0.16], max: [0.14, 0.17, 0.16], step: 0.0031, sdf: sidara, uv: cyl(0, 0, 0.12, 3), ratio: 0.12, error: 0.003, ao: 0.02, tint: sidaraTint });
 if (want('hand')) await sculpt('keeper_hand', { min: [-0.08, -0.004, -0.13], max: [0.1, 0.1, 0.225], step: 0.0014, sdf: hand, uv: (x, y, z) => [x * 6, z * 6], ratio: 0.12, error: 0.002, ao: 0.012, tint: handTint });
+if (want('half')) await sculpt('keeper_half', { min: [-0.095, -0.085, -0.13], max: [0.11, 0.095, 0.175], step: 0.0014, sdf: (x, y, z) => hand(x, y, z, HALF), uv: (x, y, z) => [x * 6, z * 6], ratio: 0.12, error: 0.002, ao: 0.012, tint: (x, y, z, n) => handTint(x, y, z, n, HALF) });
+if (want('fist')) await sculpt('keeper_fist', { min: [-0.085, -0.085, -0.13], max: [0.1, 0.09, 0.155], step: 0.0014, sdf: (x, y, z) => hand(x, y, z, FIST), uv: (x, y, z) => [x * 6, z * 6], ratio: 0.12, error: 0.002, ao: 0.012, tint: (x, y, z, n) => handTint(x, y, z, n, FIST) });

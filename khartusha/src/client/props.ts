@@ -1,4 +1,4 @@
-// Things made here because nobody gives them away: tea glasses, narghile, samovar and the eight items.
+// Things made here because nobody gives them away: tea glasses, narghile, samovar and the items.
 import * as THREE from 'three';
 import { boxGeo, dice, flat, grime, lathe, mesh, model, once, paint, pbr, put, specks, tex, tube, turned } from './kit.ts';
 import type { ItemId } from '../sim/rules.ts';
@@ -14,9 +14,9 @@ const goldRim = once(() => new THREE.TorusGeometry(0.0245, 0.0006, 8, 40).rotate
 const spoonMat = once(() => flat(0xb0aaa0, 0.3, 1));
 /** Istikan: the waisted tea glass. A full one is a life; an empty one lies on its side. */
 export function istikan(full = true): THREE.Group {
-  const g = new THREE.Group(); const pl = mesh(plateGeo(), new THREE.MeshStandardMaterial({ map: saucer(), color: 0x8a8278, roughness: 0.3, envMapIntensity: 1.2 })); g.add(pl); const cup = new THREE.Group(); cup.position.y = 0.0032;
+  const g = new THREE.Group(); const pl = mesh(plateGeo(), new THREE.MeshStandardMaterial({ map: saucer(), color: 0x8a8278, roughness: 0.3, envMapIntensity: 1.2 })); pl.name = 'under'; g.add(pl); const cup = new THREE.Group(); cup.position.y = 0.0032;
   const gl = mesh(cupGeo(), glassMat(), 0, 0, 0, false); gl.renderOrder = 3; const rim = mesh(goldRim(), brass(), 0, 0, 0, false); cup.add(gl, rim); if (full) { const t = mesh(teaGeo(), teaMat()); cup.add(t); } g.add(cup);
-  if (full) { const sp = mesh(tube([[0.044, 0.014, 0.006], [0.02, 0.013, 0.036], [-0.012, 0.0125, 0.045]], 0.0012, 14, 6), spoonMat()); g.add(sp); } else { cup.rotation.z = 1.42; cup.position.set(0.016, 0.028, 0.004); }
+  if (full) { const sp = mesh(tube([[0.044, 0.014, 0.006], [0.02, 0.013, 0.036], [-0.012, 0.0125, 0.045]], 0.0012, 14, 6), spoonMat()); sp.name = 'under'; g.add(sp); } else { cup.rotation.z = 1.42; cup.position.set(0.016, 0.028, 0.004); }
   return g;
 }
 
@@ -34,15 +34,48 @@ const bone = (draw: (c: CanvasRenderingContext2D, w: number) => void, seed: numb
 const pips = (c: CanvasRenderingContext2D, w: number, n: number, x0 = 0, y0 = 0, s = w) => { const at: Record<number, [number, number][]> = { 0: [], 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [0, 1], [0, 2], [2, 0], [2, 1], [2, 2]] }; c.fillStyle = '#160b06'; for (const [i, j] of at[n]!) { c.beginPath(); c.arc(x0 + s * (0.25 + i * 0.25), y0 + s * (0.25 + j * 0.25), s * 0.085, 0, 7); c.fill(); } };
 export function diceItem(): THREE.Group { const g = new THREE.Group(); [[0, 0, 0.3], [0.026, 0.012, 1.1]].forEach(([x, z, r], k) => { const f = [3, 4, 6, 1, 2, 5]; const m = f.map((n, i) => bone((c, w) => pips(c, w, ((n + k * 2) % 6) + 1), i + k * 9)); const d = mesh(new THREE.BoxGeometry(0.017, 0.017, 0.017), m, x, 0.0085, z); d.rotation.y = r!; g.add(d); }); return g; }
 export function domino(a = 6, b = 1): THREE.Mesh { const top = new THREE.MeshStandardMaterial({ map: paint(256, 128, (c, w, h) => { c.fillStyle = '#cdbf9c'; c.fillRect(0, 0, w, h); grime(c, w, h, 30, 5, '70,44,16', 0.45, 0.1); pips(c, w, a, 0, 0, h); pips(c, w, b, h, 0, h); c.fillRect(w / 2 - 2, 10, 4, h - 20); }), color: 0xa09888, roughness: 0.4 }); const s = bone(() => {}, 2); return mesh(new THREE.BoxGeometry(0.052, 0.009, 0.026), [s, s, top, s, s, s], 0, 0.0045, 0); }
-function powder(): THREE.Group { const g = new THREE.Group(); const m = pbr('fabric_leather_02', 6, 6, { color: 0x6a4a34, metal: 0, bump: 1.2 }); const b = turned([[0, 0], [0.024, 0.001], [0.031, 0.013], [0.026, 0.031], [0.0115, 0.042], [0.013, 0.050], [0.021, 0.059]], 40, 40); const p = b.attributes.position!; for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getX(i), p.getZ(i)); const k = 1 + 0.10 * Math.sin(a * 9) * Math.min(1, y / 0.03) + 0.04 * Math.sin(a * 3 + y * 90); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } b.computeVertexNormals(); m.side = THREE.DoubleSide; g.add(mesh(b, m)); const t = mesh(new THREE.TorusGeometry(0.0122, 0.0018, 8, 24).rotateX(Math.PI / 2), flat(0x2a1a10, 0.9), 0, 0.043, 0); g.add(t); const heap = mesh(turned([[0.017, 0], [0.011, 0.003], [0.004, 0.0065], [0, 0.0075]], 20, 12), flat(0x141212, 1), 0.040, 0, 0.014); g.add(heap); return g; }
 const wood2 = once(() => pbr('dark_wood', 6, 6, { color: 0x8d6a52, metal: 0 }));
 function mouthpiece(): THREE.Group { const g = new THREE.Group(); const b = turned([[0.0035, 0], [0.0045, 0.004], [0.0045, 0.018], [0.009, 0.026], [0.0072, 0.045], [0.0105, 0.060], [0.0095, 0.085]], 24, 60).rotateZ(-Math.PI / 2); g.add(mesh(b, wood2(), -0.05, 0.0105, 0), mesh(new THREE.TorusGeometry(0.0098, 0.0018, 8, 24).rotateY(Math.PI / 2), brass(), 0.034, 0.0105, 0), mesh(tube([[0.034, 0.0105, 0], [0.060, 0.010, 0.004], [0.075, 0.010, 0.026], [0.054, 0.010, 0.046], [0.012, 0.010, 0.046]], 0.0088, 50, 12), hose())); return g; }
+const rust = once(() => pbr('rusty_metal_02', 9, 9, { color: 0x8a6a58, metal: 0.4, rough: 1, ao: 0, env: 1 }));
+/** The saw lies flat: its blade along z, teeth towards x, spine towards -x, handle at -z. `handle` is the middle of what a fist closes on, `teeth` the point that cuts. */
+export const SAW = { k: 0.2765, handle: [0.0006, 0.0058, -0.0795], teeth: [0.0083, 0.0058, 0.028] } as const;
+/** A butcher's hook on a bit of rope. */
+export function hook(): THREE.Group {
+  const g = new THREE.Group(); const pts: [number, number, number][] = [[-0.030, 0.008, 0], [0.012, 0.008, 0], [0.040, 0.009, 0.002], [0.062, 0.010, 0.020], [0.058, 0.010, 0.046], [0.034, 0.011, 0.056], [0.014, 0.014, 0.044], [0.010, 0.020, 0.030]]; const t = tube(pts, 0.0050, 60, 7); const p = t.attributes.position!; const tip = new THREE.Vector3(...pts.at(-1)!);
+  for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); const d = v.distanceTo(tip); if (d < 0.03 && v.z > 0.02) { v.lerp(tip, Math.max(0, 1 - d / 0.03) * 0.85); p.setXYZ(i, v.x, v.y, v.z); } } t.computeVertexNormals(); g.add(mesh(t, rust()));
+  g.add(mesh(turned([[0.0070, -0.034], [0.0105, -0.026], [0.0090, 0], [0.0110, 0.026], [0.0060, 0.036]], 10, 30).rotateX(Math.PI / 2), wood2(), -0.036, 0.0105, 0)); const rope = flat(0x8a7350, 1); for (let i = 0; i < 4; i++) g.add(mesh(new THREE.TorusGeometry(0.0062, 0.0021, 5, 12).rotateY(Math.PI / 2), rope, -0.018 + i * 0.0042, 0.008, 0));
+  g.add(mesh(tube([[-0.044, 0.008, 0.030], [-0.060, 0.003, 0.044], [-0.046, 0.003, 0.064], [-0.016, 0.003, 0.058], [-0.024, 0.003, 0.034]], 0.0022, 40, 5), rope)); return g;
+}
+/** Fifty fils, worn nearly flat. Its two sides disagree. */
+export function coin(r = 0.027): THREE.Group {
+  const side = (txt: string, bg: string) => new THREE.MeshStandardMaterial({ roughness: 0.8, map: paint(256, 256, (c, w) => { c.fillStyle = bg; c.fillRect(0, 0, w, w); c.strokeStyle = c.fillStyle = '#241c12'; c.lineWidth = 9; c.beginPath(); c.arc(w / 2, w / 2, 112, 0, 7); c.stroke(); c.lineWidth = 3; c.beginPath(); c.arc(w / 2, w / 2, 98, 0, 7); c.stroke(); c.font = '700 128px "Aref Ruqaa"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, w / 2, w / 2 - 4); grime(c, w, w, 34, 4, '20,14,8', 0.6, 0.1); }) });
+  const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(r, r, 0.0046, 28), [flat(0x9a8a62, 0.8), side('٥٠', '#b5a47a'), side('؟', '#7a2a1c')])); g.children[0]!.position.y = 0.0024; return g;
+}
+/** The small cup without a handle; whoever empties it reads what is left at the bottom. */
+export function finjan(): THREE.Group {
+  const china = new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide, map: paint(256, 128, (c, w, h) => { c.fillStyle = '#cfc4a8'; c.fillRect(0, 0, w, h); c.fillStyle = '#8b2a1c'; c.fillRect(0, h * 0.10, w, 7); c.fillRect(0, h * 0.46, w, 5); for (let i = 0; i < 8; i++) { c.beginPath(); c.ellipse(16 + i * 32, h * 0.28, 9, 13, 0, 0, 7); c.fill(); } grime(c, w, h, 30, 9, '40,22,8', 0.6, 0.1); }) });
+  const g = new THREE.Group(); const pl = mesh(plateGeo().clone().scale(0.82, 0.9, 0.82), china); pl.name = 'under'; g.add(pl, mesh(turned([[0, 0.004], [0.013, 0.004], [0.017, 0.009], [0.024, 0.026], [0.029, 0.044]], 20, 24), china), mesh(new THREE.CircleGeometry(0.0255, 20).rotateX(-Math.PI / 2), flat(0x140a06, 0.4), 0, 0.034, 0)); return g;
+}
+/** From the herbalist. He would not say what was in it. */
+export function bottle(): THREE.Group {
+  const g = new THREE.Group(); const label = paint(256, 128, (c, w, h) => { c.fillStyle = '#c0ac87'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a0909'; c.font = '700 76px "Aref Ruqaa"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('دوه', w / 2, h * 0.44); c.fillRect(14, h * 0.86, w - 28, 5); c.fillRect(14, 8, w - 28, 5); grime(c, w, h, 30, 8, '50,26,8', 0.65, 0.12); });
+  g.add(mesh(lathe([[0, 0], [0.021, 0], [0.024, 0.004], [0.024, 0.050], [0.019, 0.060], [0.0095, 0.066], [0.0095, 0.080], [0.0125, 0.082], [0.0125, 0.087], [0, 0.087]], 14), new THREE.MeshStandardMaterial({ color: 0x4a1f10, roughness: 0.4, emissive: 0x3a0c02, emissiveIntensity: 0.35 })), mesh(new THREE.CylinderGeometry(0.0246, 0.0246, 0.030, 18, 1, true, -1.15, 2.3), new THREE.MeshStandardMaterial({ map: label, roughness: 1 }), 0, 0.028, 0), mesh(lathe([[0, 0.084], [0.0088, 0.084], [0.0104, 0.098], [0, 0.099]], 9), flat(0x7a5a3a, 1))); return g;
+}
+export function spoon(): THREE.Group {
+  const g = new THREE.Group(); const m = pbr('rusty_metal_02', 6, 6, { noMap: true, color: 0xa79a84, metal: 0.4, rough: 0.8, ao: 0, env: 1.4 }); const bowl = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.021, 0.0075, 0.0145); (m as THREE.Material).side = THREE.DoubleSide;
+  g.add(mesh(bowl, m, 0.052, 0.0085, 0), mesh(tube([[0.032, 0.0085, 0], [0.012, 0.0055, 0], [-0.030, 0.0045, 0], [-0.062, 0.006, 0]], 0.0028, 30, 7), m), mesh(turned([[0, 0], [0.007, 0.003], [0.005, 0.009], [0.008, 0.016], [0, 0.021]], 10, 16).rotateZ(Math.PI / 2), brass(), -0.060, 0.007, 0)); return g;
+}
 export async function item(id: ItemId): Promise<THREE.Object3D> {
   switch (id) {
     case 'eye': { const g = new THREE.Group(); const b = eyeBead(0.024); b.rotation.x = -Math.PI / 2; b.position.y = 0.010; g.add(b, mesh(tube([[0, 0.006, -0.024], [0.02, 0.002, -0.044], [0.05, 0.002, -0.034], [0.056, 0.002, 0.0]], 0.0013, 24, 6), flat(0x5a1410, 0.9))); return g; }
     case 'tea': return istikan();
     case 'beads': return beads();
-    case 'powder': return powder();
+    case 'saw': { const g = await model('handsaw_wood', { color: 0xa08a78 }); const w = new THREE.Group(); g.scale.setScalar(SAW.k); g.rotation.z = Math.PI / 2; g.position.set(0.0849 * SAW.k, 0.021 * SAW.k, 0); w.rotation.y = Math.PI; w.add(g); return w; }
+    case 'hook': return hook();
+    case 'coin': return coin();
+    case 'cup': return finjan();
+    case 'drug': return bottle();
+    case 'spoon': return spoon();
     case 'smoke': return mouthpiece();
     case 'can': { const g = await model('can_rusted', { color: 0x9a8a80 }); g.scale.setScalar(0.52); const w = new THREE.Group(); w.add(g); return w; }
     case 'dice': return diceItem();

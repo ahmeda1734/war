@@ -1,0 +1,98 @@
+// The place itself: picture, light, camera and time. Knows nothing about the game.
+import * as THREE from 'three';
+import { dice, flat, grime, lathe, matte, mesh, paint, texturesReady, tube } from './kit.ts';
+import { oldBrass } from './props.ts';
+import { ROOM, buildRoom, type Room } from './room.ts';
+import { LINES, MOODS, makeComposer, pixelRatio, type Grade, type Mood } from './post.ts';
+import { TR, TY, buildTable, oval } from './table.ts';
+
+export type V3 = [number, number, number];
+export interface Shot { p: V3; t: V3; f: number; roll?: number }
+export const ease = { io: (k: number) => k * k * (3 - 2 * k), out: (k: number) => 1 - (1 - k) ** 3, in: (k: number) => k * k * k, line: (k: number) => k, back: (k: number) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2 };
+interface Tween { t: number; d: number; f: (k: number) => void; e: (k: number) => number; done: () => void }
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+
+export class Stage {
+  readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(46, 1, 0.02, 30); grade!: Grade; room!: Room; readonly lamp = new THREE.Group(); readonly table = buildTable();
+  readonly ticks = new Set<(t: number, dt: number) => void>();
+  time = 0; /** how fast things happen; above 1 only to catch up */ rate = 1;
+  /** the light somebody takes away before a shot: 1 is all of it */ gloom = 1; private gloomNow = 1;
+  trauma = 0; shakeScale = 1; swing = 1; private hum = 1;
+  private readonly tweens = new Set<Tween>(); private composer!: ReturnType<typeof makeComposer>['composer']; private ao!: ReturnType<typeof makeComposer>['ao'];
+  private key!: THREE.SpotLight; private under!: THREE.PointLight; private spill!: THREE.PointLight; private bulb!: THREE.MeshBasicMaterial; private beam!: THREE.ShaderMaterial; private hemi!: THREE.HemisphereLight; private fill!: THREE.PointLight; private near!: THREE.PointLight;
+  private night = 0; private view: Shot = { p: [0, 1.6, 1.4], t: [0, 0.9, 0], f: 50, roll: 0 }; private move: Tween | null = null;
+  constructor(readonly still = false) {
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: still }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.domElement.style.imageRendering = 'pixelated'; r.domElement.id = 'view';
+    this.scene.background = new THREE.Color(0x020303); this.scene.fog = new THREE.FogExp2(0x0c0f10, 0.045);
+  }
+  async build() {
+    const { scene, lamp } = this; const M = MOODS.ink!; scene.add(this.table, lamp); const LY = 1.93, drop = ROOM.h - LY; lamp.position.set(0, ROOM.h, -0.12);
+    const enamel = new THREE.MeshStandardMaterial({ map: paint(512, 256, (c, w, h) => { c.fillStyle = '#2e1a14'; c.fillRect(0, 0, w, h); grime(c, w, h, 60, 2, '60,26,8', 0.8, 0.07); }), roughness: 0.4, metalness: 0.2, side: THREE.DoubleSide }); const inside = flat(0xcabf9f, 0.5, 0, { emissive: 0xff9a40, emissiveIntensity: 0.42, side: THREE.DoubleSide }); const prof: [number, number][] = [[0.030, 0.150], [0.034, 0.110], [0.060, 0.095], [0.120, 0.060], [0.180, 0.012], [0.186, 0]];
+    this.bulb = new THREE.MeshBasicMaterial(); const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.032, 24, 18), this.bulb); bulb.position.y = -drop + 0.030; bulb.scale.y = 1.25; lamp.add(mesh(lathe(prof.map(([r, y]) => [r + 0.002, y + 0.002]), 64), enamel, 0, -drop, 0, true), mesh(lathe(prof, 64), inside, 0, -drop, 0, false), bulb, mesh(tube([[0, 0, 0], [0.004, -drop * 0.5, 0.003], [0, -drop + 0.15, 0]], 0.0035, 30, 8), flat(0x0c0a09, 0.9)), mesh(lathe([[0, 0.185], [0.020, 0.180], [0.024, 0.150], [0.020, 0.142]], 24), oldBrass(), 0, -drop, 0));
+    const key = this.key = new THREE.SpotLight(M.lampColor, M.lamp, 6, 1.12, 0.62, 1.7); key.position.set(0, -drop + 0.012, 0); key.target.position.set(0, -ROOM.h, 0); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.camera.near = 0.05; key.shadow.camera.far = 5; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.006; key.shadow.radius = 3; lamp.add(key, key.target);
+    this.under = new THREE.PointLight(0xffc898, 1, 2.6, 1.5); this.under.position.set(0, TY + 0.30, -0.34); scene.add(this.under); this.spill = new THREE.PointLight(M.lampColor, 1, 5, 1.6); this.spill.position.set(0, -drop - 0.12, 0); lamp.add(this.spill);
+    this.beam = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color(M.lampColor) }, k: { value: 0 } }, vertexShader: 'varying vec3 n,v;varying float h;void main(){vec4 p=modelViewMatrix*vec4(position,1.);v=-normalize(p.xyz);n=normalize(normalMatrix*normal);h=-position.y/1.35;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform vec3 c;uniform float k;varying vec3 n,v;varying float h;void main(){float f=pow(abs(dot(normalize(n),normalize(v))),2.2);gl_FragColor=vec4(c*k*f*pow(1.-h,1.6),1.);}' }); const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 1.15, 1.35, 64, 1, true).translate(0, -0.675, 0), this.beam); beam.position.y = -drop; lamp.add(beam);
+    const room = this.room = await buildRoom(); scene.add(room.root); this.hemi = new THREE.HemisphereLight(0x90989c, 0x64483a, 1); this.fill = new THREE.PointLight(0xffb888, 5.5, 8, 1.4); this.fill.position.set(0.4, 2.7, -2.3); this.near = new THREE.PointLight(0xffb080, 1, 2.0, 1.2); this.near.position.set(-0.30, 1.95, 1.42); scene.add(this.hemi, this.fill, this.near);
+    room.moon.shadow.autoUpdate = false; room.moon.shadow.needsUpdate = true; this.smoke(); const dust = this.dust(); this.light();
+    matte(scene); await texturesReady(); { const hide = [dust, beam]; hide.forEach((o) => (o.visible = false)); const rt = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); const cc = new THREE.CubeCamera(0.1, 20, rt); cc.position.set(0, 1.35, -0.1); scene.add(cc); cc.update(this.renderer, scene); const pm = new THREE.PMREMGenerator(this.renderer); scene.environment = pm.fromCubemap(rt.texture).texture; scene.environmentIntensity = 1.28; scene.remove(cc); rt.dispose(); pm.dispose(); hide.forEach((o) => (o.visible = true)); }
+    const p = makeComposer(this.renderer, scene, this.camera, M); this.composer = p.composer; this.ao = p.ao; this.grade = p.grade; this.resize(); addEventListener('resize', () => this.resize());
+  }
+  /** The table for this many people. */
+  seat(n: number) { const [x, z] = oval(n); this.table.scale.set(x, 1, z); }
+  onTable(x: number, z: number) { return Math.hypot(x / this.table.scale.x, z / this.table.scale.z) < TR; }
+  /** Something new on the stage: takes its shine off first. */
+  add<T extends THREE.Object3D>(o: T): T { matte(o); this.scene.add(o); return o; }
+  resize() { const r = this.renderer; r.setPixelRatio(pixelRatio()); this.camera.aspect = innerWidth / innerHeight; r.setSize(innerWidth, innerHeight); this.composer.setSize(innerWidth, innerHeight); this.aim(); }
+  /** 2 everything, 1 without the soft shadows in corners, 0 also with fewer lines */
+  quality(q: 0 | 1 | 2) { this.ao.enabled = q > 1; LINES.now = Number(new URLSearchParams(location.search).get('lines')) || (q ? 540 : 400); const s = q ? 2048 : 1024; if (this.key.shadow.mapSize.x !== s) { this.key.shadow.mapSize.set(s, s); this.key.shadow.map?.dispose(); this.key.shadow.map = null; } this.resize(); }
+
+  // ---- light: 0 the lamp is on, 1 the power is cut ------------------------------------------------
+  power(on: boolean) { this.night = on ? 0 : 1; this.room.power(on); this.grade.mood(on ? MOODS.ink! : MOODS.night!); this.light(); }
+  get isNight() { return this.night > 0.5; }
+  /** Somebody plays with the switch: 1 is steady light. */
+  set flicker(v: number) { this.hum = v; }
+  private light() {
+    const a: Mood = MOODS.ink!, b: Mood = MOODS.night!, k = this.night, g = this.gloomNow; const w = Math.max(0, 1 - 0.10 * Math.max(0, Math.sin(this.time * 13) * Math.sin(this.time * 2.3) * Math.sin(this.time * 0.7))) * this.hum; const lamp = mix(a.lamp, b.lamp, k), col = k > 0.5 ? b.lampColor : a.lampColor, ex = mix(a.exposure, b.exposure, k);
+    this.renderer.toneMappingExposure = ex; this.key.color.set(col); this.spill.color.set(col); this.key.intensity = lamp * w * g; this.under.intensity = lamp * 0.12 * w * g; this.spill.intensity = lamp * 0.05 * w * g; this.bulb.color.set(col).multiplyScalar(lamp * 0.42 * w * (0.4 + 0.6 * g)); (this.beam.uniforms.c!.value as THREE.Color).set(col); this.beam.uniforms.k!.value = 0.0042 * lamp * w * g; const low = 0.35 + 0.65 * g; this.hemi.intensity = 1.6 * ex * low * low; this.fill.intensity = 5.5 * low * low; /* what you hold up in front of you would be only a black shape against the lamp */ this.near.intensity = 4.5 * low * mix(1, 0.6, k) * w;
+    const { hearth, moon } = this.room; hearth.intensity = 5.5 * mix(a.hearth, b.hearth, k) * (0.9 + 0.1 * Math.sin(this.time * 7) * Math.sin(this.time * 3.7)) * low; moon.intensity = 70 * mix(a.moon, b.moon, k) * low; moon.color.set(k > 0.5 ? b.moonColor : a.moonColor);
+  }
+
+  // ---- time ---------------------------------------------------------------------------------------
+  tween(sec: number, f: (k: number) => void, e: (k: number) => number = ease.io): Promise<void> { return new Promise((done) => { f(e(0)); this.tweens.add({ t: 0, d: Math.max(0.0001, sec), f, e, done }); }); }
+  wait(sec: number) { return this.tween(sec, () => {}); }
+  update(real: number) {
+    const dt = real * this.rate; this.time += dt; const t = this.time;
+    for (const w of [...this.tweens]) { w.t += dt; const k = Math.min(1, w.t / w.d); w.f(w.e(k)); if (k >= 1) { this.tweens.delete(w); w.done(); } }
+    this.gloomNow += (this.gloom - this.gloomNow) * (1 - Math.exp(-dt * 5)); this.swing += (1 - this.swing) * (1 - Math.exp(-dt * 0.5)); this.lamp.rotation.z = Math.sin(t * 0.9) * 0.022 + Math.sin(t * 2.6) * 0.10 * (this.swing - 1); this.lamp.rotation.x = Math.cos(t * 0.7) * 0.014 + Math.cos(t * 2.3) * 0.05 * (this.swing - 1);
+    this.room.fan.rotation.y = 0.4 + t * 0.12; this.room.tick(t); this.light(); for (const f of this.ticks) f(t, dt); this.trauma = Math.max(0, this.trauma - real * 1.1); this.aim();
+  }
+  render(dt: number) { this.composer.render(dt); }
+
+  // ---- camera -------------------------------------------------------------------------------------
+  /** Glides to a place; the promise ends when it is there. A later call takes over from wherever it is. */
+  go(s: Shot, sec = 0.9, e = ease.io): Promise<void> {
+    if (this.move) { this.tweens.delete(this.move); this.move.done(); this.move = null; } const a = { p: [...this.view.p] as V3, t: [...this.view.t] as V3, f: this.view.f, roll: this.view.roll ?? 0 }; const lerp = (x: V3, y: V3, k: number) => x.map((v, i) => mix(v, y[i]!, k)) as V3;
+    return new Promise((done) => { const f = (k: number) => { this.view = { p: lerp(a.p, s.p, k), t: lerp(a.t, s.t, k), f: mix(a.f, s.f, k), roll: mix(a.roll, s.roll ?? 0, k) }; }; if (sec <= 0) { f(1); done(); return; } const w: Tween = { t: 0, d: sec, f, e, done: () => { if (this.move === w) this.move = null; done(); } }; this.move = w; this.tweens.add(w); });
+  }
+  get at(): Shot { return this.view; }
+  private aim() {
+    const c = this.camera, t = this.time, v = this.view, q = this.trauma ** 2 * this.shakeScale; c.position.set(...v.p); c.position.x += Math.sin(t * 0.5) * 0.006; c.position.y += Math.sin(t * 0.8) * 0.004;
+    // a wide phone sees more to the sides, a square screen must not lose them
+    const wide = c.aspect; c.fov = wide < 1.7 ? (2 * Math.atan(Math.tan((v.f * Math.PI) / 360) * (1.7 / wide)) * 180) / Math.PI : v.f; c.updateProjectionMatrix();
+    c.lookAt(v.t[0], v.t[1], v.t[2]); c.rotateZ(0.012 + Math.sin(t * 0.21) * 0.010 + (v.roll ?? 0) + q * 0.09 * Math.sin(t * 61)); c.rotateX(q * 0.07 * Math.sin(t * 73 + 1)); c.rotateY(q * 0.07 * Math.sin(t * 67 + 2)); c.updateMatrixWorld();
+  }
+  /** Where a point of the world is on the page, in CSS pixels. */
+  screen(p: THREE.Vector3): { x: number; y: number; behind: boolean } { const v = p.clone().project(this.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, behind: v.z > 1 }; }
+
+  // ---- air ----------------------------------------------------------------------------------------
+  readonly puffMap = paint(256, 256, (c, w) => { c.clearRect(0, 0, w, w); const r = dice(8); for (let i = 0; i < 60; i++) { const a = r() * 6.28, d = r() * w * 0.30, x = w / 2 + Math.cos(a) * d, y = w / 2 + Math.sin(a) * d, s = w * (0.05 + r() * 0.14); const g = c.createRadialGradient(x, y, 0, x, y, s); g.addColorStop(0, 'rgba(255,255,255,.11)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); } });
+  private rr = dice(4);
+  /** Steam or smoke that never stops; answers how to stop it. */
+  breath(from: THREE.Vector3, count: number, size: number, a: number, life: number, color: number): () => void {
+    const list = Array.from({ length: count }, (_, i) => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.puffMap, transparent: true, depthWrite: false, color, opacity: 0, rotation: this.rr() * 6 })); o.renderOrder = 5; this.scene.add(o); return { o, at: (i / count) * life, dx: (this.rr() - 0.5) * 0.22, dz: (this.rr() - 0.5) * 0.12 }; });
+    const f = (t: number) => { for (const p of list) { const k = ((t + p.at) % life) / life; p.o.position.set(from.x + p.dx * k + Math.sin(k * 5 + p.at) * 0.03 * k, from.y + k * 0.55 * Math.min(1, size * 1.5), from.z + p.dz * k + 0.02); p.o.scale.setScalar(size * (0.12 + k * 0.9)); p.o.material.opacity = a * Math.min(1, k * 7) * (1 - k) ** 1.3 * 2; } }; this.ticks.add(f);
+    return () => { this.ticks.delete(f); for (const p of list) { this.scene.remove(p.o); p.o.material.dispose(); } };
+  }
+  private smoke() { for (const s of this.room.steam) this.breath(s, 5, 0.5, 0.12, 6, 0x9a8f80); for (let i = 0; i < 7; i++) this.breath(new THREE.Vector3((this.rr() - 0.5) * 3.4, 1.15 + this.rr() * 0.5, -1.9 - this.rr() * 1.4), 1, 2.2, 0.075, 22, 0x6f7470); }
+  private dust() { const N = 420, p = new Float32Array(N * 3), r = this.rr; for (let i = 0; i < N; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * 1.2; p.set([Math.cos(a) * d, 0.8 + r() * 1.2, Math.sin(a) * d - 0.1], i * 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const o = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffdab4, size: 0.0042, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending, map: this.puffMap })); this.scene.add(o); this.ticks.add((t) => { o.rotation.y = t * 0.02; }); return o; }
+}

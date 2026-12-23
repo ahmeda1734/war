@@ -8,8 +8,9 @@ machine, item set, interface or music.
 
 ## State
 
-Stage 1 (rules) is done. Stage 2 (look): the owner chose the two drawn moods, one for each round (`ink`: power on, `night`:
-power cut), and rejected the smooth one. The second pass at the head cloth and colours waits for their opinion. Next: online 1v1, then four players, then sound, then Render.
+Rules, look (two drawn moods, one for each round: `ink` with the power on, `night` in the power cut), online play for 2 to 4,
+all items and the baked sound effects are done. **No music until the owner says so.** Next: his opinion after playing, then
+Render (ask before pushing to `main`).
 
 ## Rules that must hold
 
@@ -21,8 +22,23 @@ power cut), and rejected the smooth one. The second pass at the head cloth and c
 ## Checks
 
 `npm run typecheck`, `npm test`, `npm run arena` (balance), `npm run build`.
-Pictures: `npx vite`, then `node tools/shots.mjs out 960x540 "?still&shot=table&mood=ink"`, more places with `VIEWS=gun,room`
-(shots and moods are listed at the top of `src/client/look.ts` and in `post.ts`). Software rendering takes a while.
+`node tools/dev.mjs` starts vite (5199) and the game server (2568). With it running:
+- `node tools/shots.mjs out 640x360 hissaw@1.7 hit@0.4,1.6:4:1`: moments of the scenes in `src/client/demo.ts` (seconds, people, round).
+- `node tools/probe.mjs hissaw@1.6 "expression"`: numbers instead of pictures.
+- `node tools/playtest.mjs solo 1 40 out` or `online 2 40`: plays by itself in real browsers (`SPEED=14` is faster); `node tools/rejoin.mjs`:
+  somebody loses the page and comes back; `node tools/ui.mjs out 4 night`: the words over the picture at phone size.
+Not more than two or three of these at once: rendering is in software.
+
+## Client
+
+`stage.ts` (light, camera, time as tweens) → `board.ts` (turns each event into what is seen) → `play.ts` (queue, your turn) → `ui.ts`.
+`hands.ts` is how a hand takes, carries and lets go; `rig.ts` bends the arms. The server's pace (`shared/pace.ts`) decides how long an event lasts.
+
+- **Nothing on the table moves without a hand on it, and nobody ever has more than two.** The owner saw "three hands" when
+  the gun was being sawn: one hand saws, the other presses the pump down. Arms do not cross; look at `Board.onTable`.
+- Look at a new movement in pictures from your own seat and from across the table before calling it done.
+- Every item has its explanation in words beside it (`ITEM` in `text.ts`, the list on the left): his friends never played the original.
+- `await settled()` before showing something new: a cloth drawn before its picture arrives is black.
 
 ## Art
 

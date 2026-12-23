@@ -23,6 +23,8 @@ export async function rawMesh(id: string): Promise<THREE.Mesh> { const g = await
 
 const tl = new THREE.TextureLoader(); const texs = new Map<string, THREE.Texture>(); const waits: Promise<unknown>[] = [];
 export const texturesReady = () => Promise.all(waits);
+/** Waits until every picture asked for so far is here. A cloth drawn before its picture arrives comes out black. */
+export async function settled() { for (let n = -1; n !== waits.length;) { n = waits.length; await Promise.all(waits); } }
 export function tex(file: string, rx = 1, ry = rx, srgb = false): THREE.Texture {
   const key = `${file}|${rx}|${ry}`; let t = texs.get(key); if (t) return t;
   waits.push(new Promise<void>((ok) => { t = tl.load(`tex/${file}.webp`, () => ok(), undefined, () => ok()); }));

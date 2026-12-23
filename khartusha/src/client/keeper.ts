@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { brassy, enamelled, tooth } from './gun.ts';
 import { dice, flat, grime, mesh, paint, pbr, rawMesh, specks, tex, tube } from './kit.ts';
+import { REST_POS, REST_TURN, W, rig, type Rig } from './rig.ts';
 
 export interface Look { face: 'copper' | 'enamel' | 'tin' | 'brass'; head: 'cloth' | 'hat' | 'nails' | 'sidara'; coat: number }
 export const LOOKS: Look[] = [
@@ -128,37 +129,74 @@ function tie(): THREE.Mesh {
   const p: number[] = [], id: number[] = []; rows.forEach(([y, w, o], i) => { const x = 0.010 * Math.sin(i * 1.1), z = front(y) + o; p.push(x - w, y, z - 0.004, x, y, z + 0.004, x + w, y, z - 0.004); if (i) { const a = i * 3 - 3; id.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5); } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); const f = g.toNonIndexed(); f.computeVertexNormals(); const m = flat(0x3a100c, 1); m.side = THREE.DoubleSide; return mesh(f, m);
 }
-export interface Person { root: THREE.Group; head: THREE.Group; eyes: THREE.Mesh[]; mouth: THREE.Vector3; hands: THREE.Object3D[]; tick(t: number, dt: number): void }
+/** Middle of the bar a shut hand holds, in the hand's own space (see `BAR` in tools/sculpt/keeper.mjs). */
+const BAR = new THREE.Vector3(0, -0.010, 0.075);
+/** Where a hand should be: resting on the table, or around something. `grab` is an object whose x axis runs towards the thumb and whose y points out of the back of the hand. */
+export class Hand {
+  readonly open = new THREE.Group(); readonly half = new THREE.Group(); readonly shut = new THREE.Group(); readonly root = new THREE.Group();
+  grab: THREE.Object3D | null = null; private from = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; private k = 1; private dur = 1; private arc = 0; readonly p = new THREE.Vector3(); readonly q = new THREE.Quaternion(); private still = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; private late = 0;
+  constructor(readonly side: 1 | -1) { this.root.add(this.open, this.half, this.shut); this.shut.visible = this.half.visible = false; this.home(this.still); this.p.copy(this.still.p); this.q.copy(this.still.q); }
+  private home(o: { p: THREE.Vector3; q: THREE.Quaternion }) { o.p.copy(REST_POS); o.p.x *= this.side; o.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -this.side * REST_TURN); }
+  /** Let go and go back to the table, or to a point given in the figure's own space. */
+  rest(sec = 0.6, at?: THREE.Vector3, turn = 0) { this.begin(sec, 0.05); this.grab = null; this.home(this.still); if (at) { this.still.p.copy(at); this.still.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -this.side * REST_TURN + turn); } }
+  /** An open hand anywhere, turned any way (figure's own space: fingers along z, back of the hand along y). */
+  place(sec: number, p: THREE.Vector3, q: THREE.Quaternion) { this.begin(sec, 0.02); this.grab = null; this.still.p.copy(p); this.still.q.copy(q); }
+  take(o: THREE.Object3D, sec = 0.5) { this.begin(sec, 0.07); this.grab = o; }
+  private was = false;
+  private begin(sec: number, arc: number) { this.was = this.shut.visible; this.from.p.copy(this.p); this.from.q.copy(this.q); this.k = 0; this.dur = Math.max(0.01, sec); this.arc = arc; }
+  get there() { return this.k >= 1; }
+  /** Moves the hand and answers where its wrist is. */
+  step(dt: number, root: THREE.Object3D): THREE.Vector3 {
+    this.k = Math.min(1, this.k + dt / this.dur); const p = new THREE.Vector3(), q = new THREE.Quaternion();
+    if (this.grab) { this.grab.updateWorldMatrix(true, false); const m = root.matrixWorld.clone().invert().multiply(this.grab.matrixWorld); m.decompose(p, q, new THREE.Vector3()); if (this.side > 0) q.multiply(new THREE.Quaternion(0, 1, 0, 0)); p.sub(BAR.clone().applyQuaternion(q)); } else { p.copy(this.still.p); q.copy(this.still.q); }
+    const e = this.k * this.k * (3 - 2 * this.k); this.p.lerpVectors(this.from.p, p, e); this.p.y += Math.sin(this.k * Math.PI) * this.arc; this.q.slerpQuaternions(this.from.q, q, e);
+    const shut = !!this.grab && this.k > 0.80, half = !shut && (this.grab ? this.k > 0.12 || this.was : this.was && this.k < 0.40); this.shut.visible = shut; this.half.visible = half; this.open.visible = !shut && !half; this.root.position.copy(this.p); this.root.quaternion.copy(this.q);
+    return this.p.clone().add(WRIST[this.side > 0 ? 0 : 1]!.clone().applyQuaternion(this.q));
+  }
+}
+const WRIST = [1, -1].map((s) => { const m = new THREE.Vector3(s, 1, 1); return W.clone().multiply(m).sub(REST_POS.clone().multiply(m)).applyAxisAngle(new THREE.Vector3(0, 1, 0), s * REST_TURN); });
+/** How somebody sits right now; every number is eased towards by `Person.tick`. */
+export interface Pose { lean: number; twist: number; roll: number; yaw: number; nod: number; tilt: number; glow: number }
+export interface Person { root: THREE.Group; rig: Rig; head: THREE.Group; face: THREE.Group; eyes: THREE.Mesh[]; mouth: THREE.Vector3; hands: { L: Hand; R: Hand }; pose: Pose; /** how fast the pose follows, per second */ speed: number; now: Pose; headless(on: boolean): void; tick(t: number, dt: number): void }
+export const SIT = (): Pose => ({ lean: 0, twist: 0, roll: 0, yaw: 0, nod: 0, tilt: 0, glow: 1 });
 let parts: Promise<THREE.Mesh[]> | null = null;
-export async function person(look: Look, seed: number): Promise<Person> {
-  parts ??= Promise.all(['keeper_coat', 'keeper_shirt', 'keeper_neck', 'keeper_hand', 'keeper_cloth', 'keeper_skull', 'keeper_hat', 'keeper_sidara', 'keeper_collar'].map(rawMesh));
-  const [coat, shirt, neck, hand, cloth, skull, hat, sidara, collar] = (await parts).map((m) => m.clone()) as [THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh];
-  const root = new THREE.Group(), head = new THREE.Group(), body = new THREE.Group(); root.add(body); body.add(head);
+/** `mine`: your own body, seen from inside, so it has no head. */
+export async function person(look: Look, seed: number, mine = false): Promise<Person> {
+  parts ??= Promise.all(['keeper_coat', 'keeper_shirt', 'keeper_neck', 'keeper_hand', 'keeper_cloth', 'keeper_skull', 'keeper_hat', 'keeper_sidara', 'keeper_collar', 'keeper_fist', 'keeper_half'].map(rawMesh));
+  const [coat, shirt, neck, hand, cloth, skull, hat, sidara, collar, fist, half] = (await parts).map((m) => m.clone()) as [THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh];
+  const bones = rig(); const root = bones.root, body = bones.up, head = new THREE.Group(), pivot = new THREE.Group(); const NECK = 1.40; pivot.position.y = NECK; head.position.y = -NECK; pivot.add(head); body.add(pivot);
   coat.material = pbr('fabric_pattern_07', 2.2, 2.2, { noMap: true, color: look.coat, vertexColors: true, metal: 0, bump: 1.3, rough: 1, env: 0.35 });
   shirt.material = pbr('fabric_pattern_05', 2.5, 2.5, { noMap: true, color: 0x8f8268, vertexColors: true, metal: 0, bump: 0.7, rough: 1, env: 0.35 });
   const skin = new THREE.MeshStandardMaterial({ color: 0x9a8a80, vertexColors: true, roughness: 0.62, normalMap: tex('fabric_leather_02_n', 2.2, 2.2), envMapIntensity: 0.5 }); skin.normalScale.set(0.7, 0.7);
-  neck.material = skull.material = skin; body.add(coat, shirt, neck); const felt = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, normalMap: tex('fabric_pattern_05_n', 3, 3), side: THREE.DoubleSide }); hat.material = sidara.material = felt;
+  if (mine) (coat.material as THREE.MeshStandardMaterial).color.multiplyScalar(1.7); neck.material = skull.material = skin; bones.wear(coat, 'coat'); body.add(shirt); if (mine) (shirt.material as THREE.MeshStandardMaterial).color.set(0x2c1d17); if (!mine) body.add(neck); const felt = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, normalMap: tex('fabric_pattern_05_n', 3, 3), side: THREE.DoubleSide }); hat.material = sidara.material = felt;
   const wear = (m: THREE.Mesh, y: number, z: number, rx: number, rz: number) => { const g = new THREE.Group(); g.add(m); g.position.set(0, y, z); g.rotation.set(rx, 0, rz); head.add(g); };
-  if (look.head === 'cloth') { cloth.material = sheet(seed); body.add(cloth, cord(cloth, seed)); } else head.add(skull);
+  const face = new THREE.Group(); const eyes: THREE.Mesh[] = []; const mouth = new THREE.Vector3(MOUTH[0], 1.502 + MOUTH[1], 0.175);
+  if (!mine) {
+  if (look.head === 'cloth') { cloth.material = sheet(seed); bones.wear(cloth, 'cloth', true); body.add(cord(cloth, seed)); } else head.add(skull);
   if (look.head === 'hat') { wear(hat, 1.627, 0.048, 0.07, -0.06); collar.material = coat.material; body.add(collar); }
   if (look.head === 'nails') head.add(nails(seed));
   if (look.head === 'sidara') { wear(sidara, 1.624, 0.040, 0.02, 0.10); body.add(tie()); }
-  const h = surface(seed); const face = mesh(trayGeo(h), faceMat(look.face, seed)); face.position.set(0, 1.502, 0.142); face.rotation.set(0.05, 0, seed % 2 ? 0.05 : -0.04); face.scale.set(1.0, 1.12, 1.1); head.add(face); teeth(look.face, face, h, seed);
+  const h = surface(seed); face.add(mesh(trayGeo(h), faceMat(look.face, seed))); face.position.set(0, 1.502, 0.142); face.rotation.set(0.05, 0, seed % 2 ? 0.05 : -0.04); face.scale.set(1.0, 1.12, 1.1); head.add(face); teeth(look.face, face, h, seed);
   scars(look.face, face);
   const void_ = mesh(new THREE.SphereGeometry(0.09, 20, 14), new THREE.MeshBasicMaterial({ color: 0 }), 0, 1.5, 0.05, false); head.add(void_);
   // something burns very low behind the holes
   const ember = paint(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,190,110,1)'); g.addColorStop(0.18, 'rgba(255,96,24,.85)'); g.addColorStop(0.5, 'rgba(120,20,2,.35)'); g.addColorStop(1, 'rgba(60,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); });
   const blind = { copper: -1, brass: 0, tin: 1, enamel: 0 }[look.face];
-  const eyes = EYES.filter((_, i) => i !== blind).map(([x, y]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.022), new THREE.MeshBasicMaterial({ map: ember, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); m.position.set(x * 1.02, y - 0.002, 0.0095); face.add(m); return m; });
+  eyes.push(...EYES.filter((_, i) => i !== blind).map(([x, y]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.022), new THREE.MeshBasicMaterial({ map: ember, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); m.position.set(x * 1.02, y - 0.002, 0.0095); face.add(m); return m; }));
   if (look.face === 'copper') { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.120, 0.075), new THREE.MeshBasicMaterial({ map: ember, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); m.position.set(0, lip(0) + 0.004, h(0, lip(0)) + 0.006); face.add(m); eyes.push(m); } // coals where the tongue was
-  const hands = [1, -1].map((s) => { const h = hand.clone(); h.material = skin; const f = new THREE.Group(); f.scale.x = -s; f.add(h); const g = new THREE.Group(); g.add(f); g.position.set(s * 0.2, 0.772, 0.555); g.rotation.y = -s * 0.28; root.add(g); return g; });
-  const mouth = new THREE.Vector3(MOUTH[0], 1.502 + MOUTH[1], 0.175);
-  const off = seed * 1.7;
-  return { root, head, eyes, mouth, hands, tick(t) {
-    const b = Math.sin(t * 1.1 + off); body.scale.set(1 + b * 0.004, 1 + b * 0.003, 1 + b * 0.008);
-    head.rotation.y = Math.sin(t * 0.17 + off * 2) * 0.03;
-    const f = 0.75 + 0.25 * Math.sin(t * 5.3 + off) * Math.sin(t * 3.1); for (const e of eyes) (e.material as THREE.MeshBasicMaterial).color.setScalar(f);
+  }
+  const make = (side: 1 | -1) => { const h = new Hand(side); for (const [m, g] of [[hand, h.open], [half, h.half], [fist, h.shut]] as const) { const c = m.clone(); c.material = skin; const f = new THREE.Group(); f.scale.x = -side; f.add(c); g.add(f); } root.add(h.root); return h; };
+  const hands = { L: make(1), R: make(-1) }; const pose = SIT(), now = SIT(); const off = seed * 1.7; const keys = Object.keys(pose) as (keyof Pose)[];
+  // with the cloth on, the head may only turn as far as the cloth forgives
+  const loose = look.head === 'cloth' ? 0.35 : 1; const cold = !mine;
+  const self: Person = { root, rig: bones, head: pivot, face, eyes, mouth, hands, pose, now, speed: 5, headless(on) { head.visible = !on; }, tick(t, dt) {
+    const k = 1 - Math.exp(-dt * self.speed); for (const q of keys) now[q] += (pose[q] - now[q]) * k;
+    const b = Math.sin(t * 1.1 + off); bones.back.scale.set(1 + b * 0.004, 1 + b * 0.003, 1 + b * 0.008); bones.back.rotation.set(now.lean + b * 0.004, now.twist, now.roll, 'YXZ');
+    pivot.rotation.set(now.nod * loose, (now.yaw + Math.sin(t * 0.17 + off * 2) * 0.03) * loose, now.tilt * loose, 'YXZ');
+    root.updateWorldMatrix(true, false); for (const h of [hands.L, hands.R]) { const short = bones.reach(h.side, h.step(dt, root), h.q); if (short) h.root.position.add(short); }
+    if (cold) { const f = (0.75 + 0.25 * Math.sin(t * 5.3 + off) * Math.sin(t * 3.1)) * now.glow; for (const e of eyes) (e.material as THREE.MeshBasicMaterial).color.setScalar(f); }
   } };
+  self.tick(0, 1); return self;
 }
 /** The brass plate in front of each seat, with the name its player typed. */
 export function namePlate(name: string): THREE.Mesh {

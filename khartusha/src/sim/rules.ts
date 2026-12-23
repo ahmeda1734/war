@@ -3,15 +3,15 @@
  * feeds it actions and sends each seat only what `viewFor` / `eventsFor` let it know.
  */
 export type Kind = 'live' | 'blank';
-export type ItemId = 'eye' | 'tea' | 'beads' | 'powder' | 'smoke' | 'can' | 'dice' | 'domino';
-export const ITEM_IDS: readonly ItemId[] = ['eye', 'tea', 'beads', 'powder', 'smoke', 'can', 'dice', 'domino'];
+export type ItemId = 'eye' | 'tea' | 'can' | 'saw' | 'beads' | 'hook' | 'coin' | 'cup' | 'drug' | 'spoon' | 'smoke' | 'dice' | 'domino';
+export const ITEM_IDS: readonly ItemId[] = ['eye', 'tea', 'can', 'saw', 'beads', 'hook', 'coin', 'cup', 'drug', 'spoon', 'smoke', 'dice', 'domino'];
 export const MIN_SEATS = 2;
 export const MAX_SEATS = 6;
-export const MAX_ITEMS = 6;
+export const MAX_ITEMS = 8;
 /** Glasses each seat starts a round with, and items dealt at every load of that round. */
-export const ROUNDS = [{ lives: 3, items: 2 }, { lives: 4, items: 3 }, { lives: 5, items: 3 }] as const;
-/** How often each item turns up. */
-export const WEIGHT: Record<ItemId, number> = { eye: 5, tea: 3, beads: 3, powder: 3, smoke: 3, can: 4, dice: 3, domino: 4 };
+export const ROUNDS = [{ lives: 3, items: 2 }, { lives: 4, items: 3 }, { lives: 5, items: 4 }] as const;
+/** How often each item turns up. The spoon means nothing between two people, so it is never dealt to two. */
+export const WEIGHT: Record<ItemId, number> = { eye: 5, tea: 4, can: 4, saw: 4, beads: 3, hook: 3, coin: 3, cup: 3, drug: 2, spoon: 2, smoke: 2, dice: 2, domino: 2 };
 
 export interface Seat {
   name: string;
@@ -22,9 +22,11 @@ export interface Seat {
   hidden: boolean;
   /** hands tied: the next turn is lost */
   tied: boolean;
+  /** just lost a turn: nobody may tie this seat again before it has played */
+  spared: boolean;
   wins: number;
-  /** kind of the shell in the chamber, if this seat looked at it */
-  knows: Kind | null;
+  /** what this seat has learned about each shell, first to last; as long as `shells` */
+  notes: (Kind | null)[];
 }
 export interface Oath { by: number; says: Kind; trusted: number[] }
 export interface Game {
@@ -35,6 +37,8 @@ export interface Game {
   round: number;
   toWin: number;
   turn: number;
+  /** which way the turn goes round */
+  dir: 1 | -1;
   phase: 'turn' | 'oath' | 'over';
   oath: Oath | null;
   /** one oath for each shell */
@@ -46,7 +50,7 @@ export interface Game {
 }
 export type Action =
   | { k: 'shoot'; at: number }
-  | { k: 'use'; item: ItemId; at?: number }
+  | { k: 'use'; item: ItemId; at?: number; take?: ItemId }
   | { k: 'swear'; says: Kind }
   | { k: 'call' }
   | { k: 'trust' };
@@ -58,6 +62,9 @@ export type Event =
   | { e: 'freed'; seat: number }
   | { e: 'use'; seat: number; item: ItemId; at?: number }
   | { e: 'peek'; seat: number; kind?: Kind }
+  | { e: 'fate'; seat: number; pos?: number; kind?: Kind }
+  | { e: 'steal'; seat: number; from: number; item: ItemId }
+  | { e: 'dose'; seat: number; good: boolean; glasses: number }
   | { e: 'eject'; kind: Kind }
   | { e: 'shot'; by: number; at: number; kind: Kind; hurt: number; missed: boolean }
   | { e: 'out'; seat: number }
@@ -77,20 +84,21 @@ function rand(g: Game): number {
 const pick = (g: Game, n: number) => Math.floor(rand(g) * n);
 function shuffle(g: Game, a: Kind[]) { for (let i = a.length - 1; i > 0; i--) { const j = pick(g, i + 1); [a[i], a[j]] = [a[j]!, a[i]!]; } }
 function drawItem(g: Game): ItemId {
-  const total = ITEM_IDS.reduce((s, i) => s + WEIGHT[i], 0);
-  let r = rand(g) * total;
-  for (const i of ITEM_IDS) if ((r -= WEIGHT[i]) < 0) return i;
+  const bag = alive(g).length > 2 ? ITEM_IDS : ITEM_IDS.filter((i) => i !== 'spoon');
+  let r = rand(g) * bag.reduce((s, i) => s + WEIGHT[i], 0);
+  for (const i of bag) if ((r -= WEIGHT[i]) < 0) return i;
   return 'eye';
 }
 
 export const alive = (g: Game) => g.seats.map((_, i) => i).filter((i) => g.seats[i]!.lives > 0);
-const forget = (g: Game) => { for (const s of g.seats) s.knows = null; g.sworn = false; };
+const flip = (k: Kind): Kind => (k === 'live' ? 'blank' : 'live');
+const forget = (g: Game) => { for (const s of g.seats) s.notes = g.shells.map(() => null); g.sworn = false; };
 
 export function newGame(names: string[], seed: number, toWin = 2): { game: Game; events: Event[] } {
   if (names.length < MIN_SEATS || names.length > MAX_SEATS) no('seats');
   const g: Game = {
-    seats: names.map((name) => ({ name, lives: 0, max: 0, items: [], hidden: false, tied: false, wins: 0, knows: null })),
-    shells: [], loaded: { live: 0, blank: 0 }, round: -1, toWin, turn: 0, phase: 'turn', oath: null, sworn: false, hot: false, winner: -1, rng: seed | 0,
+    seats: names.map((name) => ({ name, lives: 0, max: 0, items: [], hidden: false, tied: false, spared: false, wins: 0, notes: [] })),
+    shells: [], loaded: { live: 0, blank: 0 }, round: -1, toWin, turn: 0, dir: 1, phase: 'turn', oath: null, sworn: false, hot: false, winner: -1, rng: seed | 0,
   };
   g.turn = pick(g, names.length);
   const events: Event[] = [];
@@ -100,8 +108,8 @@ export function newGame(names: string[], seed: number, toWin = 2): { game: Game;
 function startRound(g: Game, out: Event[]) {
   g.round++;
   const { lives } = ROUNDS[Math.min(g.round, ROUNDS.length - 1)]!;
-  for (const s of g.seats) Object.assign(s, { lives, max: lives, items: [], hidden: false, tied: false, knows: null });
-  g.hot = false; g.phase = 'turn'; g.oath = null;
+  for (const s of g.seats) Object.assign(s, { lives, max: lives, items: [], hidden: false, tied: false, spared: false, notes: [] });
+  g.hot = false; g.dir = 1; g.phase = 'turn'; g.oath = null;
   out.push({ e: 'round', round: g.round, lives });
   load(g, out);
   out.push({ e: 'turn', seat: g.turn });
@@ -125,11 +133,11 @@ function load(g: Game, out: Event[]) {
 function nextTurn(g: Game, out: Event[]) {
   if (!g.shells.length) load(g, out);
   for (let hop = 0; hop < g.seats.length * 2; hop++) {
-    g.turn = (g.turn + 1) % g.seats.length;
+    g.turn = (g.turn + g.dir + g.seats.length) % g.seats.length;
     const s = g.seats[g.turn]!;
     if (s.lives <= 0) continue;
-    if (s.tied) { s.tied = false; out.push({ e: 'freed', seat: g.turn }); continue; }
-    s.hidden = false; // smoke lasts until your own turn comes back
+    if (s.tied) { s.tied = false; s.spared = true; out.push({ e: 'freed', seat: g.turn }); continue; }
+    s.hidden = false; s.spared = false; // smoke lasts until your own turn comes back
     break;
   }
   out.push({ e: 'turn', seat: g.turn });
@@ -139,7 +147,7 @@ function hurt(g: Game, i: number, n: number, out: Event[]): boolean {
   const s = g.seats[i]!;
   s.lives = Math.max(0, s.lives - n);
   if (s.lives > 0) return false;
-  s.items = []; s.hidden = false; s.tied = false;
+  s.items = []; s.hidden = false; s.tied = false; s.spared = false;
   out.push({ e: 'out', seat: i });
   const left = alive(g);
   if (left.length > 1) return false;
@@ -151,7 +159,7 @@ function hurt(g: Game, i: number, n: number, out: Event[]): boolean {
   startRound(g, out);
   return true;
 }
-function eject(g: Game): Kind { const k = g.shells.shift()!; forget(g); return k; }
+function eject(g: Game): Kind { const k = g.shells.shift()!; for (const s of g.seats) s.notes.shift(); g.sworn = false; return k; }
 
 export function act(g: Game, seat: number, a: Action): Event[] {
   const out: Event[] = [];
@@ -169,7 +177,7 @@ export function act(g: Game, seat: number, a: Action): Event[] {
   if (g.phase !== 'turn' || g.turn !== seat) no('turn');
 
   if (a.k === 'swear') {
-    if (me.knows === null || g.sworn) no('swear');
+    if (!me.notes[0] || g.sworn) no('swear');
     if (a.says !== 'live' && a.says !== 'blank') no('swear');
     g.sworn = true; g.phase = 'oath'; g.oath = { by: seat, says: a.says, trusted: [] };
     out.push({ e: 'swear', seat, says: a.says });
@@ -179,22 +187,35 @@ export function act(g: Game, seat: number, a: Action): Event[] {
     const slot = me.items.indexOf(a.item);
     if (slot < 0) no('item');
     const target = a.at === undefined ? undefined : g.seats[a.at];
-    if (a.item === 'beads' && (!target || a.at === seat || target.lives <= 0 || target.tied)) no('target');
-    if (a.item === 'tea' && me.lives >= me.max) no('full');
-    if (a.item === 'powder' && g.hot) no('hot');
+    if ((a.item === 'beads' || a.item === 'hook') && (!target || a.at === seat || target.lives <= 0)) no('target');
+    if (a.item === 'beads' && (target!.tied || target!.spared)) no('target');
+    if (a.item === 'hook' && (!a.take || a.take === 'hook' || !target!.items.includes(a.take))) no('take');
+    if ((a.item === 'tea' || a.item === 'drug') && me.lives >= me.max) no('full');
+    if (a.item === 'saw' && g.hot) no('hot');
     if (a.item === 'smoke' && me.hidden) no('hidden');
-    if ((a.item === 'domino' || a.item === 'dice') && g.shells.length < 2) no('shells');
+    if (a.item === 'spoon' && alive(g).length < 3) no('two');
+    if ((a.item === 'domino' || a.item === 'dice' || a.item === 'cup') && g.shells.length < 2) no('shells');
     me.items.splice(slot, 1);
-    out.push(a.item === 'beads' ? { e: 'use', seat, item: a.item, at: a.at! } : { e: 'use', seat, item: a.item });
+    out.push(target && (a.item === 'beads' || a.item === 'hook') ? { e: 'use', seat, item: a.item, at: a.at! } : { e: 'use', seat, item: a.item });
     switch (a.item) {
-      case 'eye': me.knows = g.shells[0]!; out.push({ e: 'peek', seat, kind: me.knows }); break;
+      case 'eye': me.notes[0] = g.shells[0]!; out.push({ e: 'peek', seat, kind: g.shells[0]! }); break;
       case 'tea': me.lives++; break;
       case 'beads': target!.tied = true; break;
-      case 'powder': g.hot = true; break;
+      case 'saw': g.hot = true; break;
+      case 'hook': target!.items.splice(target!.items.indexOf(a.take!), 1); me.items.push(a.take!); out.push({ e: 'steal', seat, from: a.at!, item: a.take! }); break;
+      case 'coin': g.shells[0] = flip(g.shells[0]!); for (const s of g.seats) if (s.notes[0]) s.notes[0] = flip(s.notes[0]); g.sworn = false; break;
+      case 'cup': { const pos = 1 + pick(g, g.shells.length - 1); me.notes[pos] = g.shells[pos]!; out.push({ e: 'fate', seat, pos, kind: g.shells[pos]! }); break; }
+      case 'spoon': g.dir = g.dir === 1 ? -1 : 1; break;
+      case 'drug': {
+        if (rand(g) < 0.5) { const n = Math.min(2, me.max - me.lives); me.lives += n; out.push({ e: 'dose', seat, good: true, glasses: n }); break; }
+        out.push({ e: 'dose', seat, good: false, glasses: 1 });
+        if (!hurt(g, seat, 1, out) && me.lives <= 0) nextTurn(g, out);
+        break;
+      }
       case 'smoke': me.hidden = true; break;
       case 'can': out.push({ e: 'eject', kind: eject(g) }); if (!g.shells.length) { load(g, out); out.push({ e: 'turn', seat }); } break;
       case 'dice': shuffle(g, g.shells); forget(g); break;
-      case 'domino': { const n = g.shells.length - 1; [g.shells[0], g.shells[n]] = [g.shells[n]!, g.shells[0]!]; forget(g); break; }
+      case 'domino': { const n = g.shells.length - 1; for (const a of [g.shells, ...g.seats.map((s) => s.notes)]) [a[0], a[n]] = [a[n]!, a[0]!]; g.sworn = false; break; }
     }
     return out;
   }
@@ -243,19 +264,20 @@ export function closeOath(g: Game): Event[] { const out: Event[] = []; if (g.pha
 
 /** What one seat may see. The order of the shells never leaves the server. */
 export interface View {
-  seats: Omit<Seat, 'knows'>[];
+  seats: Omit<Seat, 'notes'>[];
   you: number;
-  knows: Kind | null;
+  /** what you know of each shell, first to last */
+  notes: (Kind | null)[];
   left: number;
   loaded: Game['loaded'];
-  round: number; toWin: number; turn: number; phase: Game['phase']; oath: Oath | null; sworn: boolean; hot: boolean; winner: number;
+  round: number; toWin: number; turn: number; dir: 1 | -1; phase: Game['phase']; oath: Oath | null; sworn: boolean; hot: boolean; winner: number;
 }
 export function viewFor(g: Game, you: number): View {
   return {
-    seats: g.seats.map(({ knows: _k, ...s }) => ({ ...s, items: [...s.items] })),
-    you, knows: g.seats[you]?.knows ?? null, left: g.shells.length, loaded: { ...g.loaded },
-    round: g.round, toWin: g.toWin, turn: g.turn, phase: g.phase, oath: g.oath && { ...g.oath, trusted: [...g.oath.trusted] }, sworn: g.sworn, hot: g.hot, winner: g.winner,
+    seats: g.seats.map(({ notes: _n, ...s }) => ({ ...s, items: [...s.items] })),
+    you, notes: [...(g.seats[you]?.notes ?? [])], left: g.shells.length, loaded: { ...g.loaded },
+    round: g.round, toWin: g.toWin, turn: g.turn, dir: g.dir, phase: g.phase, oath: g.oath && { ...g.oath, trusted: [...g.oath.trusted] }, sworn: g.sworn, hot: g.hot, winner: g.winner,
   };
 }
 export const eventsFor = (events: Event[], you: number): Event[] =>
-  events.map((e) => (e.e === 'peek' && e.seat !== you ? { e: 'peek', seat: e.seat } : e));
+  events.map((e) => ((e.e === 'peek' || e.e === 'fate') && e.seat !== you ? { e: e.e, seat: e.seat } : e));
