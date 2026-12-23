@@ -204,7 +204,8 @@ export class Board {
   get me() { return this.seats[this.you]; }
   /** Where to put the words that belong to a thing: just below it on the page. */
   under(t: Thing) { const s = this.me!; const p = t.o.position.clone().add(V(0, 0, 0.062 * (this.n < 3 ? 1 : 0.8)).applyAxisAngle(Y, s.a)); return this.stage.screen(p); }
-  over(i: number) { const s = this.seats[i]!; const p = this.head(s); p.y -= 0.02; return this.stage.screen(p); }
+  /** The face of somebody sitting straight, as you see it from your chair, whatever he and the camera are doing right now: a button there must not run away from a finger. */
+  over(i: number) { return this.stage.screen(this.from(this.seats[i]!, 0, 1.458, 0.21), this.wide); }
   /** The nearest thing to a point of the page: an item of anybody, or the gun. */
   touch(x: number, y: number): { t: Thing; seat: number } | 'gun' | null {
     let best: { t: Thing; seat: number } | 'gun' | null = null, bd = innerHeight * 0.085; for (const s of this.seats) for (const t of s.items) { const p = this.stage.screen(t.o.position.clone().add(V(0, 0.02, 0))); const d = Math.hypot(p.x - x, p.y - y) * (s.me ? 1 : 1.6); if (d < bd) { bd = d; best = { t, seat: s.i }; } }

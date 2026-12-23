@@ -87,6 +87,11 @@ export class Play {
     if (!this.on) return; const { ui, board } = this, me = board.me; const show = this.mode === 'mine' && !!me; const items = show ? me!.items : []; const can = (t: Thing) => ({ id: t.id, ok: !show || !this.why(t.id) }); ui.tags(items.map(can)); ui.bag(this.now && me && !me.dead && this.now.v.phase !== 'over' && (show || this.mode === 'watch') ? me.items.map(can) : [], show, (id) => { const t = board.me?.items.find((x) => x.id === id); if (t && !this.busy) this.read(t, board.you); }); const put: { x: number; y: number; w: number; h: number }[] = [];
     // under the thing; if somebody else's words are already there, above it
     items.forEach((t, i) => { const p = board.under(t), e = ui.labels[i]!, w = e.offsetWidth + 6, h = e.offsetHeight, low = Math.min(p.y, innerHeight - h - 5); const free = (y: number) => !put.some((q) => Math.abs(q.x - p.x) < (q.w + w) / 2 && y < q.y + q.h && q.y < y + h); const y = [low, low - h - 34, low - h, low - 2 * h - 34].find(free) ?? low; put.push({ x: p.x, y, w, h }); e.style.transform = `translate(${(p.x - (w - 6) / 2).toFixed(1)}px, ${y.toFixed(1)}px)`; });
-    for (const a of ui.aims) { const mine = a.seat === board.you; const p = mine ? { x: innerWidth * 0.5, y: innerHeight * 0.80 } : board.over(a.seat); const w = a.e.offsetWidth / 2, x = Math.max(w + 8, Math.min(innerWidth - w - 8, p.x)), y = Math.max(x - w < ui.corner.x ? ui.corner.y : 8, p.y - (mine ? 0 : a.e.offsetHeight / 2)); a.e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; }
+    const page = `${innerWidth} ${innerHeight}`; if (ui.aims.some((a) => a.put !== page)) this.lay(page);
+  }
+  /** Puts the aim buttons where the faces will be, once and all together: they do not follow the picture, or one runs away from the finger and another comes under it. */
+  private lay(page: string) {
+    const { ui, board } = this; const all = ui.aims.map((a) => { a.put = page; const mine = a.seat === board.you, w = a.e.offsetWidth, h = a.e.offsetHeight, p = mine ? { x: innerWidth / 2, y: innerHeight * 0.80 + h / 2 } : board.over(a.seat), x = Math.max(8, Math.min(innerWidth - w - 8, p.x - w / 2)); return { e: a.e, w, h, x, y: Math.max(x < ui.corner.x ? ui.corner.y : 8, p.y - h / 2) }; }).sort((a, b) => a.y - b.y);
+    all.forEach((a, i) => { for (const q of all.slice(0, i)) if (a.x < q.x + q.w + 4 && q.x < a.x + a.w + 4 && a.y < q.y + q.h + 4) a.y = q.y + q.h + 4; a.e.style.transform = `translate(${a.x.toFixed(1)}px, ${a.y.toFixed(1)}px)`; });
   }
 }

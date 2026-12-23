@@ -96,12 +96,16 @@ export class Stage {
     const c = this.camera, t = this.time, v = this.at, q = this.trauma ** 2 * this.shakeScale; c.position.set(...v.p); c.position.x += Math.sin(t * 0.5) * 0.006; c.position.y += Math.sin(t * 0.8) * 0.004;
     // a tremble is many small pushes, never the same twice; the heart pulls the picture closer at every beat
     const y = this.fear * this.shakeScale, n = (a: number, b: number) => Math.sin(t * a + b) * 0.55 + Math.sin(t * a * 1.618 + b * 2.3) * 0.3 + Math.sin(t * a * 2.41 + b * 4.1) * 0.15; const w = y * (0.75 + 0.25 * Math.sin(t * 1.9)) + this.pulse * y * 0.8; c.position.x += n(47, 1) * 0.0055 * w; c.position.y += n(53, 2) * 0.0065 * w;
-    // a wide phone sees more to the sides, a square screen must not lose them
-    const wide = c.aspect; c.fov = wide < 1.7 ? (2 * Math.atan(Math.tan((v.f * Math.PI) / 360) * (1.7 / wide)) * 180) / Math.PI : v.f; c.fov -= this.pulse * y * 1.5; c.updateProjectionMatrix();
+    c.fov = this.lens(v.f) - this.pulse * y * 1.5; c.updateProjectionMatrix();
     c.lookAt(v.t[0], v.t[1], v.t[2]); c.rotateZ(0.012 + Math.sin(t * 0.21) * 0.010 + (v.roll ?? 0) + q * 0.09 * Math.sin(t * 61) + n(41, 5) * 0.0085 * w); c.rotateX(q * 0.07 * Math.sin(t * 73 + 1) + n(59, 3) * 0.0060 * w); c.rotateY(q * 0.07 * Math.sin(t * 67 + 2) + n(43, 4) * 0.0055 * w); c.updateMatrixWorld();
   }
-  /** Where a point of the world is on the page, in CSS pixels. */
-  screen(p: THREE.Vector3): { x: number; y: number; behind: boolean } { const v = p.clone().project(this.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, behind: v.z > 1 }; }
+  /** A wide phone sees more to the sides, a square screen must not lose them. */
+  private lens(f: number) { const wide = this.camera.aspect; return wide < 1.7 ? (2 * Math.atan(Math.tan((f * Math.PI) / 360) * (1.7 / wide)) * 180) / Math.PI : f; }
+  private readonly later = new THREE.PerspectiveCamera(46, 1, 0.02, 30);
+  /** Where a point of the world is on the page, in CSS pixels; with a place for the camera: where it will be when the camera has come to rest there. */
+  screen(p: THREE.Vector3, rest?: Shot): { x: number; y: number; behind: boolean } {
+    let c = this.camera; if (rest) { c = this.later; c.aspect = this.camera.aspect; c.fov = this.lens(rest.f); c.updateProjectionMatrix(); c.position.set(...rest.p); c.lookAt(...rest.t); c.rotateZ(0.012 + (rest.roll ?? 0)); c.updateMatrixWorld(); } const v = p.clone().project(c); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, behind: v.z > 1 };
+  }
 
   // ---- air ----------------------------------------------------------------------------------------
   readonly puffMap = paint(256, 256, (c, w) => { c.clearRect(0, 0, w, w); const r = dice(8); for (let i = 0; i < 60; i++) { const a = r() * 6.28, d = r() * w * 0.30, x = w / 2 + Math.cos(a) * d, y = w / 2 + Math.sin(a) * d, s = w * (0.05 + r() * 0.14); const g = c.createRadialGradient(x, y, 0, x, y, s); g.addColorStop(0, 'rgba(255,255,255,.11)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); } });
