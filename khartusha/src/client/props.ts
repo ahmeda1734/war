@@ -1,6 +1,6 @@
 // Things made here because nobody gives them away: tea glasses, narghile, samovar and the items.
 import * as THREE from 'three';
-import { boxGeo, dice, flat, grime, lathe, mesh, model, once, paint, pbr, put, specks, tex, tube, turned } from './kit.ts';
+import { boxGeo, dice, facet, flat, grime, lathe, mesh, model, once, paint, pbr, put, specks, tex, tube, turned } from './kit.ts';
 import type { ItemId } from '../sim/rules.ts';
 
 export const brass = once(() => pbr('rusty_metal_02', 3, 3, { noMap: true, color: 0xc9954c, metal: 0.7, rough: 0.6, bump: 0.35, ao: 0, env: 2.6 }));
@@ -12,7 +12,7 @@ const saucer = once(() => paint(256, 64, (c, w, h) => { c.fillStyle = '#c9bfa8';
 const cupGeo = once(() => turned([[0, 0.004], [0.017, 0.0035], [0.0205, 0.0065], [0.0225, 0.018], [0.0185, 0.040], [0.0195, 0.058], [0.0245, 0.080]], 36, 50)); const teaGeo = once(() => turned([[0, 0.0065], [0.0165, 0.0065], [0.0215, 0.018], [0.0176, 0.040], [0.0184, 0.056], [0.0202, 0.064], [0, 0.064]], 32, 50));
 const goldRim = once(() => new THREE.TorusGeometry(0.0245, 0.0006, 8, 40).rotateX(Math.PI / 2).translate(0, 0.080, 0)); const plateGeo = once(() => lathe([[0.052, 0.0125], [0.049, 0.0110], [0.036, 0.0052], [0.024, 0.0032], [0, 0.0032], [0, 0], [0.024, 0], [0.038, 0.003], [0.052, 0.0110]], 44));
 const spoonMat = once(() => flat(0xb0aaa0, 0.3, 1));
-/** Istikan: the waisted tea glass. A full one is a life; an empty one lies on its side. */
+/** Istikan: the waisted tea glass. They stand about in the room, cold; an empty one lies on its side. */
 export function istikan(full = true): THREE.Group {
   const g = new THREE.Group(); const pl = mesh(plateGeo(), new THREE.MeshStandardMaterial({ map: saucer(), color: 0x8a8278, roughness: 0.3, envMapIntensity: 1.2 })); pl.name = 'under'; g.add(pl); const cup = new THREE.Group(); cup.position.y = 0.0032;
   const gl = mesh(cupGeo(), glassMat(), 0, 0, 0, false); gl.renderOrder = 3; const rim = mesh(goldRim(), brass(), 0, 0, 0, false); cup.add(gl, rim); if (full) { const t = mesh(teaGeo(), teaMat()); cup.add(t); } g.add(cup);
@@ -61,6 +61,12 @@ export function bottle(): THREE.Group {
   const g = new THREE.Group(); const label = paint(256, 128, (c, w, h) => { c.fillStyle = '#c0ac87'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a0909'; c.font = '700 76px "Aref Ruqaa"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('دوه', w / 2, h * 0.44); c.fillRect(14, h * 0.86, w - 28, 5); c.fillRect(14, 8, w - 28, 5); grime(c, w, h, 30, 8, '50,26,8', 0.65, 0.12); });
   g.add(mesh(lathe([[0, 0], [0.021, 0], [0.024, 0.004], [0.024, 0.050], [0.019, 0.060], [0.0095, 0.066], [0.0095, 0.080], [0.0125, 0.082], [0.0125, 0.087], [0, 0.087]], 14), new THREE.MeshStandardMaterial({ color: 0x4a1f10, roughness: 0.4, emissive: 0x3a0c02, emissiveIntensity: 0.35 })), mesh(new THREE.CylinderGeometry(0.0246, 0.0246, 0.030, 18, 1, true, -1.15, 2.3), new THREE.MeshStandardMaterial({ map: label, roughness: 1 }), 0, 0.028, 0), mesh(lathe([[0, 0.084], [0.0088, 0.084], [0.0104, 0.098], [0, 0.099]], 9), flat(0x7a5a3a, 1))); return g;
 }
+/** An old petrol lighter. `lid` turns on its hinge, `spark` is where the flame stands. */
+export function lighter(): THREE.Group {
+  const g = new THREE.Group(), m = pbr('rusty_metal_02', 9, 9, { noMap: true, color: 0xc08a48, metal: 0.6, rough: 0.8, bump: 0.8, ao: 0, env: 1.6 }), dark = flat(0x1a120d, 1); const plate = paint(128, 128, (c, w) => { c.fillStyle = '#8a6430'; c.fillRect(0, 0, w, w); c.strokeStyle = c.fillStyle = '#2a1608'; c.lineWidth = 4; c.strokeRect(9, 9, w - 18, w - 18); c.save(); c.translate(w / 2, w / 2); for (let i = 0; i < 8; i++) { c.rotate(Math.PI / 4); c.beginPath(); c.moveTo(0, -8); c.quadraticCurveTo(12, -28, 0, -44); c.quadraticCurveTo(-12, -28, 0, -8); c.fill(); } c.restore(); grime(c, w, w, 26, 6, '20,10,4', 0.6, 0.14); specks(c, w, w, 160, 7, ['#d8a860', '#3a1c0c'], 3); });
+  g.add(mesh(facet(boxGeo(0.030, 0.034, 0.013)), m, 0, 0.017, 0), mesh(new THREE.PlaneGeometry(0.024, 0.026), new THREE.MeshStandardMaterial({ map: plate, roughness: 1 }), 0, 0.017, 0.0068, false), mesh(boxGeo(0.020, 0.009, 0.0085), dark, 0.001, 0.038, 0), mesh(new THREE.CylinderGeometry(0.0046, 0.0046, 0.006, 9).rotateX(Math.PI / 2), oldBrass(), -0.0085, 0.0425, 0));
+  const lid = new THREE.Group(); lid.name = 'lid'; lid.position.set(0.015, 0.0345, 0); lid.add(mesh(facet(boxGeo(0.030, 0.015, 0.013)), m, -0.015, 0.0075, 0)); g.add(lid); const spark = new THREE.Object3D(); spark.name = 'spark'; spark.position.set(0.002, 0.043, 0); g.add(spark); return g;
+}
 export function spoon(): THREE.Group {
   const g = new THREE.Group(); const m = pbr('rusty_metal_02', 6, 6, { noMap: true, color: 0xa79a84, metal: 0.4, rough: 0.8, ao: 0, env: 1.4 }); const bowl = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.021, 0.0075, 0.0145); (m as THREE.Material).side = THREE.DoubleSide;
   g.add(mesh(bowl, m, 0.052, 0.0085, 0), mesh(tube([[0.032, 0.0085, 0], [0.012, 0.0055, 0], [-0.030, 0.0045, 0], [-0.062, 0.006, 0]], 0.0028, 30, 7), m), mesh(turned([[0, 0], [0.007, 0.003], [0.005, 0.009], [0.008, 0.016], [0, 0.021]], 10, 16).rotateZ(Math.PI / 2), brass(), -0.060, 0.007, 0)); return g;
@@ -68,7 +74,7 @@ export function spoon(): THREE.Group {
 export async function item(id: ItemId): Promise<THREE.Object3D> {
   switch (id) {
     case 'eye': { const g = new THREE.Group(); const b = eyeBead(0.024); b.rotation.x = -Math.PI / 2; b.position.y = 0.010; g.add(b, mesh(tube([[0, 0.006, -0.024], [0.02, 0.002, -0.044], [0.05, 0.002, -0.034], [0.056, 0.002, 0.0]], 0.0013, 24, 6), flat(0x5a1410, 0.9))); return g; }
-    case 'tea': return istikan();
+    case 'lighter': return lighter();
     case 'beads': return beads();
     case 'saw': { const g = await model('handsaw_wood', { color: 0xa08a78 }); const w = new THREE.Group(); g.scale.setScalar(SAW.k); g.rotation.z = Math.PI / 2; g.position.set(0.0849 * SAW.k, 0.021 * SAW.k, 0); w.rotation.y = Math.PI; w.add(g); return w; }
     case 'hook': return hook();

@@ -1,5 +1,6 @@
 // The table and what lies where on it. Seat 0 is always the one looking: +z runs from the middle towards that chair.
 import * as THREE from 'three';
+import { done, hump } from './glide.ts';
 import { dice, grime, lathe, mesh, paint, pbr } from './kit.ts';
 import { brass, oldBrass } from './props.ts';
 
@@ -7,12 +8,21 @@ export const TY = 0.76, TR = 0.82;
 export const DIST = 1.10;
 /** Two people share a wide oval, so that a wide screen is full of table; more sit round a circle. */
 export const oval = (n: number): [number, number] => (n < 3 ? [1.44, 0.93] : [1.12, 1]);
+/** The edge of the table for those who sit round it now: half as wide, half as deep. */
+export const rim = { a: TR, b: TR };
+/** How a way from one place to another (both in the world) has to bow so that a hand goes round the edge and not through the wood; nothing when the wood is not in its way. It runs like a `Glide`: the edge is passed when the straight way would pass it too. */
+export function around(a: THREE.Vector3, b: THREE.Vector3, room = 0.08): THREE.Vector3 | null {
+  const under = (p: THREE.Vector3) => p.y < TY - 0.08, out = (x: number, z: number) => Math.hypot(x / rim.a, z / rim.b); if (under(a) === under(b)) return null;
+  const k = (TY - 0.025 - a.y) / (b.y - a.y); if (out(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k) > 1 + room / rim.b) return null;
+  const low = under(a) ? a : b, far = Math.max(0.2, out(low.x, low.z)), x = low.x / far, z = low.z / far, l = Math.hypot(x / rim.a ** 2, z / rim.b ** 2) || 1; const e = new THREE.Vector3(x + (x / rim.a ** 2 / l) * room, TY + 0.07, z + (z / rim.b ** 2 / l) * room);
+  const dx = b.x - a.x, dz = b.z - a.z, share = ((e.x - a.x) * dx + (e.z - a.z) * dz) / Math.max(1e-6, dx * dx + dz * dz); let t = 0.5; for (let i = 2; i < 9; i++) t += Math.sign(share - done(t)) * 0.5 ** i; t = Math.min(0.68, Math.max(0.32, t)); return e.sub(a.clone().lerp(b, done(t))).divideScalar(hump(t));
+}
 export interface Spot { x: number; z: number; s: number; turn: number }
 const at = (r: number, deg: number, s: number, turn: number): Spot => { const a = (deg * Math.PI) / 180; return { x: Math.sin(a) * r, z: Math.cos(a) * r, s, turn }; };
 /** On a line that runs along the edge of the oval, `inset` metres inside it. */
 const edge = (x: number, inset: number, s: number, turn: number): Spot => { const a = TR * oval(2)[0] - inset, b = TR * oval(2)[1] - inset; return { x, z: b * Math.sqrt(Math.max(0.05, 1 - (x / a) ** 2)), s, turn }; };
-/** Places in front of a seat, in the seat's own frame. Fewer people, more room and larger things. */
-export const glassSpot = (i: number, n: number): Spot => (n < 3 ? edge(0.25 + i * 0.178, 0.145, 1.72, i * 1.7) : at(0.700, 13 + i * 7.8, 1.18, i * 1.7));
+/** Places in front of a seat, in the seat's own frame. Fewer people, more room and larger things. The candles are on the right hand, along the edge. */
+export const candleSpot = (n: number): Spot => (n < 3 ? edge(0.560, 0.165, 1.80, 0.36) : at(0.690, 29, 1.28, 0.51));
 export const itemSpot = (i: number, n: number): Spot => { const c = i % 4, back = i > 3, turn = 0.35 + ((i * 1.1) % 0.9); return n < 3 ? edge(back ? -0.30 - c * 0.185 : -0.23 - c * 0.215, back ? 0.350 : 0.165, 1.75, turn) : at(back ? 0.540 : 0.690, back ? -13 - c * 10.5 : -11.5 - c * 8.8, 1.16, turn); };
 export const seatAngle = (seat: number, you: number, n: number) => (((seat - you + n) % n) / n) * Math.PI * 2;
 
@@ -21,7 +31,7 @@ export function buildTable(): THREE.Group {
   const top = pbr('wood_table_worn', 1 / 0.9, 1 / 0.9, { color: 0xa8957f, metal: 0, rough: 1, bump: 1.4, env: 0.3 }); const g = new THREE.CircleGeometry(TR, 96).rotateX(-Math.PI / 2); { const p = g.attributes.position!, uv = g.attributes.uv!; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i), p.getZ(i)); } table.add(mesh(g, top, 0, TY, 0));
   table.add(mesh(lathe([[TR - 0.006, TY], [TR + 0.004, TY - 0.004], [TR + 0.008, TY - 0.012], [TR + 0.008, TY - 0.040], [TR, TY - 0.048], [0.3, TY - 0.05]], 96), oldBrass())); const studs: THREE.Matrix4[] = []; for (let i = 0; i < 64; i++) { const a = (i / 64) * Math.PI * 2; studs.push(new THREE.Matrix4().makeTranslation(Math.cos(a) * (TR + 0.009), TY - 0.026, Math.sin(a) * (TR + 0.009))); } const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0062, 12, 8), brass(), 64); studs.forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = true; table.add(im);
   table.add(mesh(lathe([[0.30, TY - 0.05], [0.12, TY - 0.09], [0.075, TY - 0.2], [0.10, 0.42], [0.075, 0.25], [0.13, 0.12], [0.36, 0.05], [0.38, 0]], 48), pbr('dark_wood', 1, 1, { color: 0x5a4438, metal: 0 })));
-  // what years left on it: rings of glasses, burns, knife marks, a count somebody kept, and a stain nobody could wash
+  // what years left on it: rings of glasses that were drunk here, burns, knife marks, a count somebody kept, and a stain nobody could wash
   const marks = paint(2048, 2048, (c, w) => {
     c.clearRect(0, 0, w, w); const r = dice(31);
     // a round flower let into the wood in bone, half of it gone

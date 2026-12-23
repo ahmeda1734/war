@@ -1,6 +1,6 @@
 // Everything on the page that is not the picture. It shows what it is told and answers what was pressed.
 import { OFFLINE, store } from './offline.ts';
-import type { ItemId, Kind, View } from '../sim/rules.ts';
+import type { ItemId, Kind } from '../sim/rules.ts';
 import { ITEM_IDS } from '../sim/rules.ts';
 import type { Lobby } from '../shared/protocol.ts';
 import { esc, type Hud } from './board.ts';
@@ -11,10 +11,10 @@ const el = (id: string, html = '', cls = '', tag = 'div') => { const e = documen
 const on = (e: Element | null, f: () => void) => e?.addEventListener('click', (x) => { x.stopPropagation(); f(); });
 const $ = <T extends Element = HTMLElement>(q: string, from: ParentNode = root) => from.querySelector<T>(q);
 export interface TitleDo { create(name: string): Promise<string | null>; join(name: string, code: string): Promise<string | null>; solo(name: string, foes: number): void }
-export interface Sets { volume: number; shake: boolean; labels: boolean; quality: 'auto' | 'high' | 'low' }
+export interface Sets { volume: number; /** 0 is off */ music: number; shake: boolean; labels: boolean; quality: 'auto' | 'high' | 'low' }
 
 export class Ui implements Hud {
-  private readonly turnBox = el('turn', '<b></b><i><u></u></i><span></span>', 'hide'); private readonly gunBox = el('gunbox', '', 'hide'); private readonly sayBox = el('say'); private readonly bannerBox = el('banner'); private readonly revealBox = el('reveal'); private readonly acts = el('acts', '', 'hide'); private readonly more = el('more', '؟', 'dark', 'button'); private readonly tiedBox = el('tied', 'إيدك مربوطة: يروح عليك الدور الجاي', 'hide'); private readonly bagBox = el('bag'); private readonly line = el('line', '', 'hide');
+  private readonly turnBox = el('turn', '<b></b><i><u></u></i><span></span>', 'hide'); private readonly sayBox = el('say'); private readonly bannerBox = el('banner'); private readonly revealBox = el('reveal'); private readonly acts = el('acts', '', 'hide'); private readonly more = el('more', '؟', 'dark', 'button'); private readonly tiedBox = el('tied', 'إيدك مربوطة: يروح عليك الدور الجاي', 'hide'); private readonly bagBox = el('bag'); private readonly line = el('line', '', 'hide');
   private sayT = 0; private banT = 0; private slip: HTMLElement | null = null; private screen: HTMLElement | null = null; readonly aims: { seat: number; e: HTMLElement }[] = []; labels: HTMLElement[] = []; private until = 0; private full = 1; private drops: (() => void)[] = [];
   constructor(readonly sets: Sets, private readonly saveSets: () => void) { el('tilt', '<b>دير التلفون بالعرض</b><span>الميز ما يوسعه بالطول</span>'); on(this.more, () => this.menu()); this.more.classList.add('hide'); setInterval(() => this.clock(), 200); }
 
@@ -26,8 +26,7 @@ export class Ui implements Hud {
   hush(v: boolean) { root.classList.toggle('hush', v); }
 
   // ---- during the match ---------------------------------------------------------------------------
-  game(v: boolean) { for (const e of [this.turnBox, this.gunBox, this.more]) e.classList.toggle('hide', !v); if (!v) { this.idle(); this.tied(false); this.hush(false); this.reveal(null, ''); this.sayBox.classList.remove('on'); this.bannerBox.classList.remove('on'); } }
-  shells(v: View) { this.gunBox.innerHTML = `<div>${v.notes.map((k, i) => `<i class="sh ${k ?? ''} ${i ? '' : 'next'}"></i>`).join('')}</div>انشحن <i class="live">${num(v.loaded.live)} حيّة</i> و <i class="blank">${num(v.loaded.blank)} فارغة</i>${v.hot ? '<br><i class="live">الماسورة مگصوصة: دبل</i>' : ''}`; }
+  game(v: boolean) { for (const e of [this.turnBox, this.more]) e.classList.toggle('hide', !v); if (!v) { this.idle(); this.tied(false); this.hush(false); this.reveal(null, ''); this.sayBox.classList.remove('on'); this.bannerBox.classList.remove('on'); } }
   whose(title: string, hint: string, me: boolean, left: number, full: number) { this.turnBox.className = me ? 'me' : ''; $('b', this.turnBox)!.innerHTML = title; $('span', this.turnBox)!.innerHTML = hint; this.until = performance.now() + left; this.full = Math.max(1, full); this.clock(); }
   private clock() { const k = Math.max(0, Math.min(1, (this.until - performance.now()) / this.full)); for (const u of root.querySelectorAll<HTMLElement>('#turn u, .slip .t u')) u.style.width = `${k * 100}%`; $('i', this.turnBox)?.classList.toggle('late', k < 0.25); }
   /** Nothing to press. */
@@ -51,8 +50,8 @@ export class Ui implements Hud {
   unslip() { this.slip?.remove(); this.slip = null; }
   get asking() { return !!this.slip; }
   card(id: ItemId, note: string, buttons: { t: string; cls?: string; f: () => void }[], back: () => void) { const t = ITEM[id]; this.paper(`<h3>${t.name}</h3><p>${t.does}</p><p class="tip">${note || t.tip}</p>`, buttons, back); }
-  swear(kind: Kind, f: (k: Kind) => void, back: () => void) { this.paper(`<h3>احلف گدامهم</h3><p>إنت تعرف الجاية <i class="${kind}">${KIND[kind]}</i>. تگدر تگول الصدگ لو تچذب.</p><p class="tip">چذبت وصدّگوك؟ تبوگ أداة. كشفوك؟ تخسر استكان. واللي يكذّبك وإنت صادگ، هو يخسر.</p>`, (['live', 'blank'] as const).map((k) => ({ t: `والله <i>${KIND[k]}</i>`, cls: k === 'live' ? 'red' : 'teal', f: () => f(k) })), back); }
-  oath(name: string, says: Kind, answer: (call: boolean) => void) { this.paper(`<h3>${name} يحلف: الجاية <i class="${says}">${KIND[says]}</i></h3><p>تصدّگه؟ إذا چان چذّاب وصدّگته، يبوگ أداة. إذا كذّبته وهو صادگ، إنت تخسر استكان.</p><div class="t"><u></u></div>`, [{ t: 'چذّاب!', cls: 'red', f: () => answer(true) }, { t: 'أصدّگه', f: () => answer(false) }], null); }
+  swear(kind: Kind, f: (k: Kind) => void, back: () => void) { this.paper(`<h3>احلف گدامهم</h3><p>إنت تعرف الجاية <i class="${kind}">${KIND[kind]}</i>. تگدر تگول الصدگ لو تچذب.</p><p class="tip">چذبت وصدّگوك؟ تبوگ أداة. كشفوك؟ تنطفي شمعتك. واللي يكذّبك وإنت صادگ، تنطفي شمعته.</p>`, (['live', 'blank'] as const).map((k) => ({ t: `والله <i>${KIND[k]}</i>`, cls: k === 'live' ? 'red' : 'teal', f: () => f(k) })), back); }
+  oath(name: string, says: Kind, answer: (call: boolean) => void) { this.paper(`<h3>${name} يحلف: الجاية <i class="${says}">${KIND[says]}</i></h3><p>تصدّگه؟ إذا چان چذّاب وصدّگته، يبوگ أداة. إذا كذّبته وهو صادگ، تنطفي شمعتك إنت.</p><div class="t"><u></u></div>`, [{ t: 'چذّاب!', cls: 'red', f: () => answer(true) }, { t: 'أصدّگه', f: () => answer(false) }], null); }
 
   // ---- screens ------------------------------------------------------------------------------------
   private show(id: string, html: string): HTMLElement { this.close(); const e = el(id, html, 'screen'); this.screen = e; return e; }
@@ -61,7 +60,7 @@ export class Ui implements Hud {
   progress(k: number) { const u = $('#load u'); if (u) u.style.width = `${4 + k * 96}%`; }
 
   title(name: string, code: string, d: TitleDo) {
-    const e = this.show('title', `<h1>شوتكن روليت</h1><p>گهوة مهجورة، شوتكن واحد، والكل يحلف. آخر واحد باقي استكانه مليان يفوز.</p><div class="name"><input class="who" maxlength="14" placeholder="اكتب اسمك" autocomplete="off" spellcheck="false" enterkeyhint="done"></div>
+    const e = this.show('title', `<h1>شوتكن روليت</h1><p>گهوة مهجورة، شوتكن واحد، والكل يحلف. آخر واحد تبقى شمعته شاعلة يفوز.</p><div class="name"><input class="who" maxlength="14" placeholder="اكتب اسمك" autocomplete="off" spellcheck="false" enterkeyhint="done"></div>
       ${code ? '<div class="row"><button class="red join">ادخل على الميز</button><button class="dark make">سوّي ميز غيره</button></div>' : OFFLINE ? '<div class="row"><button class="red solo">العب ضد الكمبيوتر</button></div>' : '<div class="row"><button class="red make">سوّي ميز لأصدقائك</button><button class="dark solo">العب ضد الكمبيوتر</button></div><div class="row"><input class="code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="dark join">ادخل بالكود</button></div>'}
       <div class="row foes hide"><span>كم واحد گدامك؟</span><button class="red" data-n="1">١</button><button class="red" data-n="2">٢</button><button class="red" data-n="3">٣</button></div><div class="err" role="status"></div><button class="plain how">شلون تنلعب؟</button>`);
     const who = $<HTMLInputElement>('.who', e)!, err = $('.err', e)!, c = $<HTMLInputElement>('.code', e); who.value = name; if (c) c.value = ''; let busy = false;
@@ -82,8 +81,8 @@ export class Ui implements Hud {
   /** What the corner button opens: the rules, and a few switches. */
   onLeave: (() => void) | null = null;
   private menu() {
-    const s = this.sets; const yes = (v: boolean) => (v ? 'إي' : 'لا'); const q = { auto: 'تلقائي', high: 'عالية', low: 'واطية' }; const e = this.over('sets', `<div class="top"><h2>وگفة</h2><button class="dark back">رجوع للميز</button></div><div class="opt"><b>الصوت</b><input type="range" min="0" max="1" step="0.05" value="${s.volume}" aria-label="الصوت"></div><div class="opt"><b>هزّة الكامرة</b><button class="dark shake">${yes(s.shake)}</button></div><div class="opt"><b>شرح يم الأدوات</b><button class="dark labels">${yes(s.labels)}</button></div><div class="opt"><b>جودة الصورة</b><button class="dark quality">${q[s.quality]}</button></div><div class="row"><button class="how">شلون تنلعب؟</button><button class="red leave">اطلع من اللعبة</button></div>`);
-    const save = () => this.saveSets(); on($('.back', e), () => e.remove()); $<HTMLInputElement>('input', e)!.addEventListener('input', (x) => { s.volume = Number((x.target as HTMLInputElement).value); save(); }); const flip = (c: string, f: () => string) => { const b = $(c, e)!; on(b, () => { b.textContent = f(); save(); }); }; flip('.shake', () => yes(s.shake = !s.shake)); flip('.labels', () => yes(s.labels = !s.labels)); flip('.quality', () => q[s.quality = s.quality === 'auto' ? 'high' : s.quality === 'high' ? 'low' : 'auto']); on($('.how', e), () => this.help(() => {})); on($('.leave', e), () => { e.remove(); this.onLeave?.(); });
+    const s = this.sets; const yes = (v: boolean) => (v ? 'إي' : 'لا'); const song = () => (s.music > 0 ? 'شغّالة' : 'مطفية'); const q = { auto: 'تلقائي', high: 'عالية', low: 'واطية' }; const e = this.over('sets', `<div class="top"><h2>وگفة</h2><button class="dark back">رجوع للميز</button></div><div class="opt"><b>الصوت</b><input type="range" min="0" max="1" step="0.05" value="${s.volume}" aria-label="الصوت" class="vol"></div><div class="opt"><b>الموسيقى</b><span class="two"><input type="range" min="0" max="1" step="0.05" value="${s.music}" aria-label="الموسيقى" class="mus"><button class="dark song">${song()}</button></span></div><div class="opt"><b>هزّة الكامرة</b><button class="dark shake">${yes(s.shake)}</button></div><div class="opt"><b>شرح يم الأدوات</b><button class="dark labels">${yes(s.labels)}</button></div><div class="opt"><b>جودة الصورة</b><button class="dark quality">${q[s.quality]}</button></div><div class="row"><button class="how">شلون تنلعب؟</button><button class="red leave">اطلع من اللعبة</button></div>`);
+    const save = () => this.saveSets(); on($('.back', e), () => e.remove()); $<HTMLInputElement>('.vol', e)!.addEventListener('input', (x) => { s.volume = Number((x.target as HTMLInputElement).value); save(); }); const mus = $<HTMLInputElement>('.mus', e)!, son = $('.song', e)!; mus.addEventListener('input', () => { s.music = Number(mus.value); son.textContent = song(); save(); }); on(son, () => { s.music = s.music > 0 ? 0 : 0.8; mus.value = String(s.music); son.textContent = song(); save(); }); const flip = (c: string, f: () => string) => { const b = $(c, e)!; on(b, () => { b.textContent = f(); save(); }); }; flip('.shake', () => yes(s.shake = !s.shake)); flip('.labels', () => yes(s.labels = !s.labels)); flip('.quality', () => q[s.quality = s.quality === 'auto' ? 'high' : s.quality === 'high' ? 'low' : 'auto']); on($('.how', e), () => this.help(() => {})); on($('.leave', e), () => { e.remove(); this.onLeave?.(); });
   }
   lost(v: boolean) { this.line.innerHTML = 'انقطع الخط… دنرجّعك لكرسيك'; this.line.classList.toggle('hide', !v); }
 }

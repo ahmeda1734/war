@@ -1,7 +1,7 @@
 /** A computer player that only reads its own `View`: used for balance runs, to fill an empty chair, and for whoever lost the line. */
 import type { Action, Event, ItemId, View } from './rules.ts';
 
-const WANTED: ItemId[] = ['saw', 'eye', 'tea', 'beads', 'coin', 'can', 'cup', 'smoke', 'drug', 'domino', 'dice', 'spoon'];
+const WANTED: ItemId[] = ['saw', 'eye', 'lighter', 'beads', 'coin', 'can', 'cup', 'smoke', 'drug', 'domino', 'dice', 'spoon'];
 export class Bot {
   private live = 0; private blank = 0;
   private readonly rnd: () => number; private readonly bluff: number; private readonly doubt: number;
@@ -21,7 +21,7 @@ export class Bot {
     const open = foes.filter((i) => !v.seats[i]!.hidden);
     const goal = (open.length ? open : foes).reduce((a, b) => (v.seats[b]!.lives < v.seats[a]!.lives ? b : a));
     const knows = v.notes[0] ?? null; const p = knows ? (knows === 'live' ? 1 : 0) : Math.min(1, this.live / Math.max(1, this.live + this.blank)); const sure = p === 0 || p === 1;
-    if (has('tea') && me.lives < me.max) return { k: 'use', item: 'tea' };
+    if (has('lighter') && me.lives < me.max) return { k: 'use', item: 'lighter' };
     if (has('drug') && me.lives > 1 && me.max - me.lives >= 2) return { k: 'use', item: 'drug' };
     if (has('hook')) for (const want of WANTED) { const from = foes.find((i) => v.seats[i]!.items.includes(want)); if (from !== undefined) return { k: 'use', item: 'hook', at: from, take: want }; }
     if (!sure && has('eye')) return { k: 'use', item: 'eye' };

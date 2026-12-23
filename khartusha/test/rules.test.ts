@@ -16,7 +16,7 @@ describe('shooting', () => {
     act(g, 0, { k: 'shoot', at: 1 }); expect(g.turn).toBe(1);
     expect(g.seats.map((s) => s.lives)).toEqual([3, 3]);
   });
-  it('a live shell takes a glass and passes the turn, even at yourself', () => {
+  it('a live shell puts a candle out and passes the turn, even at yourself', () => {
     const g = table(2, ['live', 'live', 'blank']);
     act(g, 0, { k: 'shoot', at: 0 }); expect(g.seats[0]!.lives).toBe(2); expect(g.turn).toBe(1);
     act(g, 1, { k: 'shoot', at: 0 }); expect(g.seats[0]!.lives).toBe(1);
@@ -60,16 +60,20 @@ describe('items', () => {
     const g = table(2, ['blank', 'blank'], ['eye', 'coin']); act(g, 0, { k: 'use', item: 'eye' });
     const ev = act(g, 0, { k: 'use', item: 'coin' }); expect(g.shells).toEqual(['live', 'blank']); expect(viewFor(g, 0).notes[0]).toBe('live'); expect(JSON.stringify(ev)).not.toMatch(/live|blank/);
   });
+  it('an empty cup is an answer too: with one shell left nothing comes after it', () => {
+    const g = table(2, ['live'], ['cup']); const ev = act(g, 0, { k: 'use', item: 'cup' }); expect(ev.find((e) => e.e === 'fate')).toEqual({ e: 'fate', seat: 0, pos: 0 });
+    expect(g.phase).toBe('turn'); expect(g.turn).toBe(0); expect(g.seats[0]!.items).not.toContain('cup'); expect(g.seats[0]!.notes[0]).toBeFalsy(); expect(eventsFor(ev, 1).find((e) => e.e === 'fate')).toEqual({ e: 'fate', seat: 0 });
+  });
   it('cup tells its drinker about one later shell, and the note follows that shell', () => {
     const g = table(2, ['blank', 'live', 'live'], ['cup']); const ev = act(g, 0, { k: 'use', item: 'cup' }); const f = ev.find((e) => e.e === 'fate')!;
     const pos = (f as { pos: number }).pos; expect(pos).toBeGreaterThan(0); expect(viewFor(g, 0).notes[pos]).toBe('live'); expect(eventsFor(ev, 1)).toContainEqual({ e: 'fate', seat: 0 });
     act(g, 0, { k: 'shoot', at: 0 }); expect(viewFor(g, 0).notes[pos - 1]).toBe('live');
   });
   it('hook drags an item over, but never another hook', () => {
-    const g = table(3, ['live', 'blank'], ['hook', 'saw']); expect(() => act(g, 0, { k: 'use', item: 'hook', at: 1, take: 'hook' })).toThrow(); expect(() => act(g, 0, { k: 'use', item: 'hook', at: 1, take: 'tea' })).toThrow(); expect(() => act(g, 0, { k: 'use', item: 'hook', at: 0, take: 'saw' })).toThrow();
+    const g = table(3, ['live', 'blank'], ['hook', 'saw']); expect(() => act(g, 0, { k: 'use', item: 'hook', at: 1, take: 'hook' })).toThrow(); expect(() => act(g, 0, { k: 'use', item: 'hook', at: 1, take: 'lighter' })).toThrow(); expect(() => act(g, 0, { k: 'use', item: 'hook', at: 0, take: 'saw' })).toThrow();
     act(g, 0, { k: 'use', item: 'hook', at: 2, take: 'saw' }); expect(g.seats[0]!.items).toEqual(['saw', 'saw']); expect(g.seats[2]!.items).toEqual(['hook']);
   });
-  it('drug gives up to two glasses or takes one, and may kill', () => {
+  it('drug lights up to two candles or puts one out, and may kill', () => {
     let good = 0, bad = 0; for (let seed = 0; seed < 60; seed++) { const g = table(3, ['live', 'blank'], ['drug']); g.rng = seed * 977; g.seats[0]!.lives = 1; act(g, 0, { k: 'use', item: 'drug' }); if (g.seats[0]!.lives === 3) { good++; expect(g.turn).toBe(0); } else { bad++; expect(g.seats[0]!.lives).toBe(0); expect(g.turn).toBe(1); } }
     expect(good).toBeGreaterThan(15); expect(bad).toBeGreaterThan(15);
   });
@@ -84,12 +88,12 @@ describe('items', () => {
     const ev = act(g, 1, { k: 'shoot', at: 0 });
     expect(ev[0]).toMatchObject({ e: 'shot', missed: true, hurt: 0 }); expect(g.seats[0]!.lives).toBe(3); expect(g.seats[0]!.hidden).toBe(false);
   });
-  it('can throws the shell out, domino swaps first with last, tea refills', () => {
-    const g = table(2, ['live', 'blank', 'blank', 'live', 'blank'], ['can', 'domino', 'tea']);
+  it('can throws the shell out, domino swaps first with last, a lighter lights one again', () => {
+    const g = table(2, ['live', 'blank', 'blank', 'live', 'blank'], ['can', 'domino', 'lighter']);
     expect(act(g, 0, { k: 'use', item: 'can' })).toContainEqual({ e: 'eject', kind: 'live' });
     g.shells = ['live', 'blank', 'blank']; g.seats[0]!.notes = ['live', null, null]; act(g, 0, { k: 'use', item: 'domino' }); expect(g.shells).toEqual(['blank', 'blank', 'live']); expect(g.seats[0]!.notes).toEqual([null, null, 'live']);
-    expect(() => act(g, 0, { k: 'use', item: 'tea' })).toThrow();
-    g.seats[0]!.lives = 1; act(g, 0, { k: 'use', item: 'tea' }); expect(g.seats[0]!.lives).toBe(2);
+    expect(() => act(g, 0, { k: 'use', item: 'lighter' })).toThrow();
+    g.seats[0]!.lives = 1; act(g, 0, { k: 'use', item: 'lighter' }); expect(g.seats[0]!.lives).toBe(2);
   });
 });
 describe('the oath', () => {
@@ -101,7 +105,7 @@ describe('the oath', () => {
     expect(() => act(g, 0, { k: 'shoot', at: 1 })).toThrow();
     act(g, 1, { k: 'trust' }); expect(() => act(g, 0, { k: 'swear', says: 'live' })).toThrow();
   });
-  it('a caught liar pays a glass, a wrong accuser pays too', () => {
+  it('a caught liar pays a candle, a wrong accuser pays too', () => {
     const lie = sworn('blank'); act(lie, 1, { k: 'call' }); expect(lie.seats.map((s) => s.lives)).toEqual([2, 3, 3]);
     const truth = sworn('live'); act(truth, 2, { k: 'call' }); expect(truth.seats.map((s) => s.lives)).toEqual([3, 3, 2]);
     expect(truth.phase).toBe('turn'); expect(truth.turn).toBe(0);
@@ -111,7 +115,7 @@ describe('the oath', () => {
     expect(g.phase).toBe('turn'); expect(g.seats[0]!.items.length).toBe(2); expect(g.seats[1]!.items.length + g.seats[2]!.items.length).toBe(3);
     const t = sworn('live'); closeOath(t); expect(t.seats.map((s) => s.items.length)).toEqual([1, 2, 2]);
   });
-  it('never takes the last glass', () => {
+  it('never takes the last candle', () => {
     const g = sworn('blank'); g.seats[0]!.lives = 1; act(g, 1, { k: 'call' });
     expect(g.seats[0]!.lives).toBe(1); expect(g.seats[0]!.items).toEqual([]);
   });

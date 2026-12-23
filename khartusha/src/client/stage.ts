@@ -4,7 +4,8 @@ import { dice, flat, grime, lathe, matte, mesh, paint, texturesReady, tube } fro
 import { oldBrass } from './props.ts';
 import { ROOM, buildRoom, type Room } from './room.ts';
 import { LINES, MOODS, makeComposer, pixelRatio, type Grade, type Mood } from './post.ts';
-import { TR, TY, buildTable, oval } from './table.ts';
+import { TR, TY, buildTable, oval, rim } from './table.ts';
+import { Run } from './glide.ts';
 
 export type V3 = [number, number, number];
 export interface Shot { p: V3; t: V3; f: number; roll?: number }
@@ -14,13 +15,13 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 export class Stage {
   readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(46, 1, 0.02, 30); grade!: Grade; room!: Room; readonly lamp = new THREE.Group(); readonly table = buildTable();
-  readonly ticks = new Set<(t: number, dt: number) => void>();
+  readonly ticks = new Set<(t: number, dt: number) => void>(); /** what leads things, before anybody's hands follow them */ readonly before = new Set<(t: number, dt: number) => void>();
   time = 0; /** how fast things happen; above 1 only to catch up */ rate = 1;
   /** the light somebody takes away before a shot: 1 is all of it */ gloom = 1; private gloomNow = 1;
-  trauma = 0; shakeScale = 1; swing = 1; private hum = 1;
+  /** a blow: 1 is the hardest, gone in a second */ trauma = 0; /** fear: 0 to 1, stays as long as somebody means it */ tremble = 0; private fear = 0; /** one beat of a heart, 1 falling to 0 */ pulse = 0; shakeScale = 1; swing = 1; /** how many of the lives on the table still burn: 0 to 1 */ candle = 0; private hum = 1; private drag = 1;
   private readonly tweens = new Set<Tween>(); private composer!: ReturnType<typeof makeComposer>['composer']; private ao!: ReturnType<typeof makeComposer>['ao'];
   private key!: THREE.SpotLight; private under!: THREE.PointLight; private spill!: THREE.PointLight; private bulb!: THREE.MeshBasicMaterial; private beam!: THREE.ShaderMaterial; private hemi!: THREE.HemisphereLight; private fill!: THREE.PointLight; private near!: THREE.PointLight;
-  private night = 0; private view: Shot = { p: [0, 1.6, 1.4], t: [0, 0.9, 0], f: 50, roll: 0 }; private move: Tween | null = null;
+  private night = 0; private readonly eye = new Run([0, 1.6, 1.4, 0, 0.9, 0, 50, 0]); private move: Tween | null = null;
   constructor(readonly still = false) {
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: still }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.domElement.style.imageRendering = 'pixelated'; r.domElement.id = 'view';
     this.scene.background = new THREE.Color(0x020303); this.scene.fog = new THREE.FogExp2(0x0c0f10, 0.045);
@@ -38,7 +39,7 @@ export class Stage {
     const p = makeComposer(this.renderer, scene, this.camera, M); this.composer = p.composer; this.ao = p.ao; this.grade = p.grade; this.resize(); addEventListener('resize', () => this.resize());
   }
   /** The table for this many people. */
-  seat(n: number) { const [x, z] = oval(n); this.table.scale.set(x, 1, z); }
+  seat(n: number) { const [x, z] = oval(n); this.table.scale.set(x, 1, z); rim.a = TR * x; rim.b = TR * z; }
   onTable(x: number, z: number) { return Math.hypot(x / this.table.scale.x, z / this.table.scale.z) < TR; }
   /** Something new on the stage: takes its shine off first. */
   add<T extends THREE.Object3D>(o: T): T { matte(o); this.scene.add(o); return o; }
@@ -53,7 +54,7 @@ export class Stage {
   set flicker(v: number) { this.hum = v; }
   private light() {
     const a: Mood = MOODS.ink!, b: Mood = MOODS.night!, k = this.night, g = this.gloomNow; const w = Math.max(0, 1 - 0.10 * Math.max(0, Math.sin(this.time * 13) * Math.sin(this.time * 2.3) * Math.sin(this.time * 0.7))) * this.hum; const lamp = mix(a.lamp, b.lamp, k), col = k > 0.5 ? b.lampColor : a.lampColor, ex = mix(a.exposure, b.exposure, k);
-    this.renderer.toneMappingExposure = ex; this.key.color.set(col); this.spill.color.set(col); this.key.intensity = lamp * w * g; this.under.intensity = lamp * 0.12 * w * g; this.spill.intensity = lamp * 0.05 * w * g; this.bulb.color.set(col).multiplyScalar(lamp * 0.42 * w * (0.4 + 0.6 * g)); (this.beam.uniforms.c!.value as THREE.Color).set(col); this.beam.uniforms.k!.value = 0.0042 * lamp * w * g; const low = 0.35 + 0.65 * g; this.hemi.intensity = 1.6 * ex * low * low; this.fill.intensity = 5.5 * low * low; /* what you hold up in front of you would be only a black shape against the lamp */ this.near.intensity = 4.5 * low * mix(1, 0.6, k) * w;
+    this.renderer.toneMappingExposure = ex; this.key.color.set(col); this.spill.color.set(col); this.key.intensity = lamp * w * g; const low = 0.35 + 0.65 * g, fire = this.candle * mix(0.55, 1.5, k) * low * (0.88 + 0.12 * Math.sin(this.time * 11) * Math.sin(this.time * 6.1)); this.under.intensity = lamp * 0.12 * w * g * (1 - 0.35 * this.candle) + fire; this.spill.intensity = lamp * 0.05 * w * g; this.bulb.color.set(col).multiplyScalar(lamp * 0.42 * w * (0.4 + 0.6 * g)); (this.beam.uniforms.c!.value as THREE.Color).set(col); this.beam.uniforms.k!.value = 0.0042 * lamp * w * g; this.hemi.intensity = 1.6 * ex * low * low; this.fill.intensity = 5.5 * low * low; /* what you hold up in front of you would be only a black shape against the lamp */ this.near.intensity = 4.5 * low * mix(1, 0.6, k) * w;
     const { hearth, moon } = this.room; hearth.intensity = 5.5 * mix(a.hearth, b.hearth, k) * (0.9 + 0.1 * Math.sin(this.time * 7) * Math.sin(this.time * 3.7)) * low; moon.intensity = 70 * mix(a.moon, b.moon, k) * low; moon.color.set(k > 0.5 ? b.moonColor : a.moonColor);
   }
 
@@ -61,12 +62,16 @@ export class Stage {
   tween(sec: number, f: (k: number) => void, e: (k: number) => number = ease.io): Promise<void> { return new Promise((done) => { f(e(0)); this.tweens.add({ t: 0, d: Math.max(0.0001, sec), f, e, done }); }); }
   wait(sec: number) { return this.tween(sec, () => {}); }
   update(real: number) {
-    const dt = real * this.rate; this.time += dt; const t = this.time;
+    this.drag = Math.min(1, this.drag + real * (this.drag < 0.6 ? 1.1 : 3)); const dt = real * this.rate * this.drag; this.time += dt; const t = this.time;
     for (const w of [...this.tweens]) { w.t += dt; const k = Math.min(1, w.t / w.d); w.f(w.e(k)); if (k >= 1) { this.tweens.delete(w); w.done(); } }
-    this.gloomNow += (this.gloom - this.gloomNow) * (1 - Math.exp(-dt * 5)); this.swing += (1 - this.swing) * (1 - Math.exp(-dt * 0.5)); this.lamp.rotation.z = Math.sin(t * 0.9) * 0.022 + Math.sin(t * 2.6) * 0.10 * (this.swing - 1); this.lamp.rotation.x = Math.cos(t * 0.7) * 0.014 + Math.cos(t * 2.3) * 0.05 * (this.swing - 1);
-    this.room.fan.rotation.y = 0.4 + t * 0.12; this.room.tick(t); this.light(); for (const f of this.ticks) f(t, dt); this.trauma = Math.max(0, this.trauma - real * 1.1); this.aim();
+    this.grade.tick(dt); this.gloomNow += (this.gloom - this.gloomNow) * (1 - Math.exp(-dt * 5)); this.swing += (1 - this.swing) * (1 - Math.exp(-dt * 0.5)); this.lamp.rotation.z = Math.sin(t * 0.9) * 0.022 + Math.sin(t * 2.6) * 0.10 * (this.swing - 1); this.lamp.rotation.x = Math.cos(t * 0.7) * 0.014 + Math.cos(t * 2.3) * 0.05 * (this.swing - 1);
+    this.room.fan.rotation.y = 0.4 + t * 0.12; this.room.tick(t); this.light(); for (const f of this.before) f(t, dt); for (const f of this.ticks) f(t, dt); this.eye.step(dt); this.trauma = Math.max(0, this.trauma - real * 1.1); this.fear += (this.tremble - this.fear) * (1 - Math.exp(-real * (this.tremble < this.fear ? 30 : 3))); this.pulse *= Math.exp(-real * 6); this.aim();
   }
   render(dt: number) { this.composer.render(dt); }
+  /** A phone in the hand feels it too. */
+  buzz(ms: number) { if (this.shakeScale > 0) navigator.vibrate?.(ms); }
+  /** Time thickens: `k` is how fast it still runs; it comes back by itself. */
+  thick(k: number) { this.drag = k; }
   /** Draws everything once, also what is hidden or behind you, while the loading screen is still up. A shader made later freezes the picture, usually at the first shot. */
   async warm() {
     const r = this.renderer, was = new Map<THREE.Object3D, [boolean, boolean]>(); const all = () => this.scene.traverse((o) => { if (!(o as THREE.Light).isLight) { was.set(o, [o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); const back = () => { for (const [o, [v, c]] of was) { o.visible = v; o.frustumCulled = c; } was.clear(); };
@@ -77,15 +82,17 @@ export class Stage {
   // ---- camera -------------------------------------------------------------------------------------
   /** Glides to a place; the promise ends when it is there. A later call takes over from wherever it is. */
   go(s: Shot, sec = 0.9, e = ease.io): Promise<void> {
-    if (this.move) { this.tweens.delete(this.move); this.move.done(); this.move = null; } const a = { p: [...this.view.p] as V3, t: [...this.view.t] as V3, f: this.view.f, roll: this.view.roll ?? 0 }; const lerp = (x: V3, y: V3, k: number) => x.map((v, i) => mix(v, y[i]!, k)) as V3;
-    return new Promise((done) => { const f = (k: number) => { this.view = { p: lerp(a.p, s.p, k), t: lerp(a.t, s.t, k), f: mix(a.f, s.f, k), roll: mix(a.roll, s.roll ?? 0, k) }; }; if (sec <= 0) { f(1); done(); return; } const w: Tween = { t: 0, d: sec, f, e, done: () => { if (this.move === w) this.move = null; done(); } }; this.move = w; this.tweens.add(w); });
+    if (this.move) { this.tweens.delete(this.move); this.move.done(); this.move = null; } const eye = this.eye, a = [...eye.now], b = [...s.p, ...s.t, s.f, s.roll ?? 0]; if (e === ease.io && sec > 0) { eye.go(b, sec); e = ease.line; } else eye.free(); const led = e === ease.line && sec > 0 && eye.busy;
+    return new Promise((done) => { const f = (k: number) => { if (!led) eye.now = a.map((x, i) => mix(x, b[i]!, k)); }; if (sec <= 0) { eye.jump(b); done(); return; } const w: Tween = { t: 0, d: sec, f, e, done: () => { if (this.move === w) this.move = null; done(); } }; this.move = w; this.tweens.add(w); });
   }
-  get at(): Shot { return this.view; }
+  get at(): Shot { const n = this.eye.now; return { p: n.slice(0, 3) as V3, t: n.slice(3, 6) as V3, f: n[6]!, roll: n[7]! }; }
   private aim() {
-    const c = this.camera, t = this.time, v = this.view, q = this.trauma ** 2 * this.shakeScale; c.position.set(...v.p); c.position.x += Math.sin(t * 0.5) * 0.006; c.position.y += Math.sin(t * 0.8) * 0.004;
+    const c = this.camera, t = this.time, v = this.at, q = this.trauma ** 2 * this.shakeScale; c.position.set(...v.p); c.position.x += Math.sin(t * 0.5) * 0.006; c.position.y += Math.sin(t * 0.8) * 0.004;
+    // a tremble is many small pushes, never the same twice; the heart pulls the picture closer at every beat
+    const y = this.fear * this.shakeScale, n = (a: number, b: number) => Math.sin(t * a + b) * 0.55 + Math.sin(t * a * 1.618 + b * 2.3) * 0.3 + Math.sin(t * a * 2.41 + b * 4.1) * 0.15; const w = y * (0.75 + 0.25 * Math.sin(t * 1.9)) + this.pulse * y * 0.8; c.position.x += n(47, 1) * 0.0055 * w; c.position.y += n(53, 2) * 0.0065 * w;
     // a wide phone sees more to the sides, a square screen must not lose them
-    const wide = c.aspect; c.fov = wide < 1.7 ? (2 * Math.atan(Math.tan((v.f * Math.PI) / 360) * (1.7 / wide)) * 180) / Math.PI : v.f; c.updateProjectionMatrix();
-    c.lookAt(v.t[0], v.t[1], v.t[2]); c.rotateZ(0.012 + Math.sin(t * 0.21) * 0.010 + (v.roll ?? 0) + q * 0.09 * Math.sin(t * 61)); c.rotateX(q * 0.07 * Math.sin(t * 73 + 1)); c.rotateY(q * 0.07 * Math.sin(t * 67 + 2)); c.updateMatrixWorld();
+    const wide = c.aspect; c.fov = wide < 1.7 ? (2 * Math.atan(Math.tan((v.f * Math.PI) / 360) * (1.7 / wide)) * 180) / Math.PI : v.f; c.fov -= this.pulse * y * 1.5; c.updateProjectionMatrix();
+    c.lookAt(v.t[0], v.t[1], v.t[2]); c.rotateZ(0.012 + Math.sin(t * 0.21) * 0.010 + (v.roll ?? 0) + q * 0.09 * Math.sin(t * 61) + n(41, 5) * 0.0085 * w); c.rotateX(q * 0.07 * Math.sin(t * 73 + 1) + n(59, 3) * 0.0060 * w); c.rotateY(q * 0.07 * Math.sin(t * 67 + 2) + n(43, 4) * 0.0055 * w); c.updateMatrixWorld();
   }
   /** Where a point of the world is on the page, in CSS pixels. */
   screen(p: THREE.Vector3): { x: number; y: number; behind: boolean } { const v = p.clone().project(this.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, behind: v.z > 1 }; }

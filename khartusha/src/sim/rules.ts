@@ -3,15 +3,15 @@
  * feeds it actions and sends each seat only what `viewFor` / `eventsFor` let it know.
  */
 export type Kind = 'live' | 'blank';
-export type ItemId = 'eye' | 'tea' | 'can' | 'saw' | 'beads' | 'hook' | 'coin' | 'cup' | 'drug' | 'spoon' | 'smoke' | 'dice' | 'domino';
-export const ITEM_IDS: readonly ItemId[] = ['eye', 'tea', 'can', 'saw', 'beads', 'hook', 'coin', 'cup', 'drug', 'spoon', 'smoke', 'dice', 'domino'];
+export type ItemId = 'eye' | 'lighter' | 'can' | 'saw' | 'beads' | 'hook' | 'coin' | 'cup' | 'drug' | 'spoon' | 'smoke' | 'dice' | 'domino';
+export const ITEM_IDS: readonly ItemId[] = ['eye', 'lighter', 'can', 'saw', 'beads', 'hook', 'coin', 'cup', 'drug', 'spoon', 'smoke', 'dice', 'domino'];
 export const MIN_SEATS = 2;
 export const MAX_SEATS = 6;
 export const MAX_ITEMS = 8;
-/** Glasses each seat starts a round with, and items dealt at every load of that round. */
+/** Candles each seat starts a round with, and items dealt at every load of that round. */
 export const ROUNDS = [{ lives: 3, items: 2 }, { lives: 4, items: 3 }, { lives: 5, items: 4 }] as const;
 /** How often each item turns up. The spoon means nothing between two people, so it is never dealt to two. */
-export const WEIGHT: Record<ItemId, number> = { eye: 5, tea: 4, can: 4, saw: 4, beads: 3, hook: 3, coin: 3, cup: 3, drug: 2, spoon: 2, smoke: 2, dice: 2, domino: 2 };
+export const WEIGHT: Record<ItemId, number> = { eye: 5, lighter: 4, can: 4, saw: 4, beads: 3, hook: 3, coin: 3, cup: 3, drug: 2, spoon: 2, smoke: 2, dice: 2, domino: 2 };
 
 export interface Seat {
   name: string;
@@ -43,7 +43,7 @@ export interface Game {
   oath: Oath | null;
   /** one oath for each shell */
   sworn: boolean;
-  /** the next live shell takes two glasses */
+  /** the next live shell puts out two candles */
   hot: boolean;
   winner: number;
   rng: number;
@@ -62,14 +62,15 @@ export type Event =
   | { e: 'freed'; seat: number }
   | { e: 'use'; seat: number; item: ItemId; at?: number }
   | { e: 'peek'; seat: number; kind?: Kind }
+  /** `pos` 0: the cup was empty, nothing comes after the next shell */
   | { e: 'fate'; seat: number; pos?: number; kind?: Kind }
   | { e: 'steal'; seat: number; from: number; item: ItemId }
-  | { e: 'dose'; seat: number; good: boolean; glasses: number }
+  | { e: 'dose'; seat: number; good: boolean; candles: number }
   | { e: 'eject'; kind: Kind }
   | { e: 'shot'; by: number; at: number; kind: Kind; hurt: number; missed: boolean }
   | { e: 'out'; seat: number }
   | { e: 'swear'; seat: number; says: Kind }
-  | { e: 'judge'; by: number; caller: number; says: Kind; truth: Kind; loser: number; cost: 'glass' | 'items' | 'none'; stole: ItemId | null; from: number }
+  | { e: 'judge'; by: number; caller: number; says: Kind; truth: Kind; loser: number; cost: 'candle' | 'items' | 'none'; stole: ItemId | null; from: number }
   | { e: 'win'; seat: number; match: boolean };
 
 export class RuleError extends Error {}
@@ -142,7 +143,7 @@ function nextTurn(g: Game, out: Event[]) {
   }
   out.push({ e: 'turn', seat: g.turn });
 }
-/** Takes glasses away; true when that ended the round. */
+/** Puts candles out; true when that ended the round. */
 function hurt(g: Game, i: number, n: number, out: Event[]): boolean {
   const s = g.seats[i]!;
   s.lives = Math.max(0, s.lives - n);
@@ -190,25 +191,24 @@ export function act(g: Game, seat: number, a: Action): Event[] {
     if ((a.item === 'beads' || a.item === 'hook') && (!target || a.at === seat || target.lives <= 0)) no('target');
     if (a.item === 'beads' && (target!.tied || target!.spared)) no('target');
     if (a.item === 'hook' && (!a.take || a.take === 'hook' || !target!.items.includes(a.take))) no('take');
-    if ((a.item === 'tea' || a.item === 'drug') && me.lives >= me.max) no('full');
+    if ((a.item === 'lighter' || a.item === 'drug') && me.lives >= me.max) no('full');
     if (a.item === 'saw' && g.hot) no('hot');
     if (a.item === 'smoke' && me.hidden) no('hidden');
     if (a.item === 'spoon' && alive(g).length < 3) no('two');
-    if ((a.item === 'domino' || a.item === 'dice' || a.item === 'cup') && g.shells.length < 2) no('shells');
     me.items.splice(slot, 1);
     out.push(target && (a.item === 'beads' || a.item === 'hook') ? { e: 'use', seat, item: a.item, at: a.at! } : { e: 'use', seat, item: a.item });
     switch (a.item) {
       case 'eye': me.notes[0] = g.shells[0]!; out.push({ e: 'peek', seat, kind: g.shells[0]! }); break;
-      case 'tea': me.lives++; break;
+      case 'lighter': me.lives++; break;
       case 'beads': target!.tied = true; break;
       case 'saw': g.hot = true; break;
       case 'hook': target!.items.splice(target!.items.indexOf(a.take!), 1); me.items.push(a.take!); out.push({ e: 'steal', seat, from: a.at!, item: a.take! }); break;
       case 'coin': g.shells[0] = flip(g.shells[0]!); for (const s of g.seats) if (s.notes[0]) s.notes[0] = flip(s.notes[0]); g.sworn = false; break;
-      case 'cup': { const pos = 1 + pick(g, g.shells.length - 1); me.notes[pos] = g.shells[pos]!; out.push({ e: 'fate', seat, pos, kind: g.shells[pos]! }); break; }
+      case 'cup': { if (g.shells.length < 2) { out.push({ e: 'fate', seat, pos: 0 }); break; } const pos = 1 + pick(g, g.shells.length - 1); me.notes[pos] = g.shells[pos]!; out.push({ e: 'fate', seat, pos, kind: g.shells[pos]! }); break; }
       case 'spoon': g.dir = g.dir === 1 ? -1 : 1; break;
       case 'drug': {
-        if (rand(g) < 0.5) { const n = Math.min(2, me.max - me.lives); me.lives += n; out.push({ e: 'dose', seat, good: true, glasses: n }); break; }
-        out.push({ e: 'dose', seat, good: false, glasses: 1 });
+        if (rand(g) < 0.5) { const n = Math.min(2, me.max - me.lives); me.lives += n; out.push({ e: 'dose', seat, good: true, candles: n }); break; }
+        out.push({ e: 'dose', seat, good: false, candles: 1 });
         if (!hurt(g, seat, 1, out) && me.lives <= 0) nextTurn(g, out);
         break;
       }
@@ -238,7 +238,7 @@ export function act(g: Game, seat: number, a: Action): Event[] {
 
 /**
  * Nobody called: a true oath changes nothing, a lie steals an item.
- * Called: the one who was wrong pays a glass. A last glass is never taken this way; the items go instead.
+ * Called: the one who was wrong pays a candle. A last candle is never taken this way; the items go instead.
  */
 function judge(g: Game, caller: number, out: Event[]) {
   const o = g.oath!; const truth = g.shells[0]!; const lied = o.says !== truth;
@@ -257,7 +257,7 @@ function judge(g: Game, caller: number, out: Event[]) {
   }
   ev.loser = lied ? o.by : caller;
   const s = g.seats[ev.loser]!;
-  if (s.lives > 1) { ev.cost = 'glass'; s.lives--; } else { ev.cost = 'items'; s.items = []; }
+  if (s.lives > 1) { ev.cost = 'candle'; s.lives--; } else { ev.cost = 'items'; s.items = []; }
 }
 /** The server's clock ran out on an oath: whoever said nothing believed it. */
 export function closeOath(g: Game): Event[] { const out: Event[] = []; if (g.phase === 'oath') judge(g, -1, out); return out; }

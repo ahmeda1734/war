@@ -15,6 +15,7 @@
     "test": "vitest run",
     "arena": "node tools/arena.ts",
     "shots": "node tools/shots.mjs",
+    "pace": "node tools/pace.mjs",
     "start": "node dist/server.mjs"
   },
   "devDependencies": {

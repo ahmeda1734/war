@@ -16,9 +16,9 @@ export class Play {
     c.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') c.style.cursor = this.on && !this.busy && this.board.touch(e.clientX, e.clientY) ? 'pointer' : ''; });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && this.now && performance.now() > this.now.got + this.now.wait) this.stage.rate = 6; });
   }
-  begin(names: string[], looks: number[], you: number) { this.stop(); const g = this.gen; this.on = true; this.ui.game(true); this.seated = this.board.setup(names, looks, you); void this.seated.then(() => { if (g === this.gen) void this.loop(); }); }
+  begin(names: string[], looks: number[], you: number) { this.stop(); this.heat = 0; const g = this.gen; this.on = true; this.ui.game(true); this.seated = this.board.setup(names, looks, you); void this.seated.then(() => { if (g === this.gen) void this.loop(); }); }
   /** Forgets the match; the table can be used for something else. */
-  stop() { this.gen++; this.on = false; this.queue = []; this.busy = false; this.now = null; this.mode = 'watch'; this.stage.rate = 1; clearTimeout(this.retry); this.ui.game(false); }
+  stop() { this.board.sfx.music.go('menu', 1.5); this.gen++; this.on = false; this.queue = []; this.busy = false; this.now = null; this.mode = 'watch'; this.stage.rate = 1; clearTimeout(this.retry); this.ui.game(false); }
   push(s: Step) { if (!this.on) return; this.queue.push({ ...s, got: performance.now() }); void this.loop(); }
 
   private async loop() {
@@ -31,18 +31,23 @@ export class Play {
       else {
         for (let i = 0; i < s.ev.length; i++) {
           const e = s.ev[i]!; if (board.armed && !(e.e === 'shot' && e.by === s.v.you)) await board.arm(false); const left = due - performance.now(); stage.rate = Math.max(1, Math.min(2.6, paceAll(s.ev.slice(i)) / Math.max(200, left)));
-          if (e.e === 'load') ui.shells({ ...s.v, notes: Array.from({ length: e.live + e.blank }, () => null), loaded: e, hot: false }); if (e.e === 'turn' || e.e === 'round') this.name(s.v, e.e === 'turn' ? e.seat : -1);
+          if (e.e === 'turn' || e.e === 'round') this.name(s.v, e.e === 'turn' ? e.seat : -1);
           await board.play(e, s.ev.slice(i + 1)); if (g !== this.gen) return;
         } stage.rate = 1; ui.hush(false); board.snap(s.v);
       }
+      // only now: what the music knows must never be ahead of what has been seen
+      this.heat = s.ev.some((e) => e.e === 'round') ? 0 : this.heat + 1; board.sfx.music.danger = this.peril(s.v); if (s.v.phase !== 'over') board.sfx.music.go('table', 1.2);
     }
     this.busy = false; if (this.now) this.stand();
   }
+  /** How bad it looks from your chair, out of nothing but what everybody can see; and the longer they sit there, the worse. */
+  private peril(v: View) { const me = v.seats[v.you], up = v.seats.filter((s) => s.lives > 0), least = Math.min(1, ...up.map((s) => s.lives / s.max)), mine = me && me.lives > 0 ? me.lives / me.max : least; return Math.min(1, 0.10 + 0.40 * (1 - mine) + 0.16 * (1 - least) + (me?.lives === 1 ? 0.14 : 0) + (v.hot ? 0.20 : 0) + (v.turn === v.you ? 0.06 : 0) + 0.22 * Math.min(1, this.heat / 22)); }
+  private heat = 0;
   private name(v: View, seat: number) { if (seat < 0) return; this.ui.whose(seat === v.you ? 'دورك' : `دور ${esc(v.seats[seat]!.name)}`, '', seat === v.you, 0, 1); }
 
   // ---- your move ----------------------------------------------------------------------------------
   private stand() {
-    const s = this.now!, v = s.v, { ui, board } = this, me = v.seats[v.you]; const left = s.left - (performance.now() - s.got); ui.shells(v); ui.hush(false); if (!me) return;
+    const s = this.now!, v = s.v, { ui, board } = this, me = v.seats[v.you]; const left = s.left - (performance.now() - s.got); ui.hush(false); if (!me) return;
     if (v.phase === 'over') { ui.idle(); this.over(v); return; }
     if (v.phase === 'oath') {
       const o = v.oath!, by = esc(v.seats[o.by]!.name); if (o.by === v.you) { ui.whose('ننتظرهم…', 'يا يصدّگوك، يا يگولون چذّاب', true, left, OATH_MS); return; } const ask = me.lives > 0 && !o.trusted.includes(v.you); ui.whose(`${by} حلف`, ask ? 'صادگ لو چذّاب؟' : 'البقية يقررون', ask, left, OATH_MS); if (ask) { this.mode = 'read'; ui.oath(by, o.says, (call) => this.do({ k: call ? 'call' : 'trust' })); } return;
@@ -51,7 +56,8 @@ export class Play {
     ui.whose('دورك', me.items.length ? 'المس أداة لو امسك الشوتكن' : 'امسك الشوتكن', true, left, TURN_MS); this.base(); void board.home(0.6);
   }
   private base() {
-    const v = this.now!.v; this.mode = 'mine'; const know = v.notes[0] ?? null; this.ui.unaim(); this.ui.buttons([{ t: 'امسك الشوتكن', cls: 'red', f: () => this.aim() }, { t: 'احلف', ...(v.sworn ? { sub: 'حلفت على هاي الطلقة' } : know ? { sub: 'صدگ لو چذب' } : { sub: 'لازم تعرف الجاية أول' }), cls: v.sworn || !know ? 'off' : 'teal', f: () => { if (v.sworn || !know) { this.ui.say(v.sworn ? 'مرة وحدة تحلف على كل طلقة' : `استعمل <b>${ITEM.eye.name}</b> لو <b>${ITEM.cup.name}</b> حتى تعرف الطلقة، وبعدها احلف`, 3); return; } this.mode = 'read'; this.ui.swear(know, (says) => this.do({ k: 'swear', says }), () => this.base()); } }]);
+    // an oath is offered only to somebody who has seen the next shell
+    const v = this.now!.v, know = v.sworn ? null : v.notes[0] ?? null; this.mode = 'mine'; this.ui.unaim(); this.ui.buttons([{ t: 'امسك الشوتكن', cls: 'red', f: () => this.aim() }, ...(know ? [{ t: 'احلف', sub: 'صدگ لو چذب', cls: 'teal', f: () => { this.mode = 'read'; this.ui.swear(know, (says) => this.do({ k: 'swear', says }), () => this.base()); } }] : [])]);
   }
   private aim() {
     const v = this.now!.v; this.mode = 'aim'; void this.board.arm(true); this.ui.buttons([{ t: 'رجّع الشوتكن', cls: 'dark', f: () => { void this.board.arm(false); this.base(); } }]);
@@ -60,7 +66,7 @@ export class Play {
   /** Why an item cannot be used now, or nothing. */
   private why(id: ItemId): string {
     const v = this.now!.v, me = v.seats[v.you]!; const foes = v.seats.filter((s, i) => i !== v.you && s.lives > 0);
-    if ((id === 'tea' || id === 'drug') && me.lives >= me.max) return REASON.full!; if (id === 'saw' && v.hot) return REASON.hot!; if (id === 'smoke' && me.hidden) return REASON.hidden!; if (id === 'spoon' && foes.length < 2) return REASON.two!; if ((id === 'dice' || id === 'domino' || id === 'cup') && v.left < 2) return REASON.shells!; if (id === 'beads' && !foes.some((s) => !s.tied && !s.spared)) return REASON.beads!; if (id === 'hook' && !foes.some((s) => s.items.some((x) => x !== 'hook'))) return REASON.hook!; return '';
+    if ((id === 'lighter' || id === 'drug') && me.lives >= me.max) return REASON.full!; if (id === 'saw' && v.hot) return REASON.hot!; if (id === 'smoke' && me.hidden) return REASON.hidden!; if (id === 'spoon' && foes.length < 2) return REASON.two!; if (id === 'beads' && !foes.some((s) => !s.tied && !s.spared)) return REASON.beads!; if (id === 'hook' && !foes.some((s) => s.items.some((x) => x !== 'hook'))) return REASON.hook!; return '';
   }
   private tap(x: number, y: number) {
     if (!this.on || !this.now) return; if (this.mode === 'read' && this.now.v.phase === 'oath') return; const hit = this.board.touch(x, y);

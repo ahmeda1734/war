@@ -1,6 +1,7 @@
 """Bakes public/sfx from the CC0 recordings listed in CREDITS.md, plus noises made here from nothing.
    python tools/sfx.py <folder with the unpacked recordings>      (needs numpy, scipy and ffmpeg)
-Effects only: there is no music in this file, and none may be added before the owner asks for it."""
+The things on the table and the voices around it. The shots, the heart, the candles and the fear under the floor are made in
+tools/sound/fx.py, the music in tools/sound/score.py."""
 import glob, os, subprocess, sys
 import numpy as np
 from scipy.signal import butter, fftconvolve, sosfilt
@@ -35,11 +36,6 @@ def save(name, x, peak=0.9, drive=0.0, kb=72):
     print(f'{name:9s} {len(x) / SR:4.2f}s  rms {20 * np.log10(np.sqrt((x ** 2).mean()) + 1e-9):6.1f} dB')
 
 # ---- the gun ----------------------------------------------------------------------------------------
-near, far = load('N_26P.wav'), load('N_30P.wav'); bang = cut(near, 0.775, 3.4, 0.5); bang2 = cut(far, 1.685, 4.6, 0.6)
-save('shot', hall(mix((bang, 0, 1.0), (rate(bang2, 0.95), 0, 0.45), (thump(120, 46, 0.6, 0.13), 0.002, 0.75)), 1.5, 0.45), 0.86, 2.2, 96)
-# sawn off: lower, longer, and everything in the room answers it
-glassy = rp('bfh1_glass_falling_02')
-save('shotbig', hall(mix((rate(bang, 0.78), 0, 1.0), (rate(bang2, 0.62), 0.006, 0.8), (bang, 0.0, 0.5), (thump(95, 30, 1.3, 0.34), 0.0, 1.35), (filt(noise(0.5), 'low', 900) * env(0.5, 0.002, 0.09), 0, 0.35), (glassy, 0.42, 0.10), (rp('bfh1_rock_falling_03'), 0.6, 0.12)), 3.0, 0.75, 1900), 0.99, 4.6, 112)
 rack = load('Rack.mp3'); save('pump', hall(cut(rack, 0.60, 1.13), 0.7, 0.18), 0.85); shells = load('Subsequent Shells.mp3'); save('insert', hall(cut(shells, 0.62, 1.22, 0.1), 0.6, 0.15), 0.7)
 cock = load('shotguncock_0.wav'); save('click', hall(mix((cut(cock, 0.03, 0.12, 0.05), 0, 0.9), (rate(rp('lock_01'), 1.15), 0.012, 0.35)), 0.9, 0.32), 0.72)
 save('lift', hall(mix((cut(load('First Shell.mp3'), 0.34, 0.75, 0.1), 0.05, 0.7), (rp('item_wood_01'), 0, 0.5)), 0.6, 0.18), 0.6); save('put', hall(mix((rate(rp('bfh1_wood_hit_03'), 0.8), 0, 0.9), (rate(rp('metal_01'), 0.8), 0.02, 0.35)), 0.7, 0.2), 0.62)
@@ -80,4 +76,3 @@ def clap(): x = noise(0.09) * env(0.09, 0.001, 0.014); return filt(x, 'band', [7
 save('win', hall(hits(clap(), [0.25, 0.98, 1.68, 2.42, 3.02], [1, 0.95, 1, 0.9, 1], [1, 0.95, 1.04, 0.97, 0.9]), 1.8, 0.7), 0.6)
 def breath(sec, a, b, up): t = T(sec); x = noise(sec); return (filt(x, 'band', [a, b]) + 0.35 * filt(x, 'band', [b, b * 2.2])) * np.sin(np.pi * (t / sec) ** (0.8 if up else 1.25)) ** 1.6
 save('breath', mix((breath(0.95, 700, 1500, True), 0.05, 0.75), (breath(1.25, 380, 1000, False), 1.15, 1.0), (np.zeros(S(0.5)), 2.3, 0)), 0.30)
-beat = load('heartbeat_fast_0.wav'); save('heart', mix((filt(rate(beat, 0.9), 'low', 240), 0, 1), (thump(64, 40, 0.3, 0.07), 0.20, 0.5), (thump(60, 38, 0.3, 0.07), 0.62, 0.42)), 0.9, 1.5)

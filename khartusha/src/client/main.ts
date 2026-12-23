@@ -20,16 +20,16 @@ import { Stage } from './stage.ts';
 import { Ui, type Sets } from './ui.ts';
 
 const WHY: Record<Why, string> = { full: 'الميز مليان.', none: 'ماكو ميز بهالكود. يمكن خلصت گعدتهم.', version: 'اللعبة تحدّثت. سوّي تحديث للصفحة.', line: 'ماكو خط ويا الگهوة. شوف الانترنت وجرّب مرة ثانية.', kicked: 'گوّموك من الميز.', elsewhere: 'فتحت الميز بصفحة ثانية.' };
-const sets: Sets = { volume: 1, shake: true, labels: true, quality: 'auto', ...JSON.parse(store.get('kh-sets') ?? '{}') as Partial<Sets> };
+const sets: Sets = { volume: 1, music: 0.8, shake: true, labels: true, quality: 'auto', ...JSON.parse(store.get('kh-sets') ?? '{}') as Partial<Sets> };
 const coarse = matchMedia('(pointer: coarse)').matches;
 const stage = new Stage(new URLSearchParams(location.search).has('still')); document.body.prepend(stage.renderer.domElement);
 const sfx = new Sound(); let level: 0 | 1 | 2 = 2;
-const apply = () => { sfx.volume = sets.volume; stage.shakeScale = sets.shake ? 1 : 0; const q = sets.quality === 'high' ? 2 : sets.quality === 'low' ? 0 : level; stage.quality(q); store.set('kh-sets', JSON.stringify(sets)); };
+const apply = () => { sfx.volume = sets.volume; if (sfx.music.volume !== sets.music) sfx.music.volume = sets.music; stage.shakeScale = sets.shake ? 1 : 0; const q = sets.quality === 'high' ? 2 : sets.quality === 'low' ? 0 : level; stage.quality(q); store.set('kh-sets', JSON.stringify(sets)); };
 const ui = new Ui(sets, apply);
 THREE.DefaultLoadingManager.onProgress = (_u, n, all) => ui.progress(n / Math.max(all, 60));
 await Promise.all([document.fonts.load('700 40px "Aref Ruqaa"', 'شوتكن روليت'), document.fonts.load('500 16px Tajawal', 'گهوة')]);
 await stage.build(); const board = new Board(stage, new Fx(stage), sfx, ui); await board.preload(ITEM_IDS); const play = new Play(stage, board, ui);
-addEventListener('pointerdown', () => sfx.wake()); addEventListener('keydown', () => sfx.wake());
+addEventListener('pointerdown', () => void sfx.wake()); addEventListener('keydown', () => void sfx.wake());
 
 let net: Net | null = null; let solo = 0; let last: Lobby | null = null; let name = cleanName(store.get('kh-name') ?? ''); if (!store.get('kh-name')) name = '';
 const link = (code: string) => `${location.origin}${location.pathname}?t=${code}`; const address = (code: string) => OFFLINE || history.replaceState(null, '', code ? `?t=${code}` : location.pathname);
