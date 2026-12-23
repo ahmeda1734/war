@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { BlendFunction, BloomEffect, Effect, EffectAttribute, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
 import { lens } from './blood.ts';
+import { once } from './kit.ts';
 
 export interface Mood { name: string; lamp: number; lampColor: number; moon: number; hearth: number; env: number; exposure: number; shadow: [number, number, number]; light: [number, number, number]; sat: number; contrast: number; moonColor: number; power: boolean }
 /** One mood for each round. Rough on purpose: coarse lines, few colours, dark outlines. */
@@ -14,12 +15,22 @@ export const MOODS: Record<string, Mood> = {
 const WARM = ['#050304', '#100a0a', '#1d1213', '#2b1b18', '#3c2621', '#50342b', '#694839', '#662721', '#8b372b', '#b04f3f', '#d98a4a', '#a87d3c', '#d3aa60', '#4b3c33', '#685446', '#85705a', '#a28d70', '#c0ac87', '#ddcba3', '#f0e4c6', '#2a0909', '#4a1210', '#75170f', '#9c2418', '#c43a2a', '#6e0f33', '#d81e5b', '#ff6f9c', '#f0501a', '#ff9a3c', '#1f5c5e', '#3a8a86', '#6fb5b0'];
 const COLD = ['#0e161d', '#1a2a36', '#30444c', '#53696f', '#86999a', '#123b40', '#16201f', '#22302f'];
 const INKS = { ink: WARM, night: [...WARM, ...COLD] }; const MOST = WARM.length + COLD.length;
+const rgb = (h: string) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255) as [number, number, number];
+/** For every little cube of colours the four of the list that can be the nearest, so that nobody has to ask all forty for every point of the picture. */
+const CUBE = 24, LO = -0.1, HI = 1.1; // contrast pushes some of them out of 0 to 1
+function pick(list: string[]): THREE.Data3DTexture {
+  const P = list.map(rgb), M = CUBE + 1, c = new Uint8Array(M ** 3), T = new Uint8Array(CUBE ** 3 * 4), at = (i: number) => LO + ((HI - LO) * i) / CUBE; let q = 0;
+  for (let k = 0; k < M; k++) for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { let bd = 99; const r = at(i), g = at(j), b = at(k); for (let n = 0; n < P.length; n++) { const p = P[n]!, x = r - p[0], y = g - p[1], z = b - p[2], l = 0.3 * x + 0.59 * y + 0.11 * z, m = x * x + y * y + z * z + 0.7 * l * l; if (m < bd) { bd = m; c[q] = n; } } q++; }
+  for (let k = 0, o = 0; k < CUBE; k++) for (let j = 0; j < CUBE; j++) for (let i = 0; i < CUBE; i++, o += 4) { const a = i + M * (j + M * k), seen = new Map<number, number>(); for (const e of [0, 1, M, M + 1, M * M, M * M + 1, M * M + M, M * M + M + 1]) seen.set(c[a + e]!, (seen.get(c[a + e]!) ?? 0) + 1); const few = [...seen].sort((x, y) => y[1] - x[1]); for (let n = 0; n < 4; n++) T[o + n] = (few[n] ?? few[0]!)[0]; }
+  const t = new THREE.Data3DTexture(T, CUBE, CUBE, CUBE); t.minFilter = t.magFilter = THREE.NearestFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
+}
+const picks = { ink: once(() => pick(INKS.ink)), night: once(() => pick(INKS.night)) };
 export const LINES = { now: 540 };
 export const pixelRatio = () => LINES.now / innerHeight;
 export class Grade extends Effect {
   constructor(m: Mood) {
     super('Grade', /* glsl */`
-      uniform vec3 uShadow, uLight; uniform vec2 uK; uniform vec3 uInk[${MOST}]; uniform int uInks; uniform float uHit, uCut, uWet, uClear, uVeil, uDim, uThrob; uniform sampler2D uLens;
+      uniform vec3 uShadow, uLight; uniform vec2 uK; uniform vec3 uInk[${MOST}]; uniform highp sampler3D uPick; uniform float uHit, uCut, uWet, uClear, uVeil, uDim, uThrob; uniform sampler2D uLens;
       // blood on the eye: how thick it is here, once it has got this far and as long as nobody blinked it away
       float film(vec2 p){ vec2 t = texture2D(uLens, p).rg; return max(0.0, t.r * smoothstep(t.g, t.g + 0.06, uWet) - 0.05 - uClear); }
       vec2 slope(vec2 p){ vec2 e = vec2(1.5 / 896.0, 1.5 / 504.0); return vec2(film(p + vec2(e.x, 0.0)) - film(p - vec2(e.x, 0.0)), film(p + vec2(0.0, e.y)) - film(p - vec2(0.0, e.y))); }
@@ -42,12 +53,12 @@ export class Grade extends Effect {
         if (wet > 0.0) { c = c * exp(-wet * vec3(3.2, 15.0, 17.0)) + mix(vec3(0.115, 0.0062, 0.0046), vec3(0.026, 0.0014, 0.0016), smoothstep(0.10, 0.66, wet)) * (1.0 - exp(-wet * 9.0)) * uDim; vec3 n = normalize(vec3(-tilt * 8.0, 1.0)); c += vec3(0.90, 0.50, 0.34) * pow(max(0.0, dot(n, normalize(vec3(-0.34, 0.72, 0.60)))), 60.0) * 0.9 * uDim; }
         c *= mix(vec3(1.0), vec3(1.0, 0.46, 0.40), uVeil);
         vec3 s = pow(max(c, 0.0), vec3(1.0 / 2.2)); s = (s - 0.42) * uK.y + 0.42;
-        s += bayer(uv * resolution) * 0.05; vec3 best = uInk[0]; float bd = 9.0; for (int i = 0; i < ${MOST}; i++) { if (i >= uInks) break; vec3 d = s - uInk[i]; float y = dot(d, vec3(0.3, 0.59, 0.11)); float m = dot(d, d) + 0.7 * y * y; if (m < bd) { bd = m; best = uInk[i]; } }
+        s += bayer(uv * resolution) * 0.05; vec4 few = texture(uPick, (s - ${LO.toFixed(1)}) / ${(HI - LO).toFixed(1)}) * 255.0 + 0.5; vec3 best = uInk[0]; float bd = 9.0; for (int i = 0; i < 4; i++) { vec3 ink = uInk[int(few[i])], d = s - ink; float y = dot(d, vec3(0.3, 0.59, 0.11)); float m = dot(d, d) + 0.7 * y * y; if (m < bd) { bd = m; best = ink; } }
         outputColor = vec4(lin(best), inputColor.a);
-      }`, { blendFunction: BlendFunction.NORMAL, attributes: EffectAttribute.DEPTH, uniforms: new Map<string, THREE.Uniform>([['uShadow', new THREE.Uniform(new THREE.Vector3())], ['uLight', new THREE.Uniform(new THREE.Vector3())], ['uK', new THREE.Uniform(new THREE.Vector2())], ['uInk', new THREE.Uniform(Array.from({ length: MOST }, () => new THREE.Vector3()))], ['uInks', new THREE.Uniform(0)], ['uHit', new THREE.Uniform(0)], ['uCut', new THREE.Uniform(2)], ['uWet', new THREE.Uniform(0)], ['uClear', new THREE.Uniform(0)], ['uVeil', new THREE.Uniform(0)], ['uDim', new THREE.Uniform(1)], ['uThrob', new THREE.Uniform(0)], ['uLens', new THREE.Uniform(lens())]]) }); this.mood(m);
+      }`, { blendFunction: BlendFunction.NORMAL, attributes: EffectAttribute.DEPTH, uniforms: new Map<string, THREE.Uniform>([['uShadow', new THREE.Uniform(new THREE.Vector3())], ['uLight', new THREE.Uniform(new THREE.Vector3())], ['uK', new THREE.Uniform(new THREE.Vector2())], ['uInk', new THREE.Uniform(Array.from({ length: MOST }, () => new THREE.Vector3()))], ['uPick', new THREE.Uniform(null)], ['uHit', new THREE.Uniform(0)], ['uCut', new THREE.Uniform(2)], ['uWet', new THREE.Uniform(0)], ['uClear', new THREE.Uniform(0)], ['uVeil', new THREE.Uniform(0)], ['uDim', new THREE.Uniform(1)], ['uThrob', new THREE.Uniform(0)], ['uLens', new THREE.Uniform(lens())]]) }); this.mood(m);
   }
   private u(n: string) { return this.uniforms.get(n)!; }
-  mood(m: Mood) { const list = m.power ? INKS.ink : INKS.night; list.forEach((h, i) => (this.u('uInk').value[i] as THREE.Vector3).set(...([1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255) as [number, number, number]))); this.u('uInks').value = list.length; this.u('uShadow').value.set(...m.shadow); this.u('uLight').value.set(...m.light); this.u('uK').value.set(m.sat, m.contrast); }
+  mood(m: Mood) { const list = m.power ? INKS.ink : INKS.night; list.forEach((h, i) => (this.u('uInk').value[i] as THREE.Vector3).set(...rgb(h))); this.u('uPick').value = picks[m.power ? 'ink' : 'night'](); this.u('uShadow').value.set(...m.shadow); this.u('uLight').value.set(...m.light); this.u('uK').value.set(m.sat, m.contrast); }
   /** 0 off, 1 bone, 2 blood; nearer than `cut` metres is the shape */
   hit(kind: 0 | 1 | 2, cut = 2) { this.u('uHit').value = kind; this.u('uCut').value = cut; }
   private goal = 0;
@@ -63,7 +74,7 @@ export class Grade extends Effect {
 }
 export function makeComposer(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, mood: Mood): { composer: EffectComposer; ao: N8AOPostPass; grade: Grade } {
   const c = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType }); c.addPass(new RenderPass(scene, camera)); const s = renderer.getDrawingBufferSize(new THREE.Vector2());
-  const ao = new N8AOPostPass(scene, camera, s.x, s.y); ao.configuration.aoRadius = 0.35; ao.configuration.distanceFalloff = 0.6; ao.configuration.intensity = 3.2; ao.configuration.halfRes = false; ao.configuration.color = new THREE.Color(0x000000); c.addPass(ao);
+  const ao = new N8AOPostPass(scene, camera, s.x, s.y); ao.configuration.aoRadius = 0.35; ao.configuration.distanceFalloff = 0.6; ao.configuration.intensity = 3.2; ao.configuration.halfRes = false; ao.configuration.color = new THREE.Color(0x000000); /* less of it behind the light of the lamp; said here, because otherwise it looks through the whole room for something to see through before every picture */ ao.configuration.transparencyAware = true; c.addPass(ao);
   const bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.0, luminanceSmoothing: 0.3, intensity: 0.35, radius: 0.6 }); const tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }); const grade = new Grade(mood);
   c.addPass(new EffectPass(camera, bloom, tone, grade)); return { composer: c, ao, grade };
 }

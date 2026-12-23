@@ -12,7 +12,7 @@ const ENDS = [null, null, S, E, W, S, E, W].map((v, i) => (v ? [i > 4 ? -v.x : v
 
 interface Net {
   geo: THREE.BufferGeometry; /** the knots as sculpted */ at: Float32Array; bone: Uint8Array; share: Float32Array; /** 1: sewn to the body, 0: hangs free */ held: Float32Array; /** 1: over the left arm, 0: over the right one */ side: Float32Array;
-  a: Uint16Array; b: Uint16Array; long: Float32Array; most: Float32Array; stiff: Float32Array;
+  a: Uint16Array; b: Uint16Array; long: Float32Array; most: Float32Array; stiff: Float32Array; /** from here on they are the threads themselves, before that only what keeps it smooth */ thread: number;
   /** the coat right under a knot: a place, which way it faces, and how near the knot may come */ under: Float32Array; face: Float32Array; ubone: Uint8Array; ushare: Float32Array; gap: Float32Array; /** the same for each stick */ near: Float32Array; /** and how deep in the chest it may be, 1 is its skin */ deep: Float32Array;
 }
 /** The picture of the net as the graphics card reads it: straight lines between the knots, and nothing beyond the last one. */
@@ -43,7 +43,7 @@ function weave(cloth: THREE.Mesh, coat: THREE.BufferGeometry): Net {
     STICKS.forEach(([a, b, r0, r1], s) => { const A = ENDS[a]!, B = ENDS[b]!, d = [0, 1, 2].map((k) => B[k]! - A[k]!), q = [v.x - A[0], v.y - A[1], v.z - A[2]], t = min(1, max(0, dot(q, d) / dot(d, d))); near[i * 4 + s] = min((hypot(...q.map((x, k) => x - d[k]! * t)) - r0 - (r1 - r0) * t) * 0.92, 0.022); });
   }
   const A: number[] = [], B: number[] = [], long: number[] = [], most: number[] = [], stiff: number[] = []; const tie = (i: number, j: number, p: number, q: number, k: number) => { if (i + p < 0 || i + p >= NU || j + q >= NV) return; const a = j * NU + i, b = (j + q) * NU + i + p; if (held[a]! > 0.999 && held[b]! > 0.999) return; const l = hypot(at[a * 3]! - at[b * 3]!, at[a * 3 + 1]! - at[b * 3 + 1]!, at[a * 3 + 2]! - at[b * 3 + 2]!); A.push(a); B.push(b); long.push(l); most.push(max(l, hypot(p * CU, q * CV) * 1.02)); stiff.push(k); };
-  for (const [p, q, k] of [[2, 0, 0.05], [0, 2, 0.05], [1, 1, 0.12], [-1, 1, 0.12], [1, 0, 0.30], [0, 1, 0.30]] as const) for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) tie(i, j, p, q, k);
+  let thread = 0; for (const [p, q, k] of [[2, 0, 0.18], [0, 2, 0.18], [1, 1, 0.40], [-1, 1, 0.40], [1, 0, 0.30], [0, 1, 0.30]] as const) { if (p === 1 && !q) thread = A.length; for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) tie(i, j, p, q, k); }
   // what each point of the fine sheet is to the net: beside it, and above it
   const n = P.length / 3, U = new Float32Array(n * 3), V = new Float32Array(n * 3), IN = new Float32Array(n * 3), t0 = [0, 0, 0], t1 = [0, 0, 0];
   for (let i = 0; i < n; i++) {
@@ -52,7 +52,7 @@ function weave(cloth: THREE.Mesh, coat: THREE.BufferGeometry): Net {
     const uu = dot(du, du), uv = dot(du, dv), vv = dot(dv, dv), g = max(uu * vv - uv * uv, 1e-9), ru = dot(r, du), rv = dot(r, dv), cap = (z: number) => min(1.2, max(-1.2, z)); U.set(du, i * 3); V.set(dv, i * 3); IN.set([cap((ru * vv - rv * uv) / g), cap((rv * uu - ru * uv) / g), dot(r, w)], i * 3);
   }
   for (const [k, a] of [['aU', U], ['aV', V], ['aIn', IN]] as const) geo.setAttribute(k, new THREE.BufferAttribute(a, 3));
-  return { geo, at, bone, share, held, side, a: Uint16Array.from(A), b: Uint16Array.from(B), long: Float32Array.from(long), most: Float32Array.from(most), stiff: Float32Array.from(stiff), under, face, ubone, ushare, gap, near, deep };
+  return { geo, at, bone, share, held, side, a: Uint16Array.from(A), b: Uint16Array.from(B), long: Float32Array.from(long), most: Float32Array.from(most), stiff: Float32Array.from(stiff), thread, under, face, ubone, ushare, gap, near, deep };
 }
 
 const KNIT = /* glsl */`uniform sampler2D uNet; attribute vec3 aU, aV, aIn;
@@ -87,7 +87,7 @@ export class Drape {
     const calm = [2, 5].map((a) => { const p = ENDS[a + 1]!, q = this.bones[1]!.elements, g = [0, 1, 2].map((k) => q[k]! * p[0] + q[4 + k]! * p[1] + q[8 + k]! * p[2] + q[12 + k]!), w = [0, 1, 2].map((k) => back[k]! * g[0]! + back[4 + k]! * g[1]! + back[8 + k]! * g[2]! + back[12 + k]!); return smooth(0.085, 0.030, hypot(...w.map((c, k) => c - this.ends[(a + 1) * 3 + k]!))); });
     let jump = 0; for (let i = 0; i < N * 3; i += 97) jump = max(jump, Math.abs(this.to[i]! - this.was[i]!));
     if (!this.on || jump > 0.22 || (min(...calm) > 0.999 && this.far < 3e-4)) { x.set(this.to); this.v.fill(0); this.on = true; }
-    else if (dt > 0) { for (let i = 0; i < N; i++) { const s = net.side[i]!, c = calm[0]! * s + calm[1]! * (1 - s), h = net.held[i]!; this.hold[i] = h > 0.999 ? 1 : min(0.985, max(c, h)); this.rate[i] = 0.25 + 6 * c + 14 * h; } const d = min(dt, 0.05), k = min(6, max(1, Math.round(d / STEP))); for (let i = 0; i < k; i++) this.step(d / k, i / k, (i + 1) / k); }
+    else if (dt > 0) { for (let i = 0; i < N; i++) { const s = net.side[i]!, c = calm[0]! * s + calm[1]! * (1 - s), h = net.held[i]!; this.hold[i] = h > 0.999 ? 1 : min(0.985, max(c, h)); this.rate[i] = 0.25 + 6 * c + 14 * h; } /* a slow phone gets longer steps, not more of them: more work for every late picture would make the next one later still */ const d = min(dt, 0.05), k = min(4, max(1, Math.round(d / STEP))); for (let i = 0; i < k; i++) this.step(d / k, i / k, (i + 1) / k); }
     this.far = 0; const { half } = this, f = THREE.DataUtils.toHalfFloat; for (let i = 0; i < N; i++) for (let k = 0; k < 3; k++) { const o = i * 3 + k; half[i * 4 + k] = f(x[o]! - net.at[o]!); this.far = max(this.far, Math.abs(x[o]! - this.to[o]!)); } this.picture.needsUpdate = true;
   }
   private carry(from: Float32Array, bone: Uint8Array, share: Float32Array, to: Float32Array, w: number) {
@@ -100,7 +100,7 @@ export class Drape {
       v[o + 1]! -= 9.8 * h * (1 - k); const s = 1 - exp(-rate[i]! * h); for (let d = o; d < o + 3; d++) { o0[d] = x[d]! + (to[d]! - was[d]!) * dq * k; const p = o0[d]! + (v[d]! *= drag) * h; x[d] = p + (was[d]! + (to[d]! - was[d]!) * q1 - p) * s; }
     }
     // threads do not stretch; what is folded unfolds a little
-    const { a, b, long, most, stiff } = net; for (let r = 0; r < ROUNDS; r++) for (let j = 0; j < a.length; j++) {
+    const { a, b, long, most, stiff } = net; for (let r = 0; r < ROUNDS; r++) for (let j = r ? net.thread : 0; j < a.length; j++) {
       const p = a[j]! * 3, q = b[j]! * 3, dx = x[q]! - x[p]!, dy = x[q + 1]! - x[p + 1]!, dz = x[q + 2]! - x[p + 2]!, l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, wa = hold[a[j]!]! >= 1 ? 0 : 1, wb = hold[b[j]!]! >= 1 ? 0 : 1; if (!(wa + wb)) continue;
       const g = ((l > most[j]! ? l - most[j]! + (most[j]! - long[j]!) * stiff[j]! : (l - long[j]!) * stiff[j]!) / l) / (wa + wb); x[p]! += dx * g * wa; x[p + 1]! += dy * g * wa; x[p + 2]! += dz * g * wa; x[q]! -= dx * g * wb; x[q + 1]! -= dy * g * wb; x[q + 2]! -= dz * g * wb;
     }

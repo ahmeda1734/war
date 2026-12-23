@@ -13,6 +13,8 @@ const FIST = [[0.029, 0.030], [0.009, 0.010], [-0.012, -0.011], [-0.031, -0.029]
 const THICK = [[0.0108, 0.0094, 0.0084, 0.0066], [0.0112, 0.0096, 0.0086, 0.0066], [0.0106, 0.0092, 0.0082, 0.0064], [0.0094, 0.0080, 0.0072, 0.0058], [0.0150, 0.0115, 0.0096, 0.0072]];
 interface Bent { at: THREE.Vector3; dir: THREE.Vector3[]; len: number[] }
 const POSE: Bent[][] = [OPEN, HALF, FIST].map((p) => p.map((j) => { const d = [0, 1, 2].map((i) => j[i + 1]!.clone().sub(j[i]!)); return { at: j[0]!, len: d.map((x) => x.length()), dir: d.map((x) => x.normalize()) }; }));
+/** A thumb stretched out along the bar, past the other fingers: it pushes. */
+const PUSH: Bent = (() => { const j = [V(0.026, 0.036, 0.024), V(0.056, 0.022, 0.042), V(0.087, -0.006, 0.056), V(0.112, -0.030, 0.067)], d = [0, 1, 2].map((i) => j[i + 1]!.clone().sub(j[i]!)); return { at: j[0]!, len: d.map((x) => x.length()), dir: d.map((x) => x.normalize()) }; })();
 const X = V(1), t1 = V(), t2 = V(), M = new THREE.Matrix4();
 /** The turn of one finger bone: along `d`, hinged around `h`. */
 const facing = (d: THREE.Vector3, h: THREE.Vector3, q: THREE.Quaternion) => { t1.copy(h).addScaledVector(d, -h.dot(d)).normalize(); return q.setFromRotationMatrix(M.makeBasis(t1, t2.copy(d).cross(t1), d)); };
@@ -40,11 +42,12 @@ export class Fingers {
     const bones = this.bones = Array.from({ length: BONES }, () => new THREE.Bone()); if (!shared) { shared = bound(half); const q = new THREE.Quaternion(), one = V(1, 1, 1); inverses = bones.map((_, i) => { if (i < 2) return new THREE.Matrix4().makeTranslation(i ? JOINT.clone().negate() : V()); const f = Math.floor((i - 2) / 3), s = (i - 2) % 3, b = POSE[1]![f]!; return new THREE.Matrix4().compose(HALF[f]![s]!, facing(b.dir[s]!, hinge(f, b.dir, this.h), q), one).invert(); }); }
     bones[1]!.position.copy(JOINT); this.root.scale.x = -side; this.skin = new THREE.SkinnedMesh(shared, material); this.skin.frustumCulled = false; this.skin.castShadow = this.skin.receiveShadow = true; this.root.add(...bones, this.skin); this.skin.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
   }
-  /** `curl`: one number for each finger. */
-  bend(curl: ArrayLike<number>) {
-    for (let f = 0; f < 5; f++) { const c = Math.min(2.3, Math.max(-0.2, curl[f]!)); if (Math.abs(c - this.was[f]!) < 1e-4) continue; this.was[f] = c; const i = c < 1 ? 0 : 1, k = c - i, a = POSE[i]![f]!, b = POSE[i + 1]![f]!; const at = t2.clone().lerpVectors(a.at, b.at, k);
-      for (let s = 0; s < 3; s++) this.dir[s]!.lerpVectors(a.dir[s]!, b.dir[s]!, k).normalize(); hinge(f, this.dir, this.h);
-      for (let s = 0; s < 3; s++) { const o = this.bones[2 + f * 3 + s]!, l = mix(a.len[s]!, b.len[s]!, k); o.position.copy(at); facing(this.dir[s]!, this.h, o.quaternion); o.scale.z = l / POSE[1]![f]!.len[s]!; at.addScaledVector(this.dir[s]!, l); } }
+  private pushed = 0;
+  /** `curl`: one number for each finger. `push`: how far the thumb is stretched out instead of shut. */
+  bend(curl: ArrayLike<number>, push = 0) {
+    for (let f = 0; f < 5; f++) { const c = Math.min(2.3, Math.max(-0.2, curl[f]!)); if (Math.abs(c - this.was[f]!) < 1e-4 && (f < 4 || push === this.pushed)) continue; this.was[f] = c; const out = f < 4 ? 0 : (this.pushed = push); const i = c < 1 ? 0 : 1, k = c - i, a = POSE[i]![f]!, b = POSE[i + 1]![f]!; const at = t2.clone().lerpVectors(a.at, b.at, k); if (out) at.lerp(PUSH.at, out);
+      for (let s = 0; s < 3; s++) { this.dir[s]!.lerpVectors(a.dir[s]!, b.dir[s]!, k); if (out) this.dir[s]!.lerp(PUSH.dir[s]!, out); this.dir[s]!.normalize(); } hinge(f, this.dir, this.h);
+      for (let s = 0; s < 3; s++) { const o = this.bones[2 + f * 3 + s]!, l = mix(mix(a.len[s]!, b.len[s]!, k), PUSH.len[s]!, out); o.position.copy(at); facing(this.dir[s]!, this.h, o.quaternion); o.scale.z = l / POSE[1]![f]!.len[s]!; at.addScaledVector(this.dir[s]!, l); } }
   }
   /** The wrist: `to` is the way to the elbow as this hand sees it. */
   flex(to: THREE.Vector3) { const d = t1.set(to.x * -this.side, to.y, to.z).normalize(); const a = Math.acos(Math.min(1, Math.max(-1, -d.z))); const axis = t2.set(0, 0, -1).cross(d); if (axis.lengthSq() < 1e-8) { this.bones[1]!.quaternion.identity(); return; } this.bones[1]!.quaternion.setFromAxisAngle(axis.normalize(), Math.min(1.35, a)); }

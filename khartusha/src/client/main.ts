@@ -16,15 +16,15 @@ import { Net, type Why } from './net.ts';
 import { OFFLINE, store } from './offline.ts';
 import { Play } from './play.ts';
 import { Sound } from './sound.ts';
-import { Stage } from './stage.ts';
+import { Stage, type Level } from './stage.ts';
 import { Ui, type Sets } from './ui.ts';
 
 const WHY: Record<Why, string> = { full: 'الميز مليان.', none: 'ماكو ميز بهالكود. يمكن خلصت گعدتهم.', version: 'اللعبة تحدّثت. سوّي تحديث للصفحة.', line: 'ماكو خط ويا الگهوة. شوف الانترنت وجرّب مرة ثانية.', kicked: 'گوّموك من الميز.', elsewhere: 'فتحت الميز بصفحة ثانية.' };
 const sets: Sets = { volume: 1, music: 0.8, shake: true, labels: true, quality: 'auto', ...JSON.parse(store.get('kh-sets') ?? '{}') as Partial<Sets> };
 const coarse = matchMedia('(pointer: coarse)').matches;
 const stage = new Stage(new URLSearchParams(location.search).has('still')); document.body.prepend(stage.renderer.domElement);
-const sfx = new Sound(); let level: 0 | 1 | 2 = 2;
-const apply = () => { sfx.volume = sets.volume; if (sfx.music.volume !== sets.music) sfx.music.volume = sets.music; stage.shakeScale = sets.shake ? 1 : 0; const q = sets.quality === 'high' ? 2 : sets.quality === 'low' ? 0 : level; stage.quality(q); store.set('kh-sets', JSON.stringify(sets)); };
+const sfx = new Sound(); let level: Level = 3;
+const apply = () => { sfx.volume = sets.volume; if (sfx.music.volume !== sets.music) sfx.music.volume = sets.music; stage.shakeScale = sets.shake ? 1 : 0; stage.quality(sets.quality === 'high' ? 3 : sets.quality === 'low' ? Math.min(level, 1) as Level : level); store.set('kh-sets', JSON.stringify(sets)); };
 const ui = new Ui(sets, apply);
 THREE.DefaultLoadingManager.onProgress = (_u, n, all) => ui.progress(n / Math.max(all, 60));
 await Promise.all([document.fonts.load('700 40px "Aref Ruqaa"', 'شوتكن روليت'), document.fonts.load('500 16px Tajawal', 'گهوة')]);
@@ -73,13 +73,15 @@ function practise(foes: number) {
 }
 
 // ---- every frame ------------------------------------------------------------------------------------
+/** The best picture this machine draws often enough. Found out behind the curtain, with four people at the table: it used to be found out in the first minute of a match, and that was seen. */
+function choose() { const told = import.meta.env.DEV || OFFLINE ? new URLSearchParams(location.search).get('level') : null; if (told) { level = Number(told) as Level; apply(); return; } for (const [l, ms] of [[3, 14], [2, 20], [1, 28], [0, 0]] as const) { level = l; apply(); if (!l || stage.took() < ms) return; } }
 // ?quick=6 (development): everything six times as fast and drawn only when asked, for tools/playtest.mjs
 const quick = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('quick') ?? 0) : 0; tempo.k = quick || 1;
-apply(); if (!quick) { await board.setup(['١', '٢', '٣', '٤'], [0, 1, 2, 3], 0); await board.warm(); } const start = new URLSearchParams(location.search).get('t')?.toUpperCase() ?? ''; title(/^[A-Z0-9]{4}$/.test(start) ? start : ''); ui.loaded();
+apply(); if (!quick) { await board.setup(['١', '٢', '٣', '٤'], [0, 1, 2, 3], 0); await board.warm(); if (sets.quality === 'auto') choose(); } const start = new URLSearchParams(location.search).get('t')?.toUpperCase() ?? ''; title(/^[A-Z0-9]{4}$/.test(start) ? start : ''); ui.loaded();
 let before = performance.now(), slow = 0, count = 0;
 stage.renderer.setAnimationLoop(() => {
   const t = performance.now(), dt = Math.min(quick ? 1 : 0.1, (t - before) / 1000); const real = t - before; before = t; for (let i = 0; i < (quick || 1); i++) stage.update(dt); play.frame(); if (quick) return; stage.render(dt);
-  // a phone that cannot keep up gets a simpler picture
-  if (sets.quality === 'auto' && level && !document.hidden && real < 400) { slow += real; if (++count === 90) { if (slow / count > 30) { level--; apply(); } slow = count = 0; } }
+  // a phone that gets hot and slow during a match gets a simpler picture
+  if (sets.quality === 'auto' && level && !document.hidden && real < 400) { slow += real; if (++count === 60) { if (slow / count > 36) { level--; apply(); } slow = count = 0; } }
 });
 Object.assign(window, { khartusha: { stage, board, play } });

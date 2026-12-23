@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { drinks, runs, soak } from './blood.ts';
 import { BAR, Fingers } from './fingers.ts';
 import { Drape } from './drape.ts';
+import { fuse } from './fuse.ts';
 import { Follow, Glide, type Bow } from './glide.ts';
 import { brassy, enamelled, tooth } from './gun.ts';
 import { dice, flat, grime, mesh, paint, pbr, rawMesh, specks, tex, tube } from './kit.ts';
@@ -35,7 +36,7 @@ function surface(seed: number): (x: number, y: number) => number {
   };
 }
 function trayGeo(h: (x: number, y: number) => number): THREE.BufferGeometry {
-  const rings = 90, seg = 144; const p: number[] = [], uv: number[] = [], id: number[] = [];
+  const rings = 52, seg = 96; const p: number[] = [], uv: number[] = [], id: number[] = [];
   for (let i = 0; i <= rings; i++) for (let j = 0; j <= seg; j++) { const a = (j / seg) * Math.PI * 2, q = (i / rings) * R; const x = Math.cos(a) * q, y = Math.sin(a) * q; const s = i === rings ? 1 + 0.004 * Math.sin(a * 24) : 1; p.push(x * s, y * s, h(x, y)); uv.push(x / R / 2 + 0.5, y / R / 2 + 0.5); }
   for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { const a = i * (seg + 1) + j, b = a + seg + 1; id.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(id); g.computeVertexNormals(); return g;
@@ -137,7 +138,7 @@ function tie(): THREE.Mesh {
 const UP = new THREE.Vector3(0, 1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), m1 = new THREE.Matrix4(), q1 = new THREE.Quaternion(); const HALF_TURN = new THREE.Quaternion(0, 1, 0, 0);
 /** Where a hand should be: resting on the table, or around something. `grab` is an object whose x axis runs towards the thumb and whose y points out of the back of the hand. */
 export class Hand {
-  readonly root = new THREE.Group(); readonly way = new Glide(); grab: THREE.Object3D | null = null; /** how hard it shuts: 2 is a fist around a bar */ firm = 2;
+  readonly root = new THREE.Group(); readonly way = new Glide(); grab: THREE.Object3D | null = null; /** how hard it shuts: 2 is a fist around a bar */ firm = 2; /** how far its thumb is stretched out to push something */ push = 0;
   private readonly still = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; private readonly to = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; private high = 0.05; private had = false; private readonly shut = [0, 1, 2, 3, 4].map(() => new Follow()); private readonly curl = new Float32Array(5); private t = 0;
   constructor(readonly side: 1 | -1, readonly fingers: Fingers) { this.root.add(fingers.root); this.home(this.still); this.way.set(this.still.p, this.still.q); fingers.bend(this.curl); }
   private home(o: { p: THREE.Vector3; q: THREE.Quaternion }) { o.p.copy(REST_POS); o.p.x *= this.side; o.q.setFromAxisAngle(UP, -this.side * REST_TURN); }
@@ -166,7 +167,7 @@ export class Hand {
     this.body = root; this.goal(root); this.t += dt; const w = this.way; w.step(dt, this.to.p, this.to.q, this.bow, this.odd); const k = w.k;
     // fingers open on the way and shut around the thing one after the other, the little one first
     const loose = this.grab ? (k >= 1 ? this.firm : k > 0.74 ? this.firm : this.had ? 1.25 : k > 0.06 ? 0.92 : 0.2) : this.had && k < 0.25 ? 1.0 : k < 0.72 ? 0.45 : 0; const alive = 0.03 * Math.sin(this.t * 0.9 + this.side);
-    for (let i = 0; i < 5; i++) { const late = i === 4 ? 0.8 : 1.12 - Math.abs(3 - i) * 0.10; const a = this.shut[i]!.step(dt, loose + (loose < 0.1 ? alive * (i % 2 ? 1 : -0.6) : 0), (this.grab ? 26 : 15) * late); if (Math.abs(a - this.curl[i]!) > 1e-4) this.curl[i] = a; } this.fingers.bend(this.curl);
+    for (let i = 0; i < 5; i++) { const late = i === 4 ? 0.8 : 1.12 - Math.abs(3 - i) * 0.10; const a = this.shut[i]!.step(dt, loose + (loose < 0.1 ? alive * (i % 2 ? 1 : -0.6) : 0), (this.grab ? 26 : 15) * late); if (Math.abs(a - this.curl[i]!) > 1e-4) this.curl[i] = a; } this.fingers.bend(this.curl, this.push);
     this.root.position.copy(w.p); this.root.quaternion.copy(w.q); return JOINT.clone().applyQuaternion(w.q).add(w.p);
   }
   /** The arm could only come this far, and its elbow is there (figure's own space). */
@@ -201,7 +202,7 @@ export async function person(look: Look, seed: number, mine = false): Promise<Pe
   if (look.head === 'nails') head.add(nails(seed));
   if (look.head === 'sidara') { wear(sidara, 1.624, 0.040, 0.02, 0.10); body.add(tie()); }
   const h = surface(seed); const tray = trayGeo(h); mask = runs(tray, red); face.add(mesh(tray, faceMat(look.face, seed)), mask); face.position.set(0, 1.502, 0.142); face.rotation.set(0.05, 0, seed % 2 ? 0.05 : -0.04); face.scale.set(1.0, 1.12, 1.1); head.add(face); teeth(look.face, face, h, seed);
-  scars(look.face, face);
+  { const g = new THREE.Group(); scars(look.face, g); face.add(fuse(g)); }
   const void_ = mesh(new THREE.SphereGeometry(0.09, 20, 14), new THREE.MeshBasicMaterial({ color: 0 }), 0, 1.5, 0.05, false); head.add(void_);
   // something burns very low behind the holes
   const ember = paint(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,190,110,1)'); g.addColorStop(0.18, 'rgba(255,96,24,.85)'); g.addColorStop(0.5, 'rgba(120,20,2,.35)'); g.addColorStop(1, 'rgba(60,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); });
@@ -227,6 +228,5 @@ export async function person(look: Look, seed: number, mine = false): Promise<Pe
 /** The brass plate in front of each seat, with the name its player typed. */
 export function namePlate(name: string): THREE.Mesh {
   const draw = (bump: boolean) => paint(512, 144, (c, w, h) => { if (bump) { c.fillStyle = '#999'; c.fillRect(0, 0, w, h); } else { const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#7a5a2c'); g.addColorStop(0.5, '#937140'); g.addColorStop(1, '#64481c'); c.fillStyle = g; c.fillRect(0, 0, w, h); grime(c, w, h, 40, 3, '18,10,4', 0.5, 0.1); } c.strokeStyle = bump ? '#222' : 'rgba(25,12,4,.8)'; c.lineWidth = 4; c.strokeRect(12, 12, w - 24, h - 24); c.fillStyle = bump ? '#000' : 'rgba(18,8,3,.92)'; c.font = '700 74px "Aref Ruqaa"'; c.direction = 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, w / 2, h / 2 - 2, w - 60); for (const x of [30, w - 30]) { c.beginPath(); c.arc(x, h / 2, 8, 0, 7); c.fill(); } }, !bump);
-  const face = new THREE.MeshStandardMaterial({ map: draw(false), bumpMap: draw(true), bumpScale: 2, metalness: 0.35, roughness: 0.45, envMapIntensity: 1.6 }); const side = flat(0x7a5a2a, 0.5, 0.6);
-  return mesh(new THREE.BoxGeometry(0.19, 0.053, 0.006), [side, side, side, side, face, side]);
+  const face = new THREE.MeshStandardMaterial({ map: draw(false), bumpMap: draw(true), bumpScale: 2, metalness: 0.35, roughness: 0.45, envMapIntensity: 1.6 }); const o = mesh(new THREE.BoxGeometry(0.19, 0.053, 0.006), flat(0x7a5a2a, 0.5, 0.6)); o.add(mesh(new THREE.PlaneGeometry(0.19, 0.053), face, 0, 0, 0.0031, false)); return o;
 }

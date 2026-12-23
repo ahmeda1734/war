@@ -5,8 +5,9 @@ import { pace } from '../shared/pace.ts';
 import type { Fx } from './fx.ts';
 import { CUT, gun as makeGun, shell, shellTray, type Gun } from './gun.ts';
 import { LOOKS, SIT, namePlate, person, type Hand, type Person } from './keeper.ts';
-import { boxGeo, dice, matte, mesh, paint, pbr, put, settled } from './kit.ts';
+import { boxGeo, coarse, dice, matte, mesh, once, paint, pbr, put, settled } from './kit.ts';
 import { Candles, flame } from './candles.ts';
+import { fuse } from './fuse.ts';
 import { Follow, Lead } from './glide.ts';
 import { SAW, item, narghile } from './props.ts';
 import type { Sound } from './sound.ts';
@@ -51,7 +52,7 @@ export class Board {
     const over = s.p.reaches(n.clone().applyQuaternion(Q.copy(root.quaternion).invert())) + root.position.clone().sub(eye).dot(n) + 0.03 + 0.05 * this.stage.trauma ** 2, need = Math.min(0.6, Math.max(0, over / Math.max(0.3, n.dot(away)))); this.behind = need > this.behind ? need : this.behind + (need - this.behind) * (1 - Math.exp(-dt * 5)); root.position.addScaledVector(away, -this.behind);
   }
   private behind = 0;
-  async preload(ids: readonly ItemId[]) { await Promise.all(ids.map(async (id) => { const o = await item(id); matte(o); this.protos.set(id, o); })); const plate = namePlate('·'); matte(plate); plate.visible = false; this.stage.scene.add(plate); /* keeps its shader alive between two matches */ }
+  async preload(ids: readonly ItemId[]) { await Promise.all(ids.map(async (id) => { const o = await item(id); matte(o); this.protos.set(id, fuse(o, { keep: (c) => !!c.name || id === 'dice' })); })); const plate = namePlate('·'); matte(plate); plate.visible = false; this.stage.scene.add(plate); /* keeps its shader alive between two matches */ }
   thing(id: ItemId): THREE.Object3D { const o = new THREE.Group(); o.add(this.protos.get(id)!.clone(true)); return this.stage.add(o); }
 
   /** Everything that will ever burn, break or shine is drawn once behind the curtain, so nothing stutters later. */
@@ -67,8 +68,10 @@ export class Board {
       const s: SeatObj = { i, name: esc(names[i]!), a, me, p, candles: row, items: [], plate, smoke: null, beads: null, dead: false, lives: 0, slide: { k: new Follow(), to: 0, w: 8 }, moves: 0 }; list.push(s); if (!me) this.sit(s); if (me) { p.root.visible = false; this.lap(s, 0); }
     }
     this.seats = list; if (this.n > 2) { this.arrows = this.dirMark(); this.keep(this.arrows); }
-    if (this.n < 3) { const N = narghile(0x5a1616, [[0.13, 0.33, 0.02], [0.17, 0.18, 0.09], [0.12, 0.04, 0.17], [0.0, 0.012, 0.20], [-0.13, 0.012, 0.13], [-0.10, 0.012, -0.10], [0.06, 0.02, -0.15]], 11); put(N.root, 0.735, 0, -0.93, Math.PI, 1.52); this.keep(N.root); }
+    if (this.n < 3) this.keep(this.pipe());
   }
+  /** The water pipe on the floor beside a table for two. */
+  private readonly pipe = once(() => fuse(put(coarse(0.6, () => narghile(0x5a1616, [[0.13, 0.33, 0.02], [0.17, 0.18, 0.09], [0.12, 0.04, 0.17], [0.0, 0.012, 0.20], [-0.13, 0.012, 0.13], [-0.10, 0.012, -0.10], [0.06, 0.02, -0.15]], 11).root), 0.735, 0, -0.93, Math.PI, 1.52)));
   /** Bodies are heavy to make, so each is made once and sits down again. */
   private readonly bodies = new Map<string, Promise<Person>>();
   private body(look: number, me: boolean) { const k = `${look}${me ? 'me' : ''}`; let p = this.bodies.get(k); if (!p) { p = person(LOOKS[look]!, look * 3 + 1, me); this.bodies.set(k, p); } return p; }
