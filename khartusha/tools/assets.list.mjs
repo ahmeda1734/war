@@ -9,5 +9,5 @@ export const MODELS = {
 };
 export const TEXTURES = {
   yellow_bricks: {}, red_brick_plaster_patch_02: {}, damaged_plaster: {}, dark_wooden_planks: {}, wood_table_worn: {}, dark_wood: {},
-  worn_tile_floor: {}, fabric_pattern_07: {}, fabric_pattern_05: {}, rusty_metal_02: {}, fabric_leather_02: {}, blue_plaster_weathered: {},
+  worn_tile_floor: {}, fabric_pattern_07: {}, fabric_pattern_05: {}, rusty_metal_02: {}, fabric_leather_02: {}, 
 };

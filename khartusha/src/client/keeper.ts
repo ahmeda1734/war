@@ -4,9 +4,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { brassy, enamelled, tooth } from './gun.ts';
 import { dice, flat, grime, mesh, paint, pbr, rawMesh, specks, tex, tube } from './kit.ts';
 
-export interface Look { face: 'copper' | 'enamel' | 'tin' | 'brass'; cloth: 'black' | 'red' | 'mourning' | 'sand'; coat: number }
+export interface Look { face: 'copper' | 'enamel' | 'tin' | 'brass'; head: 'cloth' | 'hat' | 'nails' | 'sidara'; coat: number }
 export const LOOKS: Look[] = [
-  { face: 'copper', cloth: 'black', coat: 0x4a3d33 }, { face: 'enamel', cloth: 'red', coat: 0x34383a }, { face: 'tin', cloth: 'mourning', coat: 0x4a4436 }, { face: 'brass', cloth: 'sand', coat: 0x3a2c2c },
+  { face: 'copper', head: 'cloth', coat: 0x4a3a30 }, { face: 'enamel', head: 'hat', coat: 0x40342c }, { face: 'tin', head: 'nails', coat: 0x4a4036 }, { face: 'brass', head: 'sidara', coat: 0x3a2826 },
 ];
 const EYES: [number, number][] = [[-0.040, 0.020], [0.040, 0.020]]; const MOUTH: [number, number] = [0.004, -0.058]; const GRIN = 0.058; const lip = (t: number) => -0.062 + 0.026 * t * t, gape = (t: number) => 0.0225 * Math.max(0, 1 - t ** 4) ** 0.6; const R = 0.118;
 const bump = (x: number, y: number, cx: number, cy: number, rx: number, ry: number) => Math.exp(-(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2));
@@ -70,14 +70,34 @@ function faceMat(kind: Look['face'], seed: number): THREE.MeshStandardMaterial {
   const rough = paint(512, 512, (c, w) => { c.fillStyle = `rgb(0,${Math.round(f.rough * 255)},${Math.round(f.metal * 255)})`; c.fillRect(0, 0, w, w); c.globalCompositeOperation = 'lighter'; grime(c, w, w, 90, seed + 6, '0,150,0', 0.6, 0.09); c.globalCompositeOperation = 'source-over'; for (const [i, [x, y]] of EYES.entries()) hole(c, w, x, y, 0.086, 0.068, seed + i, 'rgb(0,255,0)', 'rgb(0,255,0)'); grin(c, w, seed + 7, 'rgb(0,255,0)', 'rgb(0,255,0)'); }, false);
   return new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 3.2, roughnessMap: rough, metalnessMap: rough, roughness: 1, metalness: 1, side: THREE.DoubleSide, envMapIntensity: 2.6 });
 }
-function clothMap(kind: Look['cloth']): THREE.Texture {
-  const ink = { black: '#17130f', red: '#5e1512', mourning: '#0c0a09', sand: '#3a2a18' }[kind], base = { black: '#b9ad97', red: '#b7a58c', mourning: '#141211', sand: '#8d7650' }[kind];
-  const t = paint(512, 512, (c, w) => {
-    c.fillStyle = base; c.fillRect(0, 0, w, w); c.strokeStyle = ink; const n = 16, s = w / n; c.lineWidth = s * 0.17;
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = i * s, y = j * s; if (kind === 'mourning') { if ((i + j) % 4 === 0) { c.globalAlpha = 0.5; c.strokeRect(x + s * 0.3, y + s * 0.3, s * 0.4, s * 0.4); c.globalAlpha = 1; } continue; } c.beginPath(); c.moveTo(x, y + s / 2); c.lineTo(x + s / 2, y); c.lineTo(x + s, y + s / 2); c.lineTo(x + s / 2, y + s); c.closePath(); c.stroke(); if ((i + j) % 2) { c.fillStyle = ink; c.fillRect(x + s * 0.36, y + s * 0.36, s * 0.28, s * 0.28); } }
-    if (kind !== 'mourning') { c.fillStyle = ink; c.fillRect(0, 0, w, s * 0.5); c.fillRect(0, s * 1.2, w, s * 0.22); }
-    grime(c, w, w, 70, 5, '34,22,10', 0.55, 0.12); c.globalCompositeOperation = 'multiply'; for (let i = 0; i < w; i += 2) { c.fillStyle = i % 4 ? 'rgba(210,210,210,1)' : 'rgba(255,255,255,1)'; c.fillRect(i, 0, 1, w); c.fillRect(0, i, w, 1); }
-  }); t.repeat.set(1.35, 1.35); return t;
+/** The whole sheet on one picture, so its border, its mends and its fringe are each in one place only. */
+function sheet(seed: number): THREE.MeshStandardMaterial {
+  const base = '#40352c', ink = '#1a1411', edge = '#8a7355';
+  const N = 1024, n = 44, s = N / n; const map = paint(N, N, (c, w) => {
+    const r = dice(seed + 60); c.fillStyle = base; c.fillRect(0, 0, w, w); c.strokeStyle = c.fillStyle = ink; c.lineWidth = s * 0.20;
+    for (let i = 3; i < n - 3; i++) for (let j = 3; j < n - 3; j++) { const x = i * s, y = j * s; if (r() < 0.05) continue; c.globalAlpha = 0.45 + r() * 0.5; c.beginPath(); c.moveTo(x, y + s / 2); c.lineTo(x + s / 2, y); c.lineTo(x + s, y + s / 2); c.stroke(); if ((i + j) % 2) c.fillRect(x + s * 0.34, y + s * 0.34, s * 0.32, s * 0.32); }
+    c.globalAlpha = 0.85; c.strokeStyle = edge; for (const [q, l] of [[1.5, 0.75], [2.5, 0.24], [0.6, 0.2]] as const) { c.lineWidth = s * l; c.strokeRect(q * s, q * s, w - 2 * q * s, w - 2 * q * s); } c.globalAlpha = 1;
+    grime(c, w, w, 80, seed, '20,11,6', 0.7, 0.13); grime(c, w, w, 26, seed + 3, '60,14,8', 0.55, 0.05);
+    // mended by somebody in a hurry
+    for (let i = 0; i < 5; i++) { const k = s * (1.1 + r()), h = k * (0.7 + r() * 0.5); c.save(); c.translate(r() * w, r() * w); c.rotate(r() * 3); c.fillStyle = r() < 0.5 ? '#21150f' : '#4a3626'; c.beginPath(); for (const [x, y] of [[-k, -h], [k, -h], [k, h], [-k, h]] as const) c.lineTo(x + (r() - 0.5) * s * 0.7, y + (r() - 0.5) * s * 0.7); c.fill(); c.strokeStyle = '#8a7355'; c.lineWidth = 1.6; for (const [x, y, q] of [[0, -h, 0], [0, h, 0], [-k, 0, 1], [k, 0, 1]] as const) for (let j = -3; j <= 3; j++) { if (r() < 0.2) continue; const u = (j / 3.4) * (q ? h : k), o = (r() - 0.5) * 5; c.beginPath(); if (q) { c.moveTo(x - 5, u + o); c.lineTo(x + 6, u - o); } else { c.moveTo(u + o, y - 5); c.lineTo(u - o, y + 6); } c.stroke(); } c.restore(); }
+    c.globalCompositeOperation = 'multiply'; for (let i = 0; i < w; i += 4) { c.fillStyle = 'rgba(205,205,205,1)'; c.fillRect(i, 0, 1, w); c.fillRect(0, i, w, 1); }
+  });
+  const holes = paint(N, N, (c, w) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, w); const r = dice(seed + 80); c.fillStyle = '#000';
+    for (const [ox, oy, a] of [[0, 0, 0], [w, 0, Math.PI / 2], [w, w, Math.PI], [0, w, -Math.PI / 2]] as const) { c.save(); c.translate(ox, oy); c.rotate(a); for (let t = 0; t < w;) { const gap = 3 + r() * 3; c.fillRect(t, -4, gap, 13 + r() * 9); t += gap + 5 + r() * 5; if (r() < 0.12) { const l = 8 + r() * 14; c.fillRect(t, -4, l, 9 + r() * 8); t += l; } } c.restore(); } // a knotted fringe with threads missing
+    for (let i = 0; i < 7; i++) { const x = w * (0.1 + r() * 0.8), y = w * (0.1 + r() * 0.8), q = 3 + r() * 5; c.beginPath(); c.ellipse(x, y, q, q * 0.7, r() * 3, 0, 7); c.fill(); }
+  }, false);
+  for (const t of [map, holes]) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(1, 1); }
+  return new THREE.MeshStandardMaterial({ map, alphaMap: holes, alphaTest: 0.5, vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.3, side: THREE.DoubleSide, normalMap: tex('fabric_pattern_05_n', 9, 9) });
+}
+/** A coarse black cord, twice around, lying exactly where the cloth lets it. */
+function cord(cloth: THREE.Mesh, seed: number): THREE.Group {
+  const p = cloth.geometry.attributes.position!; cloth.updateMatrix(); const g = new THREE.Group(), r = dice(seed + 90); const M = 30, tilt = 0.16, cz = 0.030, v = new THREE.Vector3();
+  const rope = paint(64, 64, (c, w) => { c.fillStyle = '#17110e'; c.fillRect(0, 0, w, w); for (let i = -w; i < w; i += 16) { c.strokeStyle = '#5a483a'; c.lineWidth = 5; c.beginPath(); c.moveTo(i, w); c.lineTo(i + w, 0); c.stroke(); c.strokeStyle = '#080504'; c.lineWidth = 3; c.beginPath(); c.moveTo(i + 6, w); c.lineTo(i + 6 + w, 0); c.stroke(); } }); rope.repeat.set(46, 2); const m = new THREE.MeshStandardMaterial({ map: rope, roughness: 1 });
+  for (const [y0, k] of [[1.606, 0], [1.624, 1]] as const) {
+    const far = new Float32Array(M); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(cloth.matrix); const z = v.z - cz; if (Math.abs(v.y - y0 - z * tilt) > 0.013) continue; const a = Math.floor(((Math.atan2(v.x, z) / (Math.PI * 2)) + 1) * M) % M; const d = Math.hypot(v.x, z); if (d < 0.17) far[a] = Math.max(far[a]!, d); }
+    for (let i = 0; i < M; i++) if (!far[i]) far[i] = far[(i + M - 1) % M] || 0.125; const at = (i: number) => (far[(i + M - 1) % M]! + 2 * far[i]! + far[(i + 1) % M]!) / 4;
+    const c = new THREE.CatmullRomCurve3(Array.from({ length: M }, (_, i) => { const a = ((i + 0.5) / M) * Math.PI * 2, d = at(i) + 0.0035, z = Math.cos(a) * d; return new THREE.Vector3(Math.sin(a) * d, y0 + z * tilt + (r() - 0.5) * 0.004, z + cz); }), true); g.add(mesh(new THREE.TubeGeometry(c, 120, 0.0088 - k * 0.0008, 7, true), m));
+  } return g;
 }
 /** Too many teeth, and not all of them from the same mouth. */
 function teeth(kind: Look['face'], face: THREE.Object3D, h: (x: number, y: number) => number, seed: number) {
@@ -92,20 +112,37 @@ function scars(kind: Look['face'], face: THREE.Object3D) {
   if (kind === 'enamel') { const [x, y] = EYES[0]!; stitch(x - 0.022, y + 0.018, x + 0.020, y - 0.018, 0.0345); stitch(x + 0.022, y + 0.017, x - 0.021, y - 0.016, 0.0350); for (let i = 0; i < 5; i++) { const px = 0.046 + i * 0.0065; if (i < 4) stitch(px, -0.018, px - 0.002, -0.042, 0.0318 - i * 0.0012); else stitch(px - 0.028, -0.038, px + 0.002, -0.022, 0.0335); } }
   if (kind === 'brass') { const coin = paint(256, 256, (c, w) => { c.fillStyle = '#a9a18f'; c.fillRect(0, 0, w, w); c.strokeStyle = '#2a241c'; c.lineWidth = 6; for (const r of [118, 104]) { c.beginPath(); c.arc(w / 2, w / 2, r, 0, 7); c.stroke(); } c.fillStyle = '#2a241c'; c.font = '700 120px "Aref Ruqaa"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('٥٠', w / 2, w / 2); grime(c, w, w, 40, 4, '20,14,8', 0.6, 0.1); }); const m = new THREE.MeshStandardMaterial({ map: coin, metalness: 0.6, roughness: 0.4, envMapIntensity: 2.4 }); const g = mesh(new THREE.CylinderGeometry(0.0205, 0.0205, 0.0026, 40).rotateX(Math.PI / 2), [flat(0x8a8270, 0.4, 0.8), m, m], -0.041, 0.021, 0.0335); g.rotation.set(0.04, -0.2, 0.25); face.add(g); }
 }
+/** Hair, or what he has in its place. Most were driven in; some have come through from the other side. */
+function nails(seed: number): THREE.Group {
+  const r = dice(seed + 70); const shank = new THREE.CylinderGeometry(0.0034, 0.0026, 1, 5).translate(0, 0.5, 0), cap = new THREE.CylinderGeometry(0.0098, 0.0082, 0.0044, 8), point = new THREE.CylinderGeometry(0.0004, 0.0044, 1, 5).translate(0, 0.5, 0);
+  const iron = new THREE.MeshStandardMaterial({ roughness: 1 }); const at: { m: THREE.Matrix4; h: THREE.Matrix4 | null; c: THREE.Color }[] = []; const up = new THREE.Vector3(0, 1, 0), N = 190;
+  for (let i = 0; i < N; i++) { const y = 1 - ((i + 0.5) / N) * 1.15, a = i * 2.39996, q = Math.sqrt(1 - y * y); const n = new THREE.Vector3(Math.cos(a) * q, y, Math.sin(a) * q); if (n.z > 0.62) continue; const p = new THREE.Vector3(n.x * 0.104, 1.512 + n.y * 0.144, 0.026 + n.z * 0.122); if (p.y < 1.46) continue;
+    const d = new THREE.Vector3(n.x / 0.106, n.y / 0.146, n.z / 0.124).normalize().add(new THREE.Vector3((r() - 0.5) * 0.5, 0.18 + (r() - 0.5) * 0.4, -0.10 + (r() - 0.5) * 0.4)).normalize(); const out = r() < 0.34; const l = out ? 0.07 + r() * 0.075 : 0.035 + r() * 0.065; const k = new THREE.Quaternion().setFromUnitVectors(up, d); const w = 0.85 + r() * 0.5;
+    const c = new THREE.Color([0x8d7a6a, 0x7a4a34, 0x5a3426, 0xa8927a][Math.floor(r() * 4)]!); at.push({ m: new THREE.Matrix4().compose(p, k, new THREE.Vector3(w, l, w)), h: out ? null : new THREE.Matrix4().compose(p.clone().addScaledVector(d, l), k, new THREE.Vector3(w, 1, w)), c }); }
+  const g = new THREE.Group(); const put = (geo: THREE.BufferGeometry, list: [THREE.Matrix4, THREE.Color][]) => { const im = new THREE.InstancedMesh(geo, iron, list.length); list.forEach(([m, c], i) => { im.setMatrixAt(i, m); im.setColorAt(i, c); }); im.castShadow = im.receiveShadow = true; g.add(im); };
+  put(shank, at.filter((o) => o.h).map((o) => [o.m, o.c])); put(cap, at.filter((o) => o.h).map((o) => [o.h!, o.c])); put(point, at.filter((o) => !o.h).map((o) => [o.m, o.c])); return g;
+}
+/** A thin black tie, pulled loose and left like that. */
+function tie(): THREE.Mesh {
+  const front = (y: number) => { const t = Math.min(1, Math.max(0, (y - 0.75) / 0.55)); return 0.176 * Math.sqrt(Math.max(0, 1 - ((y - 0.88) / 0.52) ** 2)) + t * t * (3 - 2 * t) * 0.05 + 0.009; }; const rows: [number, number, number][] = [[1.262, 0.013, 0.010], [1.236, 0.017, 0.012], [1.228, 0.009, 0.004], [1.16, 0.014, 0], [1.05, 0.020, 0.002], [0.93, 0.026, 0], [0.895, 0.001, 0]];
+  const p: number[] = [], id: number[] = []; rows.forEach(([y, w, o], i) => { const x = 0.010 * Math.sin(i * 1.1), z = front(y) + o; p.push(x - w, y, z - 0.004, x, y, z + 0.004, x + w, y, z - 0.004); if (i) { const a = i * 3 - 3; id.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); const f = g.toNonIndexed(); f.computeVertexNormals(); const m = flat(0x3a100c, 1); m.side = THREE.DoubleSide; return mesh(f, m);
+}
 export interface Person { root: THREE.Group; head: THREE.Group; eyes: THREE.Mesh[]; mouth: THREE.Vector3; hands: THREE.Object3D[]; tick(t: number, dt: number): void }
 let parts: Promise<THREE.Mesh[]> | null = null;
 export async function person(look: Look, seed: number): Promise<Person> {
-  parts ??= Promise.all(['keeper_coat', 'keeper_shirt', 'keeper_scarf', 'keeper_hand'].map(rawMesh));
-  const [coat, shirt, scarf, hand] = (await parts).map((m) => m.clone()) as [THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh];
+  parts ??= Promise.all(['keeper_coat', 'keeper_shirt', 'keeper_neck', 'keeper_hand', 'keeper_cloth', 'keeper_skull', 'keeper_hat', 'keeper_sidara', 'keeper_collar'].map(rawMesh));
+  const [coat, shirt, neck, hand, cloth, skull, hat, sidara, collar] = (await parts).map((m) => m.clone()) as [THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh, THREE.Mesh];
   const root = new THREE.Group(), head = new THREE.Group(), body = new THREE.Group(); root.add(body); body.add(head);
   coat.material = pbr('fabric_pattern_07', 2.2, 2.2, { noMap: true, color: look.coat, vertexColors: true, metal: 0, bump: 1.3, rough: 1, env: 0.35 });
   shirt.material = pbr('fabric_pattern_05', 2.5, 2.5, { noMap: true, color: 0x8f8268, vertexColors: true, metal: 0, bump: 0.7, rough: 1, env: 0.35 });
-  const sm = new THREE.MeshStandardMaterial({ map: clothMap(look.cloth), vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.35, normalMap: tex('fabric_pattern_05_n', 3, 3) }); scarf.material = sm;
   const skin = new THREE.MeshStandardMaterial({ color: 0x9a8a80, vertexColors: true, roughness: 0.62, normalMap: tex('fabric_leather_02_n', 2.2, 2.2), envMapIntensity: 0.5 }); skin.normalScale.set(0.7, 0.7);
-  body.add(coat, shirt); head.add(scarf);
-  // the rope that holds the cloth
-  const rope = paint(256, 32, (c, w, h) => { c.fillStyle = '#0c0a09'; c.fillRect(0, 0, w, h); c.strokeStyle = '#3a332c'; c.lineWidth = 3; for (let i = -h; i < w; i += 8) { c.beginPath(); c.moveTo(i, h); c.lineTo(i + h, 0); c.stroke(); } }); rope.repeat.set(10, 1);
-  for (const [y, k] of [[1.603, 1], [1.625, 0.93]] as const) { const a = mesh(new THREE.TorusGeometry(0.121 * k, 0.0105, 12, 72), new THREE.MeshStandardMaterial({ map: rope, roughness: 0.9 }), 0, y, 0.028); a.rotation.x = Math.PI / 2 - 0.16; a.scale.set(1, 1.14, 1); head.add(a); }
+  neck.material = skull.material = skin; body.add(coat, shirt, neck); const felt = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, normalMap: tex('fabric_pattern_05_n', 3, 3), side: THREE.DoubleSide }); hat.material = sidara.material = felt;
+  const wear = (m: THREE.Mesh, y: number, z: number, rx: number, rz: number) => { const g = new THREE.Group(); g.add(m); g.position.set(0, y, z); g.rotation.set(rx, 0, rz); head.add(g); };
+  if (look.head === 'cloth') { cloth.material = sheet(seed); body.add(cloth, cord(cloth, seed)); } else head.add(skull);
+  if (look.head === 'hat') { wear(hat, 1.627, 0.048, 0.07, -0.06); collar.material = coat.material; body.add(collar); }
+  if (look.head === 'nails') head.add(nails(seed));
+  if (look.head === 'sidara') { wear(sidara, 1.624, 0.040, 0.02, 0.10); body.add(tie()); }
   const h = surface(seed); const face = mesh(trayGeo(h), faceMat(look.face, seed)); face.position.set(0, 1.502, 0.142); face.rotation.set(0.05, 0, seed % 2 ? 0.05 : -0.04); face.scale.set(1.0, 1.12, 1.1); head.add(face); teeth(look.face, face, h, seed);
   scars(look.face, face);
   const void_ = mesh(new THREE.SphereGeometry(0.09, 20, 14), new THREE.MeshBasicMaterial({ color: 0 }), 0, 1.5, 0.05, false); head.add(void_);
@@ -113,12 +150,13 @@ export async function person(look: Look, seed: number): Promise<Person> {
   const ember = paint(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,190,110,1)'); g.addColorStop(0.18, 'rgba(255,96,24,.85)'); g.addColorStop(0.5, 'rgba(120,20,2,.35)'); g.addColorStop(1, 'rgba(60,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); });
   const blind = { copper: -1, brass: 0, tin: 1, enamel: 0 }[look.face];
   const eyes = EYES.filter((_, i) => i !== blind).map(([x, y]) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.022), new THREE.MeshBasicMaterial({ map: ember, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); m.position.set(x * 1.02, y - 0.002, 0.0095); face.add(m); return m; });
+  if (look.face === 'copper') { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.120, 0.075), new THREE.MeshBasicMaterial({ map: ember, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); m.position.set(0, lip(0) + 0.004, h(0, lip(0)) + 0.006); face.add(m); eyes.push(m); } // coals where the tongue was
   const hands = [1, -1].map((s) => { const h = hand.clone(); h.material = skin; const f = new THREE.Group(); f.scale.x = -s; f.add(h); const g = new THREE.Group(); g.add(f); g.position.set(s * 0.2, 0.772, 0.555); g.rotation.y = -s * 0.28; root.add(g); return g; });
   const mouth = new THREE.Vector3(MOUTH[0], 1.502 + MOUTH[1], 0.175);
   const off = seed * 1.7;
   return { root, head, eyes, mouth, hands, tick(t) {
     const b = Math.sin(t * 1.1 + off); body.scale.set(1 + b * 0.004, 1 + b * 0.003, 1 + b * 0.008);
-    head.rotation.set(0, 0, 0); head.rotation.z = Math.sin(t * 0.23 + off) * 0.018; head.rotation.y = Math.sin(t * 0.17 + off * 2) * 0.05;
+    head.rotation.y = Math.sin(t * 0.17 + off * 2) * 0.03;
     const f = 0.75 + 0.25 * Math.sin(t * 5.3 + off) * Math.sin(t * 3.1); for (const e of eyes) (e.material as THREE.MeshBasicMaterial).color.setScalar(f);
   } };
 }

@@ -1,6 +1,7 @@
-// The seated figure: coat, shirt, wrapped scarf and hands. Metres; faces +z; origin on the floor under the seat.
-// node tools/sculpt/keeper.mjs [coat|shirt|scarf|hand]
+// The seated figure: coat, shirt, neck, head cloth and hands. Metres; faces +z; origin on the floor under the seat.
+// node tools/sculpt/keeper.mjs [coat|collar|shirt|neck|skull|hat|sidara|hand|cloth]   (cloth takes half a minute)
 import { cap, clamp, ell, fold, len, mix, noise, sculpt, smax, smin, smooth } from './mesh.mjs';
+import { drape, table } from './cloth.mjs';
 const { atan2, sin, cos, abs, max, min, PI } = Math;
 const cyl = (cx, cz, r, wrap) => { const f = (x, y, z) => [((atan2(x - cx, -(z - cz)) + PI) / (2 * PI)) * wrap, y / (2 * PI * r / wrap)]; f.wrap = wrap; return f; };
 
@@ -32,23 +33,56 @@ function coat(x0, y, z) {
   if (y > 0.62) { d -= 0.009 * smooth(0.036, 0.012, edge) * smooth(0.02, 0.09, z); d = smax(d, -slot, 0.014); }
   return d * 0.75;
 }
-const shirt = (x, y, z) => { const lean = smooth(0.75, 1.3, y) * 0.05; const n = noise(x * 9, y * 9, z * 9); let d = ell(x, y, z - lean, [0, 0.88, 0], [0.13, 0.52, 0.176]); d += 0.0045 * fold(x * 95 + y * 9 + n * 4) * smooth(0.012, 0.03, abs(x)) - 0.003 * smooth(0.018, 0.014, abs(x)); return max(d, -z) * 0.75; };
-
-function scarf(x, y, z) {
-  const n1 = noise(x * 9 + 5, y * 9, z * 9), n2 = noise(x * 26, y * 26, z * 26 + 4); const zc = z - 0.035; const th = atan2(x, zc);
-  const back = smooth(0.4, -0.6, cos(th));
-  // hood
-  let d = ell(x, y, zc, [0, 1.515, 0], [0.138, 0.178, 0.158]);
-  d += 0.0065 * fold(th * 8 + n1 * 2.6 + y * 8) * smooth(1.68, 1.5, y) + 0.0015 * n2;
-  // falls on the shoulders and down the back
-  const r = mix(0.255, 0.115, smooth(1.13, 1.42, y)); const drape = max(len(x * 0.86, zc * 1.12) - r + (0.014 * smooth(1.44, 1.2, y) + 0.003) * fold(th * 11 + n1 * 3 + sin(y * 14) * 0.6), y - 1.5, 1.155 + 0.05 * abs(x) * 4 - 0.12 * back + 0.012 * sin(th * 11) - y);
-  d = smin(d, drape, 0.05);
-  // two thick turns around neck and jaw, thrown over one shoulder
-  for (const [cy, tilt, R, t, tw] of [[1.375, 0.10, 0.118, 0.040, 5], [1.315, -0.14, 0.138, 0.044, 6]]) { const yy = y - cy - x * tilt - zc * 0.12; const q = len(len(x, zc * 1.02) - R, yy); d = smin(d, q - t + 0.0075 * fold(atan2(yy, len(x, zc) - R) * tw + th * 4 + n1 * 2.4), 0.014); }
-  const tail = cap(x, y, z, [-0.10, 1.31, 0.13], [-0.135, 1.03, 0.205], 0.036, 0.055)[0]; d = smin(d, max(tail * 1, abs(z - 0.17 - (1.31 - y) * 0.16) - 0.022) + 0.006 * fold(x * 150 + n1 * 3), 0.02);
-  // opening for the face
-  const face = ell(x, y, z, [0, 1.505, 0.215], [0.104, 0.128, 0.115]); d = smax(d, -face, 0.02);
-  return d * 0.7;
+function shirt(x, y, z) {
+  const lean = smooth(0.75, 1.3, y) * 0.05; const n = noise(x * 9, y * 9, z * 9); let d = ell(x, y, z - lean, [0, 0.88, 0], [0.13, 0.52, 0.176]);
+  d += 0.0045 * fold(x * 95 + y * 9 + n * 4) * smooth(0.012, 0.03, abs(x)) - 0.003 * smooth(0.018, 0.014, abs(x)); d = smax(d, y - 1.262 - 0.10 * abs(x), 0.01);
+  // a stiff collar, open at the throat
+  const c = max(abs(len(x, z - 0.052) - 0.066 - 0.10 * (y - 1.26)) - 0.0042, abs(y - 1.272 + 0.12 * (z - 0.05)) - 0.024 + 0.002 * n, -(abs(x) - 0.010 - 0.35 * max(0, y - 1.262)) * (z > 0.05 ? 1 : -9)); return max(min(d, c), -z) * 0.75;
+}
+/** Too thin and a little too long, with the cords standing out. */
+function neck(x, y, z) {
+  const n = noise(x * 30, y * 30, z * 30); let d = cap(x, y, z, [0, 1.16, 0.035], [0, 1.47, 0.050], 0.046, 0.037)[0]; const s = abs(x);
+  d = smin(d, cap(s, y, z, [0.010, 1.235, 0.096], [0.040, 1.47, 0.048], 0.0065, 0.0105)[0], 0.012); d = smin(d, cap(s, y, z, [0.046, 1.215, 0.070], [0.040, 1.45, 0.040], 0.005, 0.007)[0], 0.012);
+  d = smin(d, ell(x, y, z, [0, 1.345, 0.082], [0.012, 0.019, 0.014]), 0.012); for (let i = 0; i < 6; i++) d = smin(d, len(max(0, s - 0.008), y - 1.262 - i * 0.0115, z - 0.0805) - 0.0042, 0.005);
+  return (d + 0.0010 * n + 0.0012 * fold(y * 420 + n * 2 + z * 60)) * 0.75;
+}
+const neckTint = (x, y, z) => { const k = noise(x * 60, y * 60, z * 60) * 0.10, t = smooth(1.30, 1.44, y); return [0.50 + k, 0.37 + k, 0.29 + k].map((v, i) => mix(v, [0.10, 0.07, 0.06][i], t)); };
+/** What the tray is strapped to: dried leather over bone, with what is left of the ears. */
+function skull(x, y, z) {
+  const n = noise(x * 34, y * 34, z * 34), s = abs(x); let d = ell(x, y, z, [0, 1.512, 0.026], [0.106, 0.146, 0.124]); d = smin(d, ell(x, y, z, [0, 1.435, 0.055], [0.072, 0.060, 0.075]), 0.03);
+  const ear = max(ell(s, y, z, [0.108, 1.497, 0.018], [0.013, 0.034, 0.020]), -ell(s, y, z, [0.121, 1.500, 0.026], [0.009, 0.022, 0.012])); d = smin(d, ear, 0.008);
+  d += 0.0016 * fold(y * 190 + n * 3.5 + z * 20) * smooth(0.10, 0.02, abs(y - 1.60)) + 0.0012 * n; const b = strap(x, y, z); return min(d, max(d - 0.0045, b)) * 0.8;
+}
+const strap = (x, y, z) => min(abs(y - 1.535 - (z - 0.03) * 0.25) - 0.011, max(abs(x) - 0.012, 1.55 - y));
+const skullTint = (x, y, z) => { if (strap(x, y, z) < 0.0008) return [0.13, 0.08, 0.06]; const k = noise(x * 50, y * 50, z * 50) * 0.09 + noise(x * 14, y * 14, z * 14) * 0.08; return [0.36 + k, 0.25 + k, 0.19 + k]; };
+/** An old felt hat, sat on more than once. */
+function hat(x, y, z) {
+  const n = noise(x * 11 + 2, y * 11, z * 11), n2 = noise(x * 40, y * 40, z * 40); const t = clamp(y / 0.10), f = smooth(-0.02, 0.12, z);
+  const wx = mix(0.121, 0.096, t) - 0.020 * f * smooth(0.45, 1, t) * smooth(0.02, 0.09, abs(x)), wz = mix(0.142, 0.118, t); let d = (len(x / wx, z / wz) - 1) * 0.12 + 0.004 * n * t;
+  d = smax(d, y - (0.098 + 0.012 * f - 0.030 * Math.exp(-((x / 0.026) ** 2)) * smooth(-0.13, -0.02, z) + 0.006 * n), 0.022); d = max(d, -y - 0.004);
+  if (y < 0.034 && y > 0.004) d -= 0.0026; // the ribbon
+  const a = atan2(x, z), r = len(x / 0.192, z / 0.218); const by = -0.012 * (x / 0.19) ** 2 - 0.044 * smooth(0.09, 0.22, z) * (1 - (x / 0.26) ** 2) + 0.022 * smooth(-0.12, -0.21, z) + 0.007 * sin(a * 3 + 1) * r + 0.005 * n * r;
+  let brim = max(abs(y - by) - 0.0036, (r - 1 - 0.012 * sin(a * 7) - 0.010 * n2) * 0.21); for (const [q, w, l] of [[-0.95, 0.055, 0.80], [2.2, 0.035, 0.86]]) brim = max(brim, -max(abs(a - q) * 0.2 - w * 0.2 * smooth(l, 1.05, r), (l - r) * 0.2));
+  return (smin(d, brim, 0.012) + 0.0008 * n2) * 0.7;
+}
+const hatTint = (x, y, z) => { const k = noise(x * 16, y * 16, z * 16) * 0.10 + noise(x * 60, y * 60, z * 60) * 0.06, r = len(x / 0.128, z / 0.150); if (y > 0.003 && y < 0.035 && r < 1.12 && r > 0.8) return [0.30 + k, 0.06, 0.045]; return [0.23 + k, 0.165 + k, 0.135 + k].map((v) => v * mix(1, 0.75, smooth(0.9, 1.5, r))); };
+/** The cap of an effendi: soft black felt folded along the middle, higher in front. */
+function sidara(x, y, z) {
+  const n = noise(x * 12, y * 12 + 5, z * 12), n2 = noise(x * 44, y * 44, z * 44); const top = 0.088 + 0.022 * smooth(-0.10, 0.12, z) - 0.014 * Math.exp(-((x / 0.016) ** 2)); const t = clamp(y / 0.105);
+  const w = mix(0.112, 0.024, t ** 1.35), l = mix(0.143, 0.132, t); let d = (len(x / w, z / l) - 1) * w; d = smax(d, y - top, 0.014); d = max(d, -y - 0.006); const flap = 0.044 + 0.016 * smooth(0.05, -0.12, z) - 0.010 * Math.exp(-((x / 0.05) ** 2)) * smooth(0, 0.1, z);
+  if (y < flap) d -= 0.0045; return (d + 0.0025 * fold(y * 60 + z * 24 + n * 4) * smooth(0.5, 0.9, t) + 0.0015 * n + 0.0006 * n2) * 0.6;
+}
+const sidaraTint = (x, y, z) => { const k = noise(x * 18, y * 18, z * 18) * 0.05 + noise(x * 70, y * 70, z * 70) * 0.03, dust = smooth(0.06, 0.11, y) * 0.06; return [0.115 + k + dust, 0.082 + k + dust, 0.072 + k + dust]; };
+/** The coat collar turned up against a cold nobody else feels. */
+function collar(x, y, z) {
+  const n = noise(x * 16, y * 16, z * 16), zc = z - 0.012, th = atan2(x, zc), f = smooth(0.35, 0.95, cos(th)); const h = 1.418 - 0.085 * f + 0.010 * sin(th * 2 + 1), r = 0.108 + 0.30 * (y - 1.31) + 0.075 * smooth(1.35, 1.27, y);
+  const wall = max(abs(len(x, zc * 1.02) - r) * 0.93 - 0.0075, y - h, 1.225 - y) + 0.0024 * n + 0.0015 * fold(th * 9 + n * 2); return smax(wall, z > 0.012 ? 0.074 + 0.55 * max(0, 1.33 - y) - abs(x) : -1, 0.012) * 0.75;
+}
+/** What the cloth lands on. The last one is only air in front of the face: nothing may hang there. */
+function hits() {
+  const body = table((x, y, z) => min(coat(x, y, z), shirt(x, y, z)), [-0.62, 0.55, -0.5], [0.62, 1.46, 0.6], 0.012, 1 / 0.75);
+  return [[(x, y, z) => ell(x, y, z, [0, 1.512, 0.030], [0.116, 0.156, 0.128]), 0.75], [body, 0.35], [(x, y, z) => cap(x, y, z, [0, 1.2, 0.03], [0, 1.45, 0.045], 0.055, 0.05)[0], 0.3],
+    [(x, y, z) => max((len(x / 0.119, (y - 1.502) / 0.133) - 1) * 0.119, abs(z - 0.128) - 0.028), 0.5], [(x, y, z) => max((len(x / 0.103, (y - 1.484) / 0.118) - 1) * 0.103, 0.13 - z), 0.1]];
 }
 
 // one long hand standing on its fingertips; palm down, fingers towards +z, thumb towards +x
@@ -86,8 +120,14 @@ function handTint(x, y, z) {
   let tip = 0; for (const f of FING) tip = max(tip, smooth(0.05, 0.008, len(x - f.j[3][0], y - f.j[3][1], z - f.j[3][2]))); const k = noise(x * 80, y * 80, z * 80) * 0.12;
   const c = [0.50 + k, 0.37 + k, 0.29 + k]; return c.map((v, i) => mix(v, [0.07, 0.055, 0.05][i], tip * 0.85));
 }
+const coatTint = (x, y, z) => { const a = noise(x * 7, y * 7, z * 7), b = noise(x * 26 + 4, y * 26, z * 26), c = noise(x * 70, y * 70, z * 70); const k = 0.80 + 0.20 * a + 0.14 * b + 0.08 * c, s = smooth(0.18, 0.5, noise(x * 11 + 9, y * 9, z * 11)); return [k, k * mix(0.96, 0.70, s), k * mix(0.92, 0.60, s)].map((v) => clamp(v * mix(1, 0.62, s))); };
 const only = process.argv.slice(2); const want = (n) => !only.length || only.includes(n);
-if (want('coat')) await sculpt('keeper_coat', { min: [-0.6, 0.02, -0.32], max: [0.6, 1.42, 0.62], step: 0.0062, sdf: coat, uv: cyl(0, 0.05, 0.3, 4), ratio: 0.12, error: 0.0016, ao: 0.07 });
+if (want('coat')) await sculpt('keeper_coat', { min: [-0.6, 0.02, -0.32], max: [0.6, 1.42, 0.62], step: 0.0062, sdf: coat, uv: cyl(0, 0.05, 0.3, 4), ratio: 0.075, error: 0.0026, ao: 0.07, tint: coatTint });
 if (want('shirt')) await sculpt('keeper_shirt', { min: [-0.22, 0.6, -0.02], max: [0.22, 1.42, 0.28], step: 0.005, sdf: shirt, uv: cyl(0, 0, 0.2, 3), ratio: 0.12, error: 0.003, ao: 0.03 });
-if (want('scarf')) await sculpt('keeper_scarf', { min: [-0.33, 0.96, -0.28], max: [0.33, 1.72, 0.32], step: 0.0038, sdf: scarf, uv: cyl(0, 0.035, 0.16, 3), ratio: 0.14, error: 0.0016, ao: 0.05 });
+if (want('neck')) await sculpt('keeper_neck', { min: [-0.08, 1.15, -0.03], max: [0.08, 1.50, 0.13], step: 0.0026, sdf: neck, uv: (x, y, z) => [(x + z) * 6, y * 6], ratio: 0.14, error: 0.002, ao: 0.012, tint: neckTint });
+if (want('cloth')) await drape('keeper_cloth', { x0: -0.56, x1: 0.94, z0: -0.74, z1: 0.232, y: 1.674, hits: hits(), seconds: 6, seed: 5, band: { t: 1.0, y: 1.612, z: 0.030, rx: 0.106, rz: 0.120, tilt: 0.16 }, pull: [{ at: [0.92, 0.20], r: 0.07, t0: 1.5, t1: 4.3, path: [[0.36, 1.10, 0.40], [0.06, 1.20, 0.36], [-0.20, 1.36, 0.24], [-0.31, 1.42, 0.02], [-0.24, 1.30, -0.24]] }] });
+if (want('collar')) await sculpt('keeper_collar', { min: [-0.25, 1.20, -0.24], max: [0.25, 1.45, 0.26], step: 0.0036, sdf: collar, uv: cyl(0, 0.035, 0.12, 3), ratio: 0.12, error: 0.003, ao: 0.03, tint: coatTint });
+if (want('skull')) await sculpt('keeper_skull', { min: [-0.14, 1.36, -0.12], max: [0.14, 1.68, 0.17], step: 0.0034, sdf: skull, uv: cyl(0, 0.03, 0.12, 3), ratio: 0.12, error: 0.003, ao: 0.012, tint: skullTint });
+if (want('hat')) await sculpt('keeper_hat', { min: [-0.24, -0.05, -0.26], max: [0.24, 0.16, 0.26], step: 0.0031, sdf: hat, uv: cyl(0, 0, 0.12, 3), ratio: 0.10, error: 0.003, ao: 0.03, tint: hatTint });
+if (want('sidara')) await sculpt('keeper_sidara', { min: [-0.14, -0.012, -0.16], max: [0.14, 0.17, 0.16], step: 0.0031, sdf: sidara, uv: cyl(0, 0, 0.12, 3), ratio: 0.12, error: 0.003, ao: 0.02, tint: sidaraTint });
 if (want('hand')) await sculpt('keeper_hand', { min: [-0.08, -0.004, -0.13], max: [0.1, 0.1, 0.225], step: 0.0014, sdf: hand, uv: (x, y, z) => [x * 6, z * 6], ratio: 0.12, error: 0.002, ao: 0.012, tint: handTint });

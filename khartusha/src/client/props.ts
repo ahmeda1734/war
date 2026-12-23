@@ -72,7 +72,7 @@ export function samovar(): THREE.Group {
   for (const s of [-1, 1]) g.add(mesh(tube([[s * 0.128, 0.300, 0], [s * 0.176, 0.318, 0], [s * 0.186, 0.270, 0], [s * 0.140, 0.236, 0]], 0.0062, 40, 10), O), mesh(new THREE.CylinderGeometry(0.0112, 0.0112, 0.045, 16), wood2(), s * 0.185, 0.286, 0));
   g.add(mesh(tube([[0, 0.130, 0.110], [0, 0.128, 0.165], [0, 0.118, 0.186], [0, 0.098, 0.190]], 0.0082, 30, 12), O), mesh(tube([[0, 0.130, 0.160], [0, 0.160, 0.160], [-0.016, 0.172, 0.160], [0.018, 0.172, 0.160]], 0.0042, 24, 8), O));
   // teapot keeping warm on top
-  const pot = new THREE.Group(); const E = new THREE.MeshStandardMaterial({ map: paint(512, 256, (c, w, h) => { c.fillStyle = '#22406a'; c.fillRect(0, 0, w, h); specks(c, w, h, 1600, 5, ['#d8d8d0', '#9ab'], 3); grime(c, w, h, 50, 5, '12,8,5', 0.85, 0.09); }), roughness: 0.3 });
+  const pot = new THREE.Group(); const E = new THREE.MeshStandardMaterial({ map: paint(512, 256, (c, w, h) => { c.fillStyle = '#4a1a12'; c.fillRect(0, 0, w, h); specks(c, w, h, 1600, 5, ['#d8cdb0', '#1c0c08'], 3); grime(c, w, h, 50, 5, '12,8,5', 0.85, 0.09); }), roughness: 0.3 });
   pot.add(mesh(turned([[0, 0], [0.050, 0.001], [0.066, 0.020], [0.062, 0.052], [0.040, 0.078], [0.036, 0.084]], 40, 40), E), mesh(turned([[0.038, 0.083], [0.030, 0.095], [0.008, 0.102], [0.006, 0.108], [0.010, 0.116], [0, 0.122]], 32, 30), E), mesh(tube([[0.056, 0.030, 0], [0.086, 0.046, 0], [0.096, 0.078, 0], [0.112, 0.090, 0]], 0.0090, 24, 12), E), mesh(tube([[-0.056, 0.066, 0], [-0.096, 0.074, 0], [-0.098, 0.034, 0], [-0.060, 0.022, 0]], 0.0052, 30, 8), E)); pot.position.y = 0.450; g.add(pot); return g;
 }
 /** Tawli: the backgammon board left open in the middle of a game. */

@@ -25,7 +25,7 @@ export function noise(x, y, z) {
 /** rounded crest, sharp valley: what cloth does */
 export const fold = (x) => 1 - 2 * Math.sqrt(Math.sin(x * 0.5) ** 2 + 0.03);
 
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS); await MeshoptEncoder.ready; await MeshoptSimplifier.ready; io.registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+export const io = new NodeIO().registerExtensions(ALL_EXTENSIONS); await MeshoptEncoder.ready; await MeshoptSimplifier.ready; io.registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 
 export async function sculpt(name, { min, max, step, sdf, uv, ratio = 0.2, error = 0.002, ao = 0.03, tint }) {
   const t0 = Date.now(); const [nx, ny, nz] = min.map((m, i) => Math.ceil((max[i] - m) / step) + 1);
