@@ -8,8 +8,8 @@ export type Air = 'off' | 'menu' | 'table' | 'hold' | 'grave' | 'won';
 const BEAT = 60 / 140;
 /** The files begin and end with a little of their other end, because every browser cuts an mp3 differently. */
 const PAD = 0.1;
-/** how many beats it is long, and how loud at most: measured, so that all of it together stays near -16 LUFS and leaves the room to the gun */
-const LAYERS = { floor: [64, 0.34], heart: [8, 0.49], ticks: [32, 0.51], low: [64, 0.86], drum: [32, 0.68], glass: [64, 0.20], choir: [64, 0.32], radio: [64, 0.12] } as const;
+/** how many beats it is long, and how loud at most: measured, so that all of it together stays between -16 LUFS (calm) and -13 (fear) and the gun is still far above it */
+const LAYERS = { floor: [64, 0.48], heart: [8, 0.69], ticks: [32, 0.71], low: [64, 1.18], drum: [32, 0.93], glass: [64, 0.28], choir: [64, 0.45], radio: [64, 0.17] } as const;
 type Layer = keyof typeof LAYERS; const ALL = Object.keys(LAYERS) as Layer[];
 const from = (a: number, b: number, x: number) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
@@ -18,13 +18,13 @@ export class Music {
   private c: BaseAudioContext | null = null; private out!: GainNode; private cut!: GainNode; private throat!: BiquadFilterNode; private vol = 1; private asked = false; private ready = false;
   private readonly buf = new Map<Layer, AudioBuffer>(); private live: { n: Layer; s: AudioBufferSourceNode; g: GainNode }[] = []; private air: Air = 'off'; private part = 0; private beat = 0; private rate = 1; private seen = 0; private surge = 0; private soft = 1; private card = { glass: true, low: true, ticks: true, rest: false };
   /** `to`: what comes after it: the ringing ears, and the silence before a shot. */
-  attach(c: BaseAudioContext, to: AudioNode) { this.c = c; this.out = c.createGain(); this.out.gain.value = this.vol; this.cut = c.createGain(); this.throat = c.createBiquadFilter(); this.throat.type = 'lowpass'; this.throat.Q.value = 3; this.throat.frequency.value = 400; this.throat.connect(this.cut); this.cut.connect(this.out).connect(to); this.seen = c.currentTime; return this.load(); }
+  attach(c: BaseAudioContext, to: AudioNode) { this.c = c; this.out = c.createGain(); this.out.gain.value = this.vol; this.cut = c.createGain(); this.throat = c.createBiquadFilter(); this.throat.type = 'lowpass'; this.throat.Q.value = 3; this.throat.frequency.value = 400; this.throat.connect(this.cut); this.cut.connect(this.out).connect(to); this.seen = c.currentTime; this.go(this.air); }
   get volume() { return this.vol; }
   /** 0 is off: then nothing is even downloaded. */
-  set volume(v: number) { this.vol = v; if (!this.c) return; this.out.gain.setTargetAtTime(v, this.c.currentTime, 0.08); if (v > 0) { void this.load(); this.go(this.air); } else this.end(0.3); }
-  private async load() {
-    if (this.asked || this.vol <= 0 || !this.c) return; this.asked = true; const c = this.c; const got = await Promise.all(ALL.map(async (n) => { try { const r = await fetch(urlOf(`music/${n}.mp3`)); if (!r.ok) return false; this.buf.set(n, await c.decodeAudioData(await r.arrayBuffer())); return true; } catch { return false; } }));
-    if (!got.some(Boolean)) { this.asked = false; return; } this.ready = true; this.go(this.air);
+  set volume(v: number) { this.vol = v; if (!this.c) return; this.out.gain.setTargetAtTime(v, this.c.currentTime, 0.08); if (v > 0) { void this.load(this.c); this.go(this.air); } else this.end(0.3); }
+  async load(c: BaseAudioContext) {
+    if (this.asked || this.vol <= 0) return; this.asked = true; await Promise.all(ALL.map(async (n) => { try { const r = await fetch(urlOf(`music/${n}.mp3`)); if (r.ok) this.buf.set(n, await c.decodeAudioData(await r.arrayBuffer())); } catch { /* one layer less */ } }));
+    if (!this.buf.size) { this.asked = false; return; } this.ready = true; this.go(this.air);
   }
   /** Another mood. If the loops stand still they begin again, a little further on than the last time. `sec`: how slowly it comes. */
   go(air: Air, sec = 0.6) {

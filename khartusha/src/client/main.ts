@@ -20,7 +20,7 @@ import { Stage, type Level } from './stage.ts';
 import { Ui, type Sets } from './ui.ts';
 
 const WHY: Record<Why, string> = { full: 'الميز مليان.', none: 'ماكو ميز بهالكود. يمكن خلصت گعدتهم.', version: 'اللعبة تحدّثت. سوّي تحديث للصفحة.', line: 'ماكو خط ويا الگهوة. شوف الانترنت وجرّب مرة ثانية.', kicked: 'گوّموك من الميز.', elsewhere: 'فتحت الميز بصفحة ثانية.' };
-const sets: Sets = { volume: 1, music: 0.8, shake: true, labels: true, quality: 'auto', ...JSON.parse(store.get('kh-sets') ?? '{}') as Partial<Sets> };
+const sets: Sets = { volume: 1, music: 0.8, tune: 0.8, shake: true, labels: true, quality: 'auto', ...JSON.parse(store.get('kh-sets') ?? '{}') as Partial<Sets> };
 const coarse = matchMedia('(pointer: coarse)').matches;
 const stage = new Stage(new URLSearchParams(location.search).has('still')); document.body.prepend(stage.renderer.domElement);
 const sfx = new Sound(); let level: Level = 3;
@@ -28,8 +28,8 @@ const apply = () => { sfx.volume = sets.volume; if (sfx.music.volume !== sets.mu
 const ui = new Ui(sets, apply);
 THREE.DefaultLoadingManager.onProgress = (_u, n, all) => ui.progress(n / Math.max(all, 60));
 await Promise.all([document.fonts.load('700 40px "Aref Ruqaa"', 'شوتكن روليت'), document.fonts.load('500 16px Tajawal', 'گهوة')]);
-await stage.build(); const board = new Board(stage, new Fx(stage), sfx, ui); await board.preload(ITEM_IDS); const play = new Play(stage, board, ui);
-addEventListener('pointerdown', () => void sfx.wake()); addEventListener('keydown', () => void sfx.wake());
+await stage.build(); const board = new Board(stage, new Fx(stage), sfx, ui); await board.preload(ITEM_IDS); const play = new Play(stage, board, ui); ui.nearly();
+for (const e of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(e, () => void sfx.wake()); // a finger only counts when it leaves the glass
 
 let net: Net | null = null; let solo = 0; let last: Lobby | null = null; let name = cleanName(store.get('kh-name') ?? ''); if (!store.get('kh-name')) name = '';
 const link = (code: string) => `${location.origin}${location.pathname}?t=${code}`; const address = (code: string) => OFFLINE || history.replaceState(null, '', code ? `?t=${code}` : location.pathname);
@@ -77,7 +77,7 @@ function practise(foes: number) {
 function choose() { const told = import.meta.env.DEV || OFFLINE ? new URLSearchParams(location.search).get('level') : null; if (told) { level = Number(told) as Level; apply(); return; } if (store.get('kh-slow') || stage.took() > 12) { level = 2; stage.thrift = true; apply(); stage.took(1); } }
 // ?quick=6 (development): everything six times as fast and drawn only when asked, for tools/playtest.mjs
 const quick = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('quick') ?? 0) : 0; tempo.k = quick || 1;
-apply(); if (!quick) { await board.setup(['١', '٢', '٣', '٤'], [0, 1, 2, 3], 0); await board.warm(); if (sets.quality === 'auto') choose(); } const start = new URLSearchParams(location.search).get('t')?.toUpperCase() ?? ''; title(/^[A-Z0-9]{4}$/.test(start) ? start : ''); ui.loaded();
+apply(); void sfx.load(); if (!quick) { await board.setup(['١', '٢', '٣', '٤'], [0, 1, 2, 3], 0); await board.warm(); if (sets.quality === 'auto') choose(); } const start = new URLSearchParams(location.search).get('t')?.toUpperCase() ?? ''; title(/^[A-Z0-9]{4}$/.test(start) ? start : ''); ui.loaded();
 let before = performance.now(), slow = 0, count = 0;
 stage.renderer.setAnimationLoop(() => {
   const t = performance.now(), dt = Math.min(quick ? 1 : 0.1, (t - before) / 1000); const real = t - before; before = t; for (let i = 0; i < (quick || 1); i++) stage.update(dt); play.frame(); if (quick) return; stage.render(dt);

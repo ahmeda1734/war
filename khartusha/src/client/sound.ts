@@ -11,14 +11,21 @@ const NEAR = new Set<SoundName>(['shot', 'shotbig', 'click', 'creak']);
 export class Sound {
   readonly music = new Music();
   private ctx: AudioContext | null = null; private out!: GainNode; private dull!: BiquadFilterNode; private hush!: GainNode; private near!: GainNode; private readonly buf = new Map<string, AudioBuffer>(); private readonly loops = new Map<string, { s: AudioBufferSourceNode; g: GainNode }>(); private vol = Number(store.get('kh-vol') ?? 1); private readonly late = new Map<string, number>();
-  /** Browsers only allow sound after a touch, so this is called on the first one. The promise ends when everything is loaded. */
-  wake(on?: AudioContext): Promise<unknown> {
-    if (this.ctx) { if (this.ctx.state !== 'running') void this.ctx.resume(); return Promise.resolve(); }
+  private bag: Promise<void> | null = null;
+  /** Fetches and unpacks every noise and the music while the loading screen is still up: a weak phone that does it at the first touch stands still when the match begins. Needs no touch. */
+  load(on?: BaseAudioContext): Promise<void> {
+    return this.bag ??= (async () => {
+      const c = on ?? new OfflineAudioContext(2, 1, 48000), one = async (n: SoundName) => { try { const r = await fetch(urlOf(`sfx/${n}.mp3`)); if (r.ok) this.buf.set(n, await c.decodeAudioData(await r.arrayBuffer())); } catch { /* a missing noise must not stop a game */ } };
+      await Promise.all([...NAMES.map(one), this.music.load(c)]); if (!this.buf.size) this.bag = null;
+    })();
+  }
+  /** Browsers only allow sound after a touch, so this is called on every one of them. The promise ends when everything is loaded. */
+  wake(on?: AudioContext): Promise<void> {
+    if (this.ctx) { if (this.ctx.state !== 'running') void this.ctx.resume(); return this.load(); }
     const c = this.ctx = on ?? new AudioContext({ latencyHint: 'interactive' }); this.out = c.createGain(); this.out.gain.value = this.vol; this.dull = c.createBiquadFilter(); this.dull.type = 'lowpass'; this.dull.frequency.value = 20000; const comp = c.createDynamicsCompressor(); comp.threshold.value = -8; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.18; this.hush = c.createGain(); this.near = c.createGain(); this.dull.connect(this.hush).connect(comp); comp.connect(this.out);
     // the gun does not stand in line with the others: nothing holds it down but the end of the scale
-    const wall = c.createDynamicsCompressor(); wall.threshold.value = -2; wall.knee.value = 0; wall.ratio.value = 20; wall.attack.value = 0.001; wall.release.value = 0.12; this.near.connect(this.out); this.out.connect(wall).connect(c.destination); this.room(); const songs = this.music.attach(c, this.dull);
-    const noises = NAMES.map((n) => fetch(urlOf(`sfx/${n}.mp3`)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((b) => c.decodeAudioData(b)).then((b) => { this.buf.set(n, b); }).catch(() => { /* a missing noise must not stop a game */ }));
-    if (!on) document.addEventListener('visibilitychange', () => { if (document.hidden) void c.suspend(); else void c.resume(); }); return Promise.all([songs, ...noises]);
+    const wall = c.createDynamicsCompressor(); wall.threshold.value = -2; wall.knee.value = 0; wall.ratio.value = 20; wall.attack.value = 0.001; wall.release.value = 0.12; this.near.connect(this.out); this.out.connect(wall).connect(c.destination); this.room(); this.music.attach(c, this.dull);
+    if (!on) document.addEventListener('visibilitychange', () => { if (document.hidden) void c.suspend(); else void c.resume(); }); return this.load(on);
   }
   get volume() { return this.vol; }
   set volume(v: number) { this.vol = v; store.set('kh-vol', String(v)); if (this.ctx) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }

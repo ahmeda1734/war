@@ -11,12 +11,18 @@ const el = (id: string, html = '', cls = '', tag = 'div') => { const e = documen
 const on = (e: Element | null, f: () => void) => e?.addEventListener('click', (x) => { x.stopPropagation(); f(); });
 const $ = <T extends Element = HTMLElement>(q: string, from: ParentNode = root) => from.querySelector<T>(q);
 export interface TitleDo { create(name: string): Promise<string | null>; join(name: string, code: string): Promise<string | null>; solo(name: string, foes: number): void }
-export interface Sets { volume: number; /** 0 is off */ music: number; shake: boolean; labels: boolean; quality: 'auto' | 'high' | 'low' }
+export interface Sets { volume: number; /** 0 is off */ music: number; /** how loud it was before it was turned off */ tune: number; shake: boolean; labels: boolean; quality: 'auto' | 'high' | 'low' }
 
+/** Two notes, and the line through them when it is off. */
+const NOTES = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.600 5.200 20.400 3v12.300a3.300 2.600 0 1 1-2.300-2.500V7.600l-7.200 1.350v8.750a3.300 2.600 0 1 1-2.300-2.500z" fill="currentColor"/><path class="x" d="M3.500 3.500l17 17"/></svg>';
 export class Ui implements Hud {
-  private readonly turnBox = el('turn', '<b></b><i><u></u></i><span></span>', 'hide'); private readonly sayBox = el('say'); private readonly bannerBox = el('banner'); private readonly revealBox = el('reveal'); private readonly acts = el('acts', '', 'hide'); private readonly more = el('more', '؟', 'dark', 'button'); private readonly tiedBox = el('tied', 'إيدك مربوطة: يروح عليك الدور الجاي', 'hide'); private readonly bagBox = el('bag'); private readonly line = el('line', '', 'hide');
+  private readonly turnBox = el('turn', '<b></b><i><u></u></i><span></span>', 'hide'); private readonly sayBox = el('say'); private readonly bannerBox = el('banner'); private readonly revealBox = el('reveal'); private readonly acts = el('acts', '', 'hide'); private readonly more = el('more', '؟', 'dark', 'button'); private readonly tune = el('song', NOTES, 'dark', 'button'); private readonly tiedBox = el('tied', 'إيدك مربوطة: يروح عليك الدور الجاي', 'hide'); private readonly bagBox = el('bag'); private readonly line = el('line', '', 'hide');
   private sayT = 0; private banT = 0; private slip: HTMLElement | null = null; private screen: HTMLElement | null = null; readonly aims: { seat: number; e: HTMLElement }[] = []; labels: HTMLElement[] = []; private until = 0; private full = 1; private drops: (() => void)[] = [];
-  constructor(readonly sets: Sets, private readonly saveSets: () => void) { el('tilt', '<b>دير التلفون بالعرض</b><span>الميز ما يوسعه بالطول</span>'); on(this.more, () => this.menu()); this.more.classList.add('hide'); setInterval(() => this.clock(), 200); }
+  constructor(readonly sets: Sets, private readonly saveSets: () => void) { el('tilt', '<b>دير التلفون بالعرض</b><span>الميز ما يوسعه بالطول</span>'); on(this.more, () => this.menu()); this.more.classList.add('hide'); on(this.tune, () => this.song(sets.music <= 0)); this.note(); setInterval(() => this.clock(), 200); }
+
+  /** The music on or off with one touch, from every page. It comes back as loud as it was. */
+  private song(yes: boolean) { const s = this.sets; if (!yes && s.music > 0) s.tune = s.music; s.music = yes ? s.tune || 0.8 : 0; this.saveSets(); this.note(); }
+  private note() { const off = this.sets.music <= 0; this.tune.classList.toggle('mute', off); this.tune.setAttribute('aria-pressed', String(!off)); this.tune.setAttribute('aria-label', off ? 'شغّل الموسيقى' : 'طفّي الموسيقى'); }
 
   // ---- what the table tells -----------------------------------------------------------------------
   say(html: string, sec = 2.4) { this.sayBox.innerHTML = html; this.sayBox.classList.add('on'); clearTimeout(this.sayT); this.sayT = window.setTimeout(() => this.sayBox.classList.remove('on'), sec * 1000); }
@@ -57,7 +63,11 @@ export class Ui implements Hud {
   private show(id: string, html: string): HTMLElement { this.close(); const e = el(id, html, 'screen'); this.screen = e; return e; }
   close() { this.screen?.remove(); this.screen = null; for (const f of this.drops.splice(0)) f(); }
   loaded() { const l = document.getElementById('load'); l?.classList.add('gone'); setTimeout(() => l?.remove(), 900); }
-  progress(k: number) { const u = $('#load u'); if (u) u.style.width = `${4 + k * 96}%`; }
+  /** How many of the files are there, 0 to 1. It never goes back, although new ones are still being asked for. */
+  progress(k: number) { const u = $('#load u'); if (!u || k <= this.far) return; this.far = k; u.style.transform = `scaleX(${0.04 + k * 0.56})`; }
+  private far = 0;
+  /** Now only the shaders are missing. Nobody can count them, and the page stands still meanwhile; the line creeps on by itself. */
+  nearly() { this.far = 1; const u = $('#load u'); if (!u) return; u.style.transition = 'transform 10s cubic-bezier(.12, .55, .35, 1)'; u.style.transform = 'scaleX(.97)'; }
 
   title(name: string, code: string, d: TitleDo) {
     const e = this.show('title', `<h1>شوتكن روليت</h1><p>گهوة مهجورة، شوتكن واحد، والكل يحلف. آخر واحد تبقى شمعته شاعلة يفوز.</p><div class="name"><input class="who" maxlength="14" placeholder="اكتب اسمك" autocomplete="off" spellcheck="false" enterkeyhint="done"></div>
@@ -82,7 +92,7 @@ export class Ui implements Hud {
   onLeave: (() => void) | null = null;
   private menu() {
     const s = this.sets; const yes = (v: boolean) => (v ? 'إي' : 'لا'); const song = () => (s.music > 0 ? 'شغّالة' : 'مطفية'); const q = { auto: 'تلقائي', high: 'عالية', low: 'أخف' }; const e = this.over('sets', `<div class="top"><h2>وگفة</h2><button class="dark back">رجوع للميز</button></div><div class="opt"><b>الصوت</b><input type="range" min="0" max="1" step="0.05" value="${s.volume}" aria-label="الصوت" class="vol"></div><div class="opt"><b>الموسيقى</b><span class="two"><input type="range" min="0" max="1" step="0.05" value="${s.music}" aria-label="الموسيقى" class="mus"><button class="dark song">${song()}</button></span></div><div class="opt"><b>هزّة الكامرة</b><button class="dark shake">${yes(s.shake)}</button></div><div class="opt"><b>شرح يم الأدوات</b><button class="dark labels">${yes(s.labels)}</button></div><div class="opt"><b>جودة الصورة</b><button class="dark quality">${q[s.quality]}</button></div><div class="row"><button class="how">شلون تنلعب؟</button><button class="red leave">اطلع من اللعبة</button></div>`);
-    const save = () => this.saveSets(); on($('.back', e), () => e.remove()); $<HTMLInputElement>('.vol', e)!.addEventListener('input', (x) => { s.volume = Number((x.target as HTMLInputElement).value); save(); }); const mus = $<HTMLInputElement>('.mus', e)!, son = $('.song', e)!; mus.addEventListener('input', () => { s.music = Number(mus.value); son.textContent = song(); save(); }); on(son, () => { s.music = s.music > 0 ? 0 : 0.8; mus.value = String(s.music); son.textContent = song(); save(); }); const flip = (c: string, f: () => string) => { const b = $(c, e)!; on(b, () => { b.textContent = f(); save(); }); }; flip('.shake', () => yes(s.shake = !s.shake)); flip('.labels', () => yes(s.labels = !s.labels)); flip('.quality', () => q[s.quality = s.quality === 'auto' ? 'high' : s.quality === 'high' ? 'low' : 'auto']); on($('.how', e), () => this.help(() => {})); on($('.leave', e), () => { e.remove(); this.onLeave?.(); });
+    const save = () => this.saveSets(); on($('.back', e), () => e.remove()); $<HTMLInputElement>('.vol', e)!.addEventListener('input', (x) => { s.volume = Number((x.target as HTMLInputElement).value); save(); }); const mus = $<HTMLInputElement>('.mus', e)!, son = $('.song', e)!; mus.addEventListener('input', () => { s.music = Number(mus.value); if (s.music > 0) s.tune = s.music; son.textContent = song(); save(); this.note(); }); on(son, () => { this.song(s.music <= 0); mus.value = String(s.music); son.textContent = song(); }); const flip = (c: string, f: () => string) => { const b = $(c, e)!; on(b, () => { b.textContent = f(); save(); }); }; flip('.shake', () => yes(s.shake = !s.shake)); flip('.labels', () => yes(s.labels = !s.labels)); flip('.quality', () => q[s.quality = s.quality === 'auto' ? 'high' : s.quality === 'high' ? 'low' : 'auto']); on($('.how', e), () => this.help(() => {})); on($('.leave', e), () => { e.remove(); this.onLeave?.(); });
   }
   lost(v: boolean) { this.line.innerHTML = 'انقطع الخط… دنرجّعك لكرسيك'; this.line.classList.toggle('hide', !v); }
 }
