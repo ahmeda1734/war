@@ -133,6 +133,10 @@ Names only, for hosts that hide or cut descriptions. Open the one that fits by n
 - **Workflows:** `game-loop`, `prototype-fast`, `game-jam`, `game-docs`, `steam-publish`,
   `itch-publish`
 
+- **From our own shipped games:** `composing-game-music` (original soundtrack),
+  `balancing-strategy-games` (measure and fix overpowered things), `baking-3d-sprites`
+  (detailed 2D art from 3D models), `deploying-web-games-render` (online link and checks)
+
 ## Use what's available
 
 - Open a selected skill from the host's trusted list, using its registered folder or

@@ -3,6 +3,8 @@ services:
   - type: web
     name: rayat
     runtime: node
+    # each game lives in its own folder; commands below run inside it
+    rootDir: rayat
     plan: free
     region: frankfurt
     buildCommand: npm ci --include=dev --no-audit --no-fund && npm run build
@@ -11,13 +13,16 @@ services:
     autoDeployTrigger: commit
     # pictures and music are already made and saved in the repository; a change to notes, tests
     # or the drawing tools does not restart the server in the middle of somebody's match
+    # filter paths are written from the repository root
     buildFilter:
+      paths:
+        - rayat/**
       ignoredPaths:
         - "**/*.md"
-        - docs/**
-        - test/**
-        - tools/bake/**
-        - tools/music/**
+        - rayat/docs/**
+        - rayat/test/**
+        - rayat/tools/bake/**
+        - rayat/tools/music/**
     envVars:
       - key: NODE_VERSION
         value: "22"
