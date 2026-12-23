@@ -38,7 +38,7 @@ export class Board {
   thing(id: ItemId): THREE.Object3D { const o = new THREE.Group(); o.add(this.protos.get(id)!.clone(true)); return this.stage.add(o); }
 
   /** Everything that will ever burn, break or shine is drawn once behind the curtain, so nothing stutters later. */
-  async warm() { const at = V(0, 1.2, -0.6); this.fx.blast(at, V(1), true); this.fx.smash(at); const things = [...this.protos.values()].map((o) => { const c = o.clone(true); c.position.copy(at); return c; }); for (const k of ['live', 'blank'] as const) things.push(shell(k)); this.stage.scene.add(...things); await this.stage.renderer.compileAsync(this.stage.scene, this.stage.camera); this.stage.render(0.016); this.stage.scene.remove(...things); }
+  async warm() { const at = V(0, 1.2, -0.6); this.fx.blast(at, V(1), true); this.fx.smash(at); const things = [...this.protos.values()].map((o) => { const c = o.clone(true); c.position.copy(at); return c; }); for (const k of ['live', 'blank'] as const) things.push(shell(k)); this.stage.scene.add(...things); await this.stage.warm(); this.stage.scene.remove(...things); }
 
   // ---- setting the table --------------------------------------------------------------------------
   async setup(names: string[], looks: number[], you: number) {

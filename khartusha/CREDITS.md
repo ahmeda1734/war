@@ -19,10 +19,10 @@ Everything in `public/sfx` is cut and mixed by `tools/sfx.py` from these recordi
 
 | Recording | By | Used for |
 |---|---|---|
-| [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) (Mossberg) | bart (uploader) | both shots |
+| [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) (Mossberg) | Ben Jaszczak and others | both shots |
 | [Shotgun Reload Sound Effects](https://opengameart.org/content/shotgun-reload-sound-effects) | zer0_sol | shells going in, the pump |
 | [Gun Reload Sounds](https://opengameart.org/content/gun-reload-sounds) | SpringySpringo | the empty click |
 | [2 Gun Reloads](https://opengameart.org/content/2-gun-reloads) | StarNinjas | handling the gun |
-| [Glass Break](https://opengameart.org/content/glass-break) | TinyWorlds (uploader) | tea glasses |
-| [Heartbeat Sounds](https://opengameart.org/content/heartbeat-sounds) | bart (uploader) | the heart |
+| [Glass Break](https://opengameart.org/content/glass-break) | Till Behrend (TinyWorlds) | tea glasses |
+| [Heartbeat Sounds](https://opengameart.org/content/heartbeat-sounds) | bart | the heart |
 | [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx), [75 CC0 breaking, falling and hit SFX](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck | things on the table |

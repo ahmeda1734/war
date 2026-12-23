@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Akhir Khartusha: an original horror table game for 1v1 up to 4 friends, set in an abandoned Baghdadi coffeehouse",
+  "description": "شوتكن روليت: an original horror table game for 1v1 up to 4 friends, set in an abandoned Baghdadi coffeehouse",
   "engines": {
     "node": ">=22"
   },

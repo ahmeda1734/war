@@ -67,6 +67,12 @@ export class Stage {
     this.room.fan.rotation.y = 0.4 + t * 0.12; this.room.tick(t); this.light(); for (const f of this.ticks) f(t, dt); this.trauma = Math.max(0, this.trauma - real * 1.1); this.aim();
   }
   render(dt: number) { this.composer.render(dt); }
+  /** Draws everything once, also what is hidden or behind you, while the loading screen is still up. A shader made later freezes the picture, usually at the first shot. */
+  async warm() {
+    const r = this.renderer, was = new Map<THREE.Object3D, [boolean, boolean]>(); const all = () => this.scene.traverse((o) => { if (!(o as THREE.Light).isLight) { was.set(o, [o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); const back = () => { for (const [o, [v, c]] of was) { o.visible = v; o.frustumCulled = c; } was.clear(); };
+    r.setRenderTarget(this.composer.inputBuffer); const made = r.compileAsync(this.scene, this.camera); r.setRenderTarget(null); await made; // for the picture the composer draws into, not for the screen
+    all(); try { this.render(0.016); } finally { back(); }
+  }
 
   // ---- camera -------------------------------------------------------------------------------------
   /** Glides to a place; the promise ends when it is there. A later call takes over from wherever it is. */

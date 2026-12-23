@@ -25,7 +25,7 @@ const sfx = new Sound(); let level: 0 | 1 | 2 = 2;
 const apply = () => { sfx.volume = sets.volume; stage.shakeScale = sets.shake ? 1 : 0; const q = sets.quality === 'high' ? 2 : sets.quality === 'low' ? 0 : level; stage.quality(q); localStorage.setItem('kh-sets', JSON.stringify(sets)); };
 const ui = new Ui(sets, apply);
 THREE.DefaultLoadingManager.onProgress = (_u, n, all) => ui.progress(n / Math.max(all, 60));
-await Promise.all([document.fonts.load('700 40px "Aref Ruqaa"', 'آخر خرطوشة'), document.fonts.load('500 16px Tajawal', 'گهوة')]);
+await Promise.all([document.fonts.load('700 40px "Aref Ruqaa"', 'شوتكن روليت'), document.fonts.load('500 16px Tajawal', 'گهوة')]);
 await stage.build(); const board = new Board(stage, new Fx(stage), sfx, ui); await board.preload(ITEM_IDS); const play = new Play(stage, board, ui);
 addEventListener('pointerdown', () => sfx.wake()); addEventListener('keydown', () => sfx.wake());
 
@@ -73,7 +73,7 @@ function practise(foes: number) {
 // ---- every frame ------------------------------------------------------------------------------------
 // ?quick=6 (development): everything six times as fast and drawn only when asked, for tools/playtest.mjs
 const quick = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('quick') ?? 0) : 0; tempo.k = quick || 1;
-apply(); const start = new URLSearchParams(location.search).get('t')?.toUpperCase() ?? ''; title(/^[A-Z0-9]{4}$/.test(start) ? start : ''); if (!quick) await board.warm(); ui.loaded();
+apply(); if (!quick) { await board.setup(['١', '٢', '٣', '٤'], [0, 1, 2, 3], 0); await board.warm(); } const start = new URLSearchParams(location.search).get('t')?.toUpperCase() ?? ''; title(/^[A-Z0-9]{4}$/.test(start) ? start : ''); ui.loaded();
 let before = performance.now(), slow = 0, count = 0;
 stage.renderer.setAnimationLoop(() => {
   const t = performance.now(), dt = Math.min(quick ? 1 : 0.1, (t - before) / 1000); const real = t - before; before = t; for (let i = 0; i < (quick || 1); i++) stage.update(dt); play.frame(); if (quick) return; stage.render(dt);

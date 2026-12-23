@@ -1,4 +1,4 @@
-# Khartusha (آخر خرطوشة)
+# Khartusha (the owner named the game «شوتكن روليت» and the gun «الشوتكن»; the folder keeps its first name)
 
 Original horror table game for the browser, landscape, 1v1 up to 4 friends by link (the table is designed for 6 later).
 Setting: an abandoned Baghdadi coffeehouse at night. Interface text is Iraqi Arabic, right to left.
@@ -27,6 +27,8 @@ Render (ask before pushing to `main`).
 - `node tools/probe.mjs hissaw@1.6 "expression"`: numbers instead of pictures.
 - `node tools/playtest.mjs solo 1 40 out` or `online 2 40`: plays by itself in real browsers (`SPEED=14` is faster); `node tools/rejoin.mjs`:
   somebody loses the page and comes back; `node tools/ui.mjs out 4 night`: the words over the picture at phone size.
+- `node tools/warm.mjs`: every shader must be made behind the loading screen (`Stage.warm`), or a phone freezes at the first shot. `WHICH=1` names the late ones.
+
 Not more than two or three of these at once: rendering is in software.
 
 ## Client

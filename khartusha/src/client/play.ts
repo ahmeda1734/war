@@ -48,13 +48,13 @@ export class Play {
       const o = v.oath!, by = esc(v.seats[o.by]!.name); if (o.by === v.you) { ui.whose('ننتظرهم…', 'يا يصدّگوك، يا يگولون چذّاب', true, left, OATH_MS); return; } const ask = me.lives > 0 && !o.trusted.includes(v.you); ui.whose(`${by} حلف`, ask ? 'صادگ لو چذّاب؟' : 'البقية يقررون', ask, left, OATH_MS); if (ask) { this.mode = 'read'; ui.oath(by, o.says, (call) => this.do({ k: call ? 'call' : 'trust' })); } return;
     }
     if (v.turn !== v.you) { ui.whose(`دور ${esc(v.seats[v.turn]!.name)}`, me.lives > 0 ? (me.items.length ? 'المس أي أداة وتقرا شتسوي' : '') : 'إنت متت. تفرّج.', false, left, TURN_MS); return; }
-    ui.whose('دورك', me.items.length ? 'المس أداة لو امسك الشوزن' : 'امسك الشوزن', true, left, TURN_MS); this.base(); void board.home(0.6);
+    ui.whose('دورك', me.items.length ? 'المس أداة لو امسك الشوتكن' : 'امسك الشوتكن', true, left, TURN_MS); this.base(); void board.home(0.6);
   }
   private base() {
-    const v = this.now!.v; this.mode = 'mine'; const know = v.notes[0] ?? null; this.ui.unaim(); this.ui.buttons([{ t: 'امسك الشوزن', cls: 'red', f: () => this.aim() }, { t: 'احلف', ...(v.sworn ? { sub: 'حلفت على هاي الطلقة' } : know ? { sub: 'صدگ لو چذب' } : { sub: 'لازم تعرف الجاية أول' }), cls: v.sworn || !know ? 'off' : 'teal', f: () => { if (v.sworn || !know) { this.ui.say(v.sworn ? 'مرة وحدة تحلف على كل طلقة' : `استعمل <b>${ITEM.eye.name}</b> لو <b>${ITEM.cup.name}</b> حتى تعرف الطلقة، وبعدها احلف`, 3); return; } this.mode = 'read'; this.ui.swear(know, (says) => this.do({ k: 'swear', says }), () => this.base()); } }]);
+    const v = this.now!.v; this.mode = 'mine'; const know = v.notes[0] ?? null; this.ui.unaim(); this.ui.buttons([{ t: 'امسك الشوتكن', cls: 'red', f: () => this.aim() }, { t: 'احلف', ...(v.sworn ? { sub: 'حلفت على هاي الطلقة' } : know ? { sub: 'صدگ لو چذب' } : { sub: 'لازم تعرف الجاية أول' }), cls: v.sworn || !know ? 'off' : 'teal', f: () => { if (v.sworn || !know) { this.ui.say(v.sworn ? 'مرة وحدة تحلف على كل طلقة' : `استعمل <b>${ITEM.eye.name}</b> لو <b>${ITEM.cup.name}</b> حتى تعرف الطلقة، وبعدها احلف`, 3); return; } this.mode = 'read'; this.ui.swear(know, (says) => this.do({ k: 'swear', says }), () => this.base()); } }]);
   }
   private aim() {
-    const v = this.now!.v; this.mode = 'aim'; void this.board.arm(true); this.ui.buttons([{ t: 'رجّع الشوزن', cls: 'dark', f: () => { void this.board.arm(false); this.base(); } }]);
+    const v = this.now!.v; this.mode = 'aim'; void this.board.arm(true); this.ui.buttons([{ t: 'رجّع الشوتكن', cls: 'dark', f: () => { void this.board.arm(false); this.base(); } }]);
     this.ui.aim(v.seats.flatMap((s, i) => (s.lives <= 0 ? [] : [{ seat: i, t: i === v.you ? 'ارمي على نفسك' : `ارمي على ${esc(s.name)}`, ...(i === v.you ? { sub: 'إذا فارغة يبقى الدور إلك', cls: 'dark' } : { cls: 'red', ...(s.hidden ? { sub: 'بالدخان: الرمية تضيع' } : v.hot ? { sub: 'الماسورة مگصوصة: دبل' } : {}) }), f: () => { this.ui.unaim(); this.do({ k: 'shoot', at: i }); } }])));
   }
   /** Why an item cannot be used now, or nothing. */
