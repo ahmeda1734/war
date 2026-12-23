@@ -3,18 +3,20 @@ import * as THREE from 'three';
 import type { Event, ItemId, Kind, View } from '../sim/rules.ts';
 import { pace } from '../shared/pace.ts';
 import type { Fx } from './fx.ts';
-import { CUT, gun as makeGun, shell, shellTray, type Gun } from './gun.ts';
+import { BELLY, CUT, GATE, gun as makeGun, shell, type Gun } from './gun.ts';
 import { LOOKS, SIT, namePlate, person, type Hand, type Person } from './keeper.ts';
 import { boxGeo, coarse, dice, matte, mesh, once, paint, pbr, put, settled } from './kit.ts';
 import { Candles, flame } from './candles.ts';
 import { fuse } from './fuse.ts';
-import { Follow, Lead } from './glide.ts';
+import { Follow, Lead, done } from './glide.ts';
+import { BAR } from './fingers.ts';
 import { SAW, item, narghile } from './props.ts';
 import type { Sound } from './sound.ts';
 import { Held, READY, dirs, palm, turn, upright } from './hands.ts';
 import { ease, type Shot, type Stage, type V3 } from './stage.ts';
-import { DIST, TY, candleSpot, itemSpot, oval, seatAngle } from './table.ts';
+import { DIST, TY, around, candleSpot, itemSpot, oval, seatAngle } from './table.ts';
 import { ITEM, KIND, ORD, ROUND, USED, candles, num } from './text.ts';
+import { HANG, Tray } from './tray.ts';
 
 export interface Hud { say(html: string, sec?: number): void; banner(title: string, sub: string, sec: number): void; reveal(kind: Kind | null, text: string): void; tied(on: boolean): void; hush(on: boolean): void }
 export interface Thing { id: ItemId; o: THREE.Object3D; slot: number }
@@ -31,18 +33,31 @@ const point = (from: THREE.Vector3, to: THREE.Vector3, roll = 0): Pose => { cons
 /** Your eyes when you bend over the table. */
 const OVER: Shot = { p: [0, 1.60, 0.66], t: [0.02, 0.78, -0.10], f: 60 };
 
+/** Where the shells are set down to be counted, by where the one who brings them sits (degrees): behind the gun, clear of names, things and candles. */
+const COUNT: Record<number, [number, number]> = { 180: [-0.12, -0.30], 120: [0.05, -0.33], 240: [-0.10, -0.31], 90: [0.29, -0.382], 270: [-0.25, -0.28] };
+/** Shells in a right hand, seen from it: up to three lie in the fist with their brass out behind the little finger, the next one sticks out under the thumb. */
+const SPARE = [0, 1, 2].map((i) => V(-0.063 + i * 0.004, BAR.y + 0.0215 * Math.cos(i * 2.094 + 0.5), BAR.z + 0.0215 * Math.sin(i * 2.094 + 0.5))), NEXT = V(0.026, BAR.y - 0.020, BAR.z);
+/** The gun is a little larger than it was drawn; shells beside it are measured in metres. */
+const SCALE = 1.08;
+/** The hand that feeds the gun, seen from the gun: its thumb points forward and into the belly, its fingers across it and a little forward, so that the elbow can hang. */
+const FEED = (() => { const tilt = 0.87, turned = 0.42, x = V(Math.cos(tilt) * Math.cos(turned), Math.sin(tilt), Math.cos(tilt) * Math.sin(turned)), f = V(Math.sin(turned), 0, -Math.cos(turned)); return turn(x, f.clone().cross(x)); })();
+/** Where such a hand has to be so that this point of it (seen from the middle of its fist) is there: metres along the gun, out of its belly, and to its side. */
+const fed = (own: THREE.Vector3, x: number, out: number, z = 0) => V(x, -out, z).sub(own.clone().applyQuaternion(FEED));
+/** A shell that lies in the gun, nose to the muzzle. */
+const FLAT = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -Math.PI / 2); const TIP = V(0.112, -0.020, -0.008); const LONG = 0.0966; // the end of a thumb that pushes; a shell in his hand
+
 /** How far a body comes forward when it bends all the way over the table. */
 const FAR = { me: 0.26, other: 0.155 };
 export class Board {
   seats: SeatObj[] = []; readonly gun: Gun; readonly hold = new THREE.Group(); you = 0; n = 2; armed = false; private hot = false; private readonly protos = new Map<ItemId, THREE.Object3D>(); private root = new THREE.Group(); private arrows: THREE.Group | null = null;
   /** the item the player touched, so that very one is used */ prefer: Thing | null = null; private gen = 0; private dirNow: 1 | -1 = 1; private readonly led: Lead; private readonly luck = dice(77);
   /** What happens to the gun inside the hands that hold it: a rattle, a blow against the shoulder, a hop on the wood, and hands that cannot keep still. */
-  private shake = 0; private blow = 0; private hop = 0; private nerve = 0;
+  private shake = 0; private blow = 0; private hop = 0; private nerve = 0; private readonly shove = V(); private readonly tray: Tray; private readonly spare: THREE.Group[];
   constructor(readonly stage: Stage, readonly fx: Fx, readonly sfx: Sound, readonly hud: Hud) {
-    this.gun = makeGun(); this.gun.root.scale.setScalar(1.08); this.hold.add(this.gun.root); this.hold.position.copy(REST.p); this.hold.quaternion.copy(REST.q); stage.add(this.hold); stage.scene.add(this.root); this.led = new Lead(stage, this.hold);
+    this.gun = makeGun(); this.gun.root.scale.setScalar(SCALE); this.hold.add(this.gun.root); this.tray = new Tray(stage); this.spare = Array.from({ length: 4 }, () => { const o = fuse(shell('dark')); o.visible = false; return stage.add(o); }); this.hold.position.copy(REST.p); this.hold.quaternion.copy(REST.q); stage.add(this.hold); stage.scene.add(this.root); this.led = new Lead(stage, this.hold);
     stage.ticks.add((t, dt) => {
       this.beat(dt); const m = sfx.music; m.tick(); stage.grade.throb = Math.max(stage.pulse * this.scared, m.throb * Math.max(0, m.danger - 0.3) * 0.8); this.shake = Math.max(0, this.shake - dt * 1.6); const k = this.shake, n = this.nerve * stage.shakeScale, g = this.gun.root; const w = (a: number, b: number) => Math.sin(t * a + b) * 0.6 + Math.sin(t * a * 1.73 + b * 2.1) * 0.4;
-      g.position.set(0, this.hop, 0).applyQuaternion(Q.copy(this.hold.quaternion).invert()); g.position.x -= 0.13 * this.blow; g.position.y += Math.sin(t * 57) * 0.004 * k + w(39, 1) * 0.0022 * n; g.position.z += Math.sin(t * 71) * 0.004 * k + w(46, 2) * 0.0022 * n; g.rotation.set(w(33, 5) * 0.010 * n, w(37, 3) * 0.007 * n, (this.hot ? 0.62 : 0.40) * this.blow + w(43, 4) * 0.008 * n);
+      g.position.set(0, this.hop, 0).applyQuaternion(Q.copy(this.hold.quaternion).invert()).add(this.shove); g.position.x -= 0.13 * this.blow; g.position.y += Math.sin(t * 57) * 0.004 * k + w(39, 1) * 0.0022 * n; g.position.z += Math.sin(t * 71) * 0.004 * k + w(46, 2) * 0.0022 * n; g.rotation.set(w(33, 5) * 0.010 * n, w(37, 3) * 0.007 * n, (this.hot ? 0.62 : 0.40) * this.blow + w(43, 4) * 0.008 * n);
       let lit = 0, all = 0; for (const s of this.seats) { const l = s.slide; s.p.root.position.copy(this.chair(s)).addScaledVector(dirs(s.a).away, (s.me ? FAR.me : FAR.other) * l.k.step(dt, l.to, l.w)); if (s.p.root.visible) { if (s.me) this.aside(s, dt); s.p.tick(t, dt); } if (!s.me) { lit += s.candles.alight; all += s.candles.max; } } stage.candle = all ? lit / all : 0;
     });
   }
@@ -56,7 +71,7 @@ export class Board {
   thing(id: ItemId): THREE.Object3D { const o = new THREE.Group(); o.add(this.protos.get(id)!.clone(true)); return this.stage.add(o); }
 
   /** Everything that will ever burn, break or shine is drawn once behind the curtain, so nothing stutters later. */
-  async warm() { const at = V(0, 1.2, -0.6); this.fx.blast(at, V(1), true); this.fx.bleed(at, V(1), true); const things = [...this.protos.values()].map((o) => { const c = o.clone(true); c.position.copy(at); return c; }); for (const k of ['live', 'blank'] as const) things.push(shell(k)); for (const [i] of LOOKS.entries()) { const p = await this.body(i, false); if (!p.root.parent) things.push(p.root); } await settled(); this.stage.scene.add(...things); await this.stage.warm(); this.stage.scene.remove(...things); for (let i = 0; i < 40; i++) this.stage.update(0.05); }
+  async warm() { const at = V(0, 1.2, -0.6); this.fx.blast(at, V(1), true); this.fx.bleed(at, V(1), true); const things = [...this.protos.values()].map((o) => { const c = o.clone(true); c.position.copy(at); return c; }); for (const k of ['live', 'blank', 'dark'] as const) things.push(shell(k)); for (const [i] of LOOKS.entries()) { const p = await this.body(i, false); if (!p.root.parent) things.push(p.root); } await settled(); this.stage.scene.add(...things); await this.stage.warm(); this.stage.scene.remove(...things); for (let i = 0; i < 40; i++) this.stage.update(0.05); }
 
   // ---- setting the table --------------------------------------------------------------------------
   async setup(names: string[], looks: number[], you: number) {
@@ -77,7 +92,7 @@ export class Board {
   private body(look: number, me: boolean) { const k = `${look}${me ? 'me' : ''}`; let p = this.bodies.get(k); if (!p) { p = person(LOOKS[look]!, look * 3 + 1, me); this.bodies.set(k, p); } return p; }
   private fresh(p: Person, me: boolean) { p.root.visible = true; p.face.visible = true; Object.assign(p.pose, SIT(), me ? {} : { lean: 0.13 }); Object.assign(p.now, p.pose); p.speed = 5; p.soak(0); p.hands.L.rest(0); p.hands.R.rest(0); }
   private keep(o: THREE.Object3D) { this.stage.add(o); this.root.add(o); }
-  clear() { this.quiet(); for (const s of this.seats) { if (s.dead) this.revive(s); s.candles.stop(); s.smoke?.(); for (const t of s.items) this.stage.scene.remove(t.o); if (s.beads) this.stage.scene.remove(s.beads); s.plate.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | THREE.Material[] | undefined; if (Array.isArray(m)) for (const q of new Set(m)) { (q as THREE.MeshStandardMaterial).map?.dispose(); q.dispose(); } }); } this.seats = []; this.root.clear(); this.arrows = null; this.lay(0); this.hot = false; this.gun.saw(false); this.armed = false; this.holder = null; this.held?.release(); this.held = null; }
+  clear() { this.quiet(); for (const s of this.seats) { if (s.dead) this.revive(s); s.candles.stop(); s.smoke?.(); for (const t of s.items) this.stage.scene.remove(t.o); if (s.beads) this.stage.scene.remove(s.beads); s.plate.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | THREE.Material[] | undefined; if (Array.isArray(m)) for (const q of new Set(m)) { (q as THREE.MeshStandardMaterial).map?.dispose(); q.dispose(); } }); } this.seats = []; this.root.clear(); this.arrows = null; this.lay(0); this.hot = false; this.gun.saw(false); this.armed = false; this.holder = null; this.held?.release(); this.held = null; this.tray.root.visible = false; for (const o of this.spare) { this.stage.scene.add(o); o.visible = false; } this.gun.lid.rotation.z = 0; this.shove.set(0, 0, 0); }
   private spot(o: THREE.Object3D, a: number, x: number, z: number, turn: number, s: number) { if (this.n > 2) z += 0.82 * (oval(this.n)[0] - 1) * Math.abs(Math.sin(a)); o.position.copy(V(x, TY + 0.001, z).applyAxisAngle(Y, a)); o.rotation.set(0, a + turn, 0); o.scale.setScalar(s); }
   /** Which way the turn goes, painted on the wood. */
   private dirMark(): THREE.Group { const t = paint(1024, 1024, (c, w) => { c.clearRect(0, 0, w, w); c.translate(w / 2, w / 2); c.strokeStyle = c.fillStyle = 'rgba(214,190,140,.8)'; c.lineWidth = 9; for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * Math.PI / 2 + 0.5); c.beginPath(); c.arc(0, 0, w * 0.47, 0.1, 0.62); c.stroke(); const a = 0.1, x = Math.cos(a) * w * 0.47, y = Math.sin(a) * w * 0.47; c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(-24, 14); c.lineTo(2, -34); c.lineTo(24, 16); c.fill(); c.restore(); } }); const g = new THREE.Group(); const m = mesh(new THREE.PlaneGeometry(0.86, 0.86).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 1, side: THREE.DoubleSide }), 0, TY + 0.0016, 0, false); g.add(m); return g; }
@@ -223,22 +238,50 @@ export class Board {
     this.hud.banner(ROUND[r] ?? 'راوند', on ? candles(lives) : `انطفت الكهرباء · ${candles(lives)}`, 2.6); this.sfx.play('round'); this.sfx.music.go('table', 1.4);
     for (let i = 0; i < lives; i++) { for (const s of this.seats) { s.candles.light(i); s.lives = i + 1; } this.sfx.play('flame', undefined, 0.8, 0.9 + i * 0.07); await st.wait(0.30); } await st.wait(1.0);
   }
+  /** Who brings the shells: the one across from you, if nobody tied his hands. */
+  private loader() { return this.seats.filter((q) => !q.me && !q.dead).sort((p, q) => (Number(!!p.beads) - Number(!!q.beads)) * 4 + Math.cos(p.a) - Math.cos(q.a))[0]; }
   private async load(live: number, blank: number) {
-    const st = this.stage; this.hot = false; this.gun.saw(false); const n = live + blank; const kinds: Kind[] = [...Array<Kind>(live).fill('live'), ...Array<Kind>(blank).fill('blank')]; const tray = st.add(shellTray(kinds)); tray.scale.setScalar(1.25); const y = TY + 0.002; st.gloom = 0.8;
-    // they lie there for as long as it takes to count them once; nobody says a number
-    void st.go({ p: [0, 1.40, 0.86], t: [0, 0.80, 0.04], f: 46 }, 1.0); this.sfx.play('slide'); const who = this.seats.filter((q) => !q.me && !q.dead).sort((p, q) => Math.cos(p.a) - Math.cos(q.a))[0]; if (who) this.sit(who, { lean: 0.20, nod: 0.26 }, 2.5); await st.tween(0.9, (k) => tray.position.set(-0.95 * (1 - k), y, 0.20 - 0.02 * k), ease.out); await st.wait(1.6 + n * 0.22); if (!who) { st.scene.remove(tray); return; }
-    // his right hand sweeps them together from one end to the other and shuts; from here on nobody sees them
-    const shells = tray.children.slice(-n), d = dirs(who.a), { L, R } = who.p.hands; st.gloom = 0.9; this.lunge(who, 1, 0.8); const end = 0.030 + n * 0.030, over = (k: number) => tray.position.clone().addScaledVector(d.right, -end + 2 * end * k).add(V(0, 0.056, 0)); const g = new THREE.Object3D(); st.scene.add(g); g.position.copy(over(0)); g.quaternion.copy(palm(d, -1)); const led = new Lead(st, g); R.firm = 1.15; R.take(g, 0.8); void st.go({ p: [Math.sin(who.a) * 0.15, 1.54, 1.08], t: [Math.sin(who.a) * 0.45, 1.00, Math.cos(who.a) * 0.42], f: 48 }, 1.5); await st.wait(0.82);
-    void led.go(over(1), palm(d, -1, 0, 0.25), 0.62); let left = [...shells]; await st.tween(0.62, () => { const at = g.position.clone().sub(tray.position).dot(d.right); left = left.filter((q) => { if (q.position.clone().multiplyScalar(1.25).dot(d.right) > at) return true; tray.remove(q); this.sfx.play('shell', g.position, 0.35, 1.1); return false; }); }, ease.line); for (const q of left) tray.remove(q); R.firm = 2; await st.wait(0.16);
-    // he weighs them in his fist, looks at you, and takes the gun
-    const side = palm(d, -1, 0.5), chest = this.from(who, -0.24, 1.08, 0.50, 0.2), wood = this.from(who, -0.33, TY + 0.055, 0.60, 1); this.lunge(who, 0.2, 0.7); void st.tween(0.7, (k) => { tray.position.x = 1.5 * k; }, ease.in).then(() => st.scene.remove(tray)); await led.go(chest, side, 0.62, 0.03); this.sfx.play('rattle', chest, 0.8); who.p.pose.nod = -0.06; who.p.pose.glow = 1.7; await st.tween(0.46, (k) => { g.position.y = chest.y + Math.sin(k * Math.PI * 6) * 0.012 * (1 - k); }, ease.line);
-    this.lunge(who, 1, 0.55); void led.go(wood, palm(d, -1, 0, 0.25), 0.5, 0.02).then(() => this.sfx.play('put', wood, 0.35)); this.move(who, [L, this.muzzleRight(who) ? this.gun.grip.tableL : this.gun.grip.pump, 0, 0.55]); await st.wait(0.60); this.holder = who; this.sfx.play('lift'); this.lunge(who, 0.12, 0.85); this.move(who, [L, this.gun.grip.L, 0.12, 0.5]);
-    const hold: Pose = { p: this.from(who, -0.13, 1.06, 0.45, 0.12), q: new THREE.Quaternion().setFromAxisAngle(Y, who.a + Math.PI + 0.22).multiply(new THREE.Quaternion().setFromAxisAngle(V(1), 0.30)) }; void led.go(this.from(who, -0.25, 0.98, 0.40, 0.12), side, 0.8); await this.gunTo(hold, 0.85, 0.05); who.p.pose.nod = 0.34; this.gun.port.updateWorldMatrix(true, false); const port = this.gun.port.getWorldPosition(V());
-    // one by one: out of the palm, against the spring, and the click when it stays
-    const into = port.clone().addScaledVector(d.right, 0.02).add(V(0, -0.045, 0)).addScaledVector(d.away, 0.035), out = into.clone().addScaledVector(d.right, 0.062).add(V(0, -0.050, 0)), one = n > 5 ? 0.50 : 0.60;
-    for (let i = 0; i < n; i++) { if (i % 3 === 1) { who.p.pose.nod = -0.04; who.p.pose.glow = 2.1; } else { who.p.pose.nod = 0.34; who.p.pose.glow = 1.2; } await led.go(into, side, one * 0.46, 0, 0.55); this.hum(0.55); this.hop = 0.004; void st.tween(0.16, (k) => { this.hop = 0.004 * (1 - k); }); this.sfx.play('insert', undefined, 0.85, 0.94 + i * 0.015); await led.go(out, side, one * 0.54, -0.012); }
-    this.move(who, [R, this.gun.grip.R, 0, 0.45]); who.p.pose.nod = -0.08; who.p.pose.glow = 1.8; await st.wait(0.46); led.stop(); st.scene.remove(g); await this.rack(0.6); st.gloom = 1; void this.home(1.0); await this.down(who, 0.8);
+    const st = this.stage, n = live + blank, who = this.loader(), gen = this.gen, gone = () => gen !== this.gen; this.hot = false; this.gun.saw(false); st.gloom = 0.8; if (!who) return;
+    const { L, R } = who.p.hands, K = this.gun.grip, G = this.gun.root, lid = this.gun.lid, tray = this.tray, e = this.end(who), T = e < 0 ? L : R, d = dirs(who.a);
+    // up beside his chair, over his candles and down behind the gun, hanging from one fist
+    const [sx, sz] = COUNT[Math.round((who.a * 180) / Math.PI)] ?? COUNT[180]!, set = V(sx, TY + 0.0015 + HANG, sz), f = (x: number, y: number, z: number) => this.from(who, T.side * x, y, z), near: Shot = { p: [sx * 0.6, 1.36, sz + 0.64], t: [sx, 0.815, sz + 0.01], f: 40 };
+    const way = new THREE.CatmullRomCurve3([f(0.47, 0.50, 0.10), f(0.54, 0.92, 0.17), f(0.50, 1.30, 0.36), set.clone().lerp(f(0.50, 0, 0.36), 0.30).setY(1.24), set], false, 'centripetal'), along = (k: number) => { way.getPointAt(Math.min(1, Math.max(0, k)), tray.g.position); };
+    tray.show(live, blank, Math.atan2(near.p[0] - sx, near.p[2] - sz)); along(0); tray.g.quaternion.copy(palm(d, T.side, 0, 0.25)); who.moves++; T.firm = 2.3; T.take(tray.g, 0.50); void st.go({ p: [sx * 0.3, 1.66, 1.00], t: [sx * 0.6, 0.95, sz], f: 52 }, 0.8); await st.wait(0.50); if (gone()) return;
+    tray.root.visible = true; this.sfx.play('rattle', tray.g.position, 0.4, 0.8); this.lunge(who, 0.8, 1.2); void st.wait(0.40).then(() => { if (!gone()) void st.go(near, 1.2); }); await st.tween(1.25, along, done); if (gone()) return; tray.land(); this.sfx.play('put', set, 0.5); this.sfx.play('clink', set, 0.6, 0.8); who.candles.gust = 0.3;
+    // it stands there for as long as it takes to count them once; nobody says a number
+    who.p.pose.nod = 0.10; await st.wait(0.8 + n * 0.11); who.p.pose.nod = -0.22; who.p.pose.glow = 1.7; await st.wait(0.8 + n * 0.11); if (gone()) return;
+    // it goes back the way it came, and meanwhile his other hand has the gun: from here on nobody sees a shell again
+    st.gloom = 0.5; tray.lift(); this.sfx.play('rattle', set, 0.4, 0.9); this.lunge(who, 1, 0.5); const cleared = st.tween(1.0, (k) => along(1 - k), done).then(() => { if (!gone()) { tray.root.visible = false; T.firm = 2; } });
+    const [first, at] = e < 0 ? [R, K.tableR] : [L, e ? K.tableL : K.pump]; await st.wait(0.24); if (gone()) return; first.take(at, 0.55); await st.wait(0.57); if (gone()) return; this.holder = who; this.sfx.play('lift', this.hold.position);
+    // up in front of his chest, muzzle to his left, and it rolls over until its belly looks up at you
+    const pose = this.feeding(who); void this.gunTo(pose, 0.9, 0.05); this.lunge(who, 0.12, 0.9); void st.go(this.gate(pose), 1.3); await cleared; if (gone()) return;
+    // the other hand comes to it before the first one lets go
+    L.firm = 1.6; if (e < 0) { L.take(K.load, 0.45); await st.wait(0.47); } else { R.take(K.stock, 0.42); await st.wait(0.44); if (gone()) return; L.take(K.load, 0.36); await st.wait(0.38); } if (gone()) return;
+    // everything from here on is measured from the gun: `X` along it, `D` out of its belly
+    G.updateWorldMatrix(true, false); const inv = G.getWorldQuaternion(new THREE.Quaternion()).invert(), g = new THREE.Object3D(), led = new Lead(st, g), on = (x: number, out: number) => V(x / SCALE, -out / SCALE); G.add(g);
+    const lean = V(1).applyQuaternion(FEED), B = fed(NEXT.clone().sub(BAR), 0.0579, 0.108, -LONG * lean.z).divideScalar(SCALE), A = B.clone().add(on(-0.022, 0.056)), D = fed(TIP, 0.127, 0.045).divideScalar(SCALE), wA = G.localToWorld(A.clone()), wLap = this.from(who, -0.25, 0.55, 0.21, 0.12), lap = G.worldToLocal(wLap.clone()), lapQ = inv.clone().multiply(upright(d, -1, 0.2)); const bow = (a: THREE.Vector3, b: THREE.Vector3) => around(a, b)?.applyQuaternion(inv).divideScalar(SCALE) ?? 0.02;
+    led.jump(lap, lapQ); R.take(g, 0.42); await st.wait(0.44); const one = n > 5 ? 0.86 : 1;
+    for (let i = 0; i < n && !gone();) {
+      // a handful out of his lap, where he mixed them
+      const hand = Math.min(4, n - i), own = this.spare.slice(0, hand); own.forEach((o, k) => { R.root.add(o); o.visible = true; o.scale.setScalar(1.05); o.rotation.set(0, 0, -Math.PI / 2); o.position.copy(SPARE[k] ?? SPARE[0]!); }); if (i === 0) { this.sfx.play('rattle', wLap, 0.9); await st.tween(0.34, (k) => { g.position.y = lap.y + Math.sin(k * Math.PI * 5) * 0.012 * (1 - k); }, ease.line); led.jump(lap, lapQ); } else this.sfx.play('rattle', wLap, 0.5, 1.15);
+      const slide = (o: THREE.Object3D, sec: number) => { const a = o.position.clone(); void st.tween(sec, (k) => { if (o.parent === R.root) o.position.lerpVectors(a, NEXT, k); }); }; void st.wait(0.30).then(() => slide(own[hand - 1]!, 0.18)); await led.go(A, FEED, 0.50, bow(wLap, wA));
+      for (let j = hand - 1; j >= 0 && !gone(); j--, i++) {
+        const sh = own[j]!; if (i % 3 === 1) { who.p.pose.nod = -0.04; who.p.pose.glow = 2.1; } else { who.p.pose.nod = 0.36; who.p.pose.glow = 1.2; }
+        // the nose goes in under the lid; the thumb lays it flat and pushes it home, until the catch behind it clicks
+        void st.tween(0.20 * one, (k) => { lid.rotation.z = 0.30 * Math.max(0, k * 2 - 1); }, ease.line); await led.go(B, FEED, 0.20 * one, 0, 0.35); G.attach(sh); const p0 = sh.position.clone(), q0 = sh.quaternion.clone(); void led.go(D, FEED, 0.30 * one, 0, 0.2);
+        await st.tween(0.30 * one, (k) => { const u = ease.io(Math.min(1, k / 0.55)), w = Math.max(0, (k - 0.45) / 0.55) ** 1.4; sh.position.copy(p0).lerp(on(0.0590, 0.0300), u); sh.position.x += (0.140 - 0.0590) / SCALE * w; sh.quaternion.slerpQuaternions(q0, FLAT, u); lid.rotation.z = 0.30 + 0.30 * u; R.push = Math.min(1, k * 1.7); this.shove.set(0.006, 0.004, 0).multiplyScalar(w); }, ease.line);
+        this.sfx.play('insert', undefined, 0.85, 0.94 + i * 0.015); this.hum(0.45); sh.visible = false; void st.tween(0.16, (k) => { this.shove.set(0.006, 0.004, 0).multiplyScalar(1 - k); }); void st.tween(0.18 * one, (k) => { R.push = 1 - k; }); void st.wait(0.09 * one).then(() => st.tween(0.16, (k) => { lid.rotation.z = 0.60 * (1 - k) * (1 - k) * Math.abs(Math.cos(k * 7)); }, ease.line)); if (j > 0) { slide(own[j - 1]!, 0.20 * one); await led.go(A, FEED, 0.26 * one); }
+      }
+      if (i < n) await led.go(lap, lapQ, 0.44, bow(wA, wLap));
+    }
+    led.stop(); if (gone()) { G.remove(g); return; }
+    // the first of them goes up in front of the hammer, and he lays it back
+    R.take(K.stock, 0.44); this.sit(who, { lean: 0.13 + 0.06, nod: -0.08, glow: 1.8 }, 4); await st.wait(0.46); G.remove(g); if (gone()) return; await this.rack(0.6); if (gone()) return; st.gloom = 1; void this.home(1.0); await this.down(who, 0.8, true); L.firm = 2;
   }
+  /** How somebody holds the gun to feed it. */
+  private feeding(s: SeatObj): Pose { const yaw = 0.20, up = 0.11, x = V(Math.cos(yaw) * Math.cos(up), Math.sin(up), Math.sin(yaw) * Math.cos(up)), y = V(0, -Math.cos(BELLY), -Math.sin(BELLY)); y.addScaledVector(x, -y.dot(x)).normalize(); return { p: this.from(s, -0.13, 1.03, 0.47, 0.12), q: new THREE.Quaternion().setFromAxisAngle(Y, s.a + Math.PI).multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)))) }; }
+  /** Close enough to see the shells go in, far enough to see his face. */
+  private gate(at: Pose): Shot { const c = V((GATE.a + GATE.b) / 2, GATE.y).multiplyScalar(SCALE).applyQuaternion(at.q).add(at.p), u = V(0, 0, 1.0).sub(c).setY(0).normalize(); return { p: [c.x + u.x * 0.80, c.y + 0.66, c.z + u.z * 0.80], t: [c.x, c.y + 0.115, c.z - 0.10], f: 42 }; }
 
   // ---- items --------------------------------------------------------------------------------------
 /** The thing somebody is using, while it is in his hand. */

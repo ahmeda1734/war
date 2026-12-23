@@ -8,7 +8,7 @@ import { TR, TY, buildTable, oval, rim } from './table.ts';
 import { fuse } from './fuse.ts';
 import { Run } from './glide.ts';
 
-export type V3 = [number, number, number]; export type Level = 0 | 1 | 2 | 3;
+export type V3 = [number, number, number]; export type Level = 1 | 2 | 3;
 export interface Shot { p: V3; t: V3; f: number; roll?: number }
 export const ease = { io: (k: number) => k * k * (3 - 2 * k), out: (k: number) => 1 - (1 - k) ** 3, in: (k: number) => k * k * k, line: (k: number) => k, back: (k: number) => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2 };
 interface Tween { t: number; d: number; f: (k: number) => void; e: (k: number) => number; done: () => void }
@@ -45,8 +45,8 @@ export class Stage {
   /** Something new on the stage: takes its shine off first. */
   add<T extends THREE.Object3D>(o: T): T { matte(o); this.scene.add(o); return o; }
   resize() { const r = this.renderer; r.setPixelRatio(pixelRatio()); this.camera.aspect = innerWidth / innerHeight; r.setSize(innerWidth, innerHeight); this.composer.setSize(innerWidth, innerHeight); this.aim(); }
-  /** 3 everything, 2 without the soft shadows in corners, 1 also with fewer lines, 0 for a phone that is still too slow */
-  quality(q: Level) { if (q === this.level) return; this.level = q; this.ao.enabled = q > 2; LINES.now = Number(new URLSearchParams(location.search).get('lines')) || [320, 400, 540, 540][q]!; const s = q > 1 ? 2048 : 1024; if (this.key.shadow.mapSize.x !== s) { this.key.shadow.mapSize.set(s, s); this.key.shadow.map?.dispose(); this.key.shadow.map = null; } this.resize(); }
+  /** Lines and colours are the same on every machine: that is the look of this game, and the owner does not want it spared for old phones. 3 everything; 2 the same picture for less work (the soft shadows in corners are worked out at half the width: nobody can tell); 1 without them, only for somebody who asks for it */
+  quality(q: Level) { if (q === this.level) return; this.level = q; this.ao.enabled = q > 1; this.ao.configuration.halfRes = q < 3; const s = q > 1 ? 2048 : 1024; if (this.key.shadow.mapSize.x !== s) { this.key.shadow.mapSize.set(s, s); this.key.shadow.map?.dispose(); this.key.shadow.map = null; } this.resize(); }
 
   // ---- light: 0 the lamp is on, 1 the power is cut ------------------------------------------------
   power(on: boolean) { this.night = on ? 0 : 1; this.room.power(on); this.grade.mood(on ? MOODS.ink! : MOODS.night!); this.light(); }
@@ -69,8 +69,9 @@ export class Stage {
     this.room.fan.rotation.y = 0.4 + t * 0.12; this.room.tick(t); this.light(); for (const f of this.before) f(t, dt); for (const f of this.ticks) f(t, dt); this.eye.step(dt); this.trauma = Math.max(0, this.trauma - real * 1.1); this.fear += (this.tremble - this.fear) * (1 - Math.exp(-real * (this.tremble < this.fear ? 30 : 3))); this.pulse *= Math.exp(-real * 6); this.aim();
   }
   /** Shadows are drawn once for a picture, however many times the composer goes over the scene. */
-  render(dt: number) { if (this.level || (this.odd = !this.odd)) this.renderer.shadowMap.needsUpdate = true; this.composer.render(dt); }
-  private odd = false; private level: Level | -1 = -1;
+  render(dt: number) { if (!this.thrift || (this.odd = !this.odd)) this.renderer.shadowMap.needsUpdate = true; this.composer.render(dt); }
+  /** On a slow machine shadows move with every second picture. */
+  thrift = false; private odd = false; private level: Level | -1 = -1;
   /** How long one picture takes on this machine, in milliseconds: drawn, and waited for until it is really there. */
   took(n = 3) { const g = this.renderer.getContext(), px = new Uint8Array(4), there = () => { this.renderer.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); }; this.render(0.016); there(); const t = performance.now(); for (let i = 0; i < n; i++) { this.update(0.016); this.render(0.016); } there(); return (performance.now() - t) / n; }
   /** A phone in the hand feels it too. */

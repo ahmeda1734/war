@@ -25,7 +25,7 @@ function pick(list: string[]): THREE.Data3DTexture {
   const t = new THREE.Data3DTexture(T, CUBE, CUBE, CUBE); t.minFilter = t.magFilter = THREE.NearestFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
 }
 const picks = { ink: once(() => pick(INKS.ink)), night: once(() => pick(INKS.night)) };
-export const LINES = { now: 540 };
+export const LINES = { now: Number(new URLSearchParams(location.search).get('lines')) || 540 };
 export const pixelRatio = () => LINES.now / innerHeight;
 export class Grade extends Effect {
   constructor(m: Mood) {

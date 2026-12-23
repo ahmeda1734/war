@@ -9,7 +9,7 @@ import type { Kind } from '../sim/rules.ts';
 const dull = (map: THREE.Texture) => new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0.08, envMapIntensity: 0.5 });
 const iron = once(() => dull(patina(['#141211', '#25211f', '#332e2a', '#4a433a', '#46221a'], 21)));
 const edge = once(() => dull(patina(['#2b2622', '#4c443b', '#625848', '#83765f', '#542a1d'], 22)));
-const grip = once(() => dull(patina(['#160b0a', '#2b1311', '#421c18', '#592a20', '#0d0808'], 23, [1, 5])));
+export const grip = once(() => dull(patina(['#160b0a', '#2b1311', '#421c18', '#592a20', '#0d0808'], 23, [1, 5])));
 const cheek = once(() => dull(patina(['#1e0f0c', '#331913', '#48261b', '#5d3625', '#120908'], 24, [1, 6])));
 const pit = once(() => new THREE.MeshBasicMaterial({ color: 0x050303 }));
 export const bone = once(() => dull(patina(['#6d5a3c', '#b5a27a', '#cdbd97', '#ded0ad', '#4a3420'], 25)));
@@ -27,11 +27,13 @@ export function tooth(w: number, h: number, d: number, r: () => number): THREE.B
 export const enamelled = once(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0.6 }));
 
 /** Pump gun along +x (muzzle), its right side on +z, origin near the trigger. */
-export interface Gun { root: THREE.Group; pump: THREE.Group; /** the front end, which a saw takes off */ tip: THREE.Group; muzzle: THREE.Object3D; port: THREE.Object3D; /** the steel lid in its belly where the shells go in; it opens inwards, turned around z */ lid: THREE.Object3D; /** `L`, `R`: aiming. On the table: `stock` and `pump` have the thumbs facing each other, `tableR` and `tableL` have them turned away: one hand reaching across, and one that presses the pump down */ grip: Record<'L' | 'R' | 'tableL' | 'tableR' | 'pump' | 'stock', THREE.Object3D>; saw(off: boolean): void }
+export interface Gun { root: THREE.Group; pump: THREE.Group; /** the front end, which a saw takes off */ tip: THREE.Group; muzzle: THREE.Object3D; port: THREE.Object3D; /** the steel lid in its belly where the shells go in; it opens inwards, turned around z */ lid: THREE.Object3D; /** `L`, `R`: aiming. On the table: `stock` and `pump` have the thumbs facing each other, `tableR` and `tableL` have them turned away: one hand reaching across, and one that presses the pump down. `load`: a left hand under it while its belly looks up */ grip: Record<'L' | 'R' | 'tableL' | 'tableR' | 'pump' | 'stock' | 'load', THREE.Object3D>; saw(off: boolean): void }
 /** Where the saw goes through. */
 export const CUT = 0.402;
 /** The hole it is fed through: from `a` to `b` along the gun, at the height `y` of its belly; behind it, in line with the pump, lies the tube the shells end up in. */
 export const GATE = { a: 0.028, b: 0.122, y: -0.0564, tube: -0.026 };
+/** How far the belly leans from straight up towards whoever sits across, while it is fed. */
+export const BELLY = 0.12;
 export function gun(): Gun {
   const root = new THREE.Group(), pump = new THREE.Group(), tip = new THREE.Group(); root.add(tip); const I = iron(), E = edge(), G = grip();
   // the body: one heavy slab with cut corners and a real opening
@@ -68,22 +70,15 @@ export function gun(): Gun {
   // both hands come from below; the right one is turned back along the arm
   const place = (x: number, y: number, roll: number, back: number) => { const o = new THREE.Object3D(); o.position.set(x, y, 0); o.rotation.set(Math.PI + roll, 0, 0); o.rotateY(back); return o; };
   const holds = { R: place(-0.150, -0.004, 0.35, -0.62), L: place(0.300, -0.026, 0.10, 0.30) }; const basis = (p: [number, number, number], x: THREE.Vector3, y: THREE.Vector3) => { const o = new THREE.Object3D(); o.position.set(...p); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y))); return o; }; const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-  const more = { tableR: basis([-0.165, -0.004, 0.022], v(-1, 0, 0), v(0, 0, 1)), tableL: basis([0.285, -0.020, 0.020], v(1, 0, 0), v(0, 0, 1)), stock: basis([-0.165, -0.004, 0.022], v(1, 0, 0), v(0, 0, 1)), pump: basis([0.285, -0.020, 0.020], v(-1, 0, 0), v(0, 0, 1)) };
-  root.add(holds.R, more.tableR, more.stock); pump.add(holds.L, more.tableL, more.pump);
+  const more = { tableR: basis([-0.165, -0.004, 0.022], v(-1, 0, 0), v(0, 0, 1)), tableL: basis([0.285, -0.020, 0.020], v(1, 0, 0), v(0, 0, 1)), stock: basis([-0.165, -0.004, 0.022], v(1, 0, 0), v(0, 0, 1)), pump: basis([0.285, -0.020, 0.020], v(-1, 0, 0), v(0, 0, 1)), load: basis([0.285, 0.014, 0], v(1, 0, 0), v(0, Math.cos(BELLY), -Math.sin(BELLY))) };
+  root.add(holds.R, more.tableR, more.stock); pump.add(holds.L, more.tableL, more.pump, more.load);
   const parts = [tip, pump, raw, lid]; for (const p of parts) fuse(p); fuse(root, { keep: (o) => parts.includes(o as THREE.Group) });
   return { root, pump, tip, muzzle, port, lid, grip: { ...holds, ...more }, saw(off) { tip.visible = !off; raw.visible = off; muzzle.position.x = off ? CUT + 0.01 : 0.565; } };
 }
 
 // no highlight at all here: under the lamp it would wash the red out, and the red is the one thing that must be read right
-const hull = { live: once(() => new THREE.MeshLambertMaterial({ map: patina(['#4a0604', '#7c0d08', '#931109', '#a5180e', '#2c0302'], 31) })), blank: once(() => new THREE.MeshLambertMaterial({ map: patina(['#0a2c31', '#124a4f', '#195e5c', '#25716b', '#081e22'], 32) })), /* in the shadow of a hand nobody sees which one it is */ dark: once(() => new THREE.MeshLambertMaterial({ map: patina(['#0c0807', '#17100d', '#211712', '#2c1f18', '#080505'], 33) })) };
+const hull = { live: once(() => new THREE.MeshLambertMaterial({ map: patina(['#4a0604', '#7c0d08', '#931109', '#a5180e', '#2c0302'], 31) })), blank: once(() => new THREE.MeshLambertMaterial({ map: patina(['#0a2c31', '#124a4f', '#195e5c', '#25716b', '#081e22'], 32) })), /* with the lamp turned down nobody can tell which one it is */ dark: once(() => new THREE.MeshLambertMaterial({ map: patina(['#2a1f19', '#45342a', '#5e4a3b', '#77604c', '#1a120e'], 33) })) };
 const caseGeo = once(() => facet(lathe([[0, 0.022], [0.0158, 0.022], [0.0158, 0.074], [0.0172, 0.077], [0.0172, 0.092], [0.0118, 0.092], [0.0104, 0.084], [0, 0.082]], 12)));
 const headGeo = once(() => facet(lathe([[0, 0], [0.0186, 0], [0.0186, 0.005], [0.0164, 0.007], [0.0164, 0.021], [0.0176, 0.022], [0.0176, 0.026], [0.0156, 0.027]], 12)));
 /** Standing on its brass, 9 cm tall: larger than life so its colour is never in doubt. */
 export function shell(kind: Kind | 'dark'): THREE.Group { const g = new THREE.Group(); g.add(mesh(caseGeo(), hull[kind]()), mesh(headGeo(), brassy())); return g; }
-
-/** The old domino box the shells are counted into before they go in. */
-export function shellTray(kinds: Kind[]): THREE.Group {
-  const g = new THREE.Group(); const step = 0.049, w = step * 8 + 0.014, d = 0.116; const W = cheek(), D = grip(); g.add(mesh(facet(boxGeo(w, 0.008, d)), D, 0, 0.004, 0));
-  for (const z of [-1, 1]) g.add(mesh(facet(boxGeo(w + 0.024, 0.026, 0.012)), W, 0, 0.013, z * (d / 2 + 0.004))); for (const x of [-1, 1]) g.add(mesh(facet(boxGeo(0.012, 0.026, d)), W, (x * w) / 2, 0.013, 0)); for (let i = 1; i < 8; i++) g.add(mesh(facet(boxGeo(0.0045, 0.013, d)), bone(), (i - 4) * step, 0.012, 0));
-  kinds.forEach((k, i) => { const s = shell(k); s.rotation.set(-Math.PI / 2, i * 0.7, 0, 'YXZ'); s.rotation.set(-Math.PI / 2, 0, 0); s.position.set((i - 3.5) * step, 0.026, 0.047); g.add(s); }); return g;
-}
