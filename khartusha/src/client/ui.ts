@@ -38,7 +38,9 @@ export class Ui implements Hud {
   /** Nothing to press. */
   idle() { this.acts.classList.add('hide'); this.unslip(); this.unaim(); for (const l of this.labels) l.classList.remove('on'); }
   buttons(list: { t: string; sub?: string; cls?: string; f: () => void }[]) { this.acts.innerHTML = ''; this.acts.classList.toggle('hide', !list.length); for (const b of list) { const e = document.createElement('button'); e.className = b.cls ?? ''; e.innerHTML = b.t + (b.sub ? `<small>${b.sub}</small>` : ''); on(e, b.f); this.acts.append(e); } }
-  aim(list: { seat: number; t: string; sub?: string; cls?: string; f: () => void }[]) { this.unaim(); root.classList.add('aiming'); for (const b of list) { const e = document.createElement('button'); e.className = `aim ${b.cls ?? ''}`; e.innerHTML = b.t + (b.sub ? `<small>${b.sub}</small>` : ''); on(e, b.f); root.append(e); this.aims.push({ seat: b.seat, e }); } }
+  aim(list: { seat: number; t: string; sub?: string; cls?: string; f: () => void }[]) { this.unaim(); root.classList.add('aiming'); const r = this.tune.getBoundingClientRect(); this.corner = { x: r.right + 6, y: r.bottom + 6 }; for (const b of list) { const e = document.createElement('button'); e.className = `aim ${b.cls ?? ''}`; e.innerHTML = b.t + (b.sub ? `<small>${b.sub}</small>` : ''); on(e, b.f); root.append(e); this.aims.push({ seat: b.seat, e }); } }
+  /** Up to here the two buttons in the corner reach: nothing else to press may lie under them. */
+  corner = { x: 0, y: 0 };
   unaim() { root.classList.remove('aiming'); for (const a of this.aims.splice(0)) a.e.remove(); }
   /** One label for each thing in front of you, in the order of `ids`. */
   /** Everything you have, each with what it does, readable without touching anything. Touching a line is touching the thing. */
