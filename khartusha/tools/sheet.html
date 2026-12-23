@@ -1,0 +1,9 @@
+<!doctype html><body style="margin:0;background:#555"><script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const ids=new URLSearchParams(location.search).get('ids').split(','); const W=230,cols=8,rows=Math.ceil(ids.length/cols);
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.setSize(W*cols,W*rows); r.autoClear=false; r.setScissorTest(true); r.toneMapping=THREE.ACESFilmicToneMapping; document.body.append(r.domElement);
+const env=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment()).texture; const L=new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
+r.setClearColor(0x777777); const lab=(t,i)=>{const d=document.createElement('div');d.textContent=t;d.style.cssText=`position:absolute;left:${i%cols*W+4}px;top:${(i/cols|0)*W+2}px;font:12px sans-serif;color:#fff`;document.body.append(d)};
+for(let i=0;i<ids.length;i++){const g=await L.loadAsync(`/models/${ids[i]}.glb`); const s=new THREE.Scene(); s.environment=env; s.add(g.scene); const b=new THREE.Box3().setFromObject(g.scene),c=b.getCenter(new THREE.Vector3()),z=b.getSize(new THREE.Vector3()); const d=z.length()*1.25; const cam=new THREE.PerspectiveCamera(45,1,d/50,d*5); cam.position.set(c.x+d*.5,c.y+d*.4,c.z+d*.75); cam.lookAt(c); const x=i%cols*W,y=(rows-1-(i/cols|0))*W; r.setViewport(x,y,W,W); r.setScissor(x,y,W,W); r.clear(); r.render(s,cam); lab(`${ids[i]} ${z.toArray().map(v=>v.toFixed(2)).join('x')}`,i)}
+document.title='ready';
+</script>
