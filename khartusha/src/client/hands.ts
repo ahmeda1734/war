@@ -27,17 +27,33 @@ const GRASP: Record<ItemId | 'candle', Grasp> = {
   eye: { at: [0.03, 0.004, -0.036], axis: 'x', s: 1.5 }, beads: { at: [-0.05, 0.004, 0], axis: 'z', s: 1.6 }, coin: { at: [0, 0.002, 0], axis: 'x', s: 1.5 }, dice: { at: [0.01, 0.010, 0.004], axis: 'x', s: 1.2 }, domino: { at: [0, 0.006, 0], axis: 'x', s: 1.5 },
   hook: { at: [-0.036, 0.0105, 0], axis: 'z', s: 1.7 }, spoon: { at: [-0.034, 0.006, 0], axis: 'x', s: 1.7 }, smoke: { at: [0.004, 0.0105, 0], axis: 'x', s: 1.6 }, saw: { at: [0.004, 0.0058, -0.028], axis: 'z', s: 3.1 },
 };
+/** How far a thing leans when somebody sets it down (radians). */
+const TIP = 0.12;
 /** One thing in one hand. `g` is where the hand is; the thing keeps its place inside it until told otherwise. */
 export class Held {
   readonly g = new THREE.Object3D(); private readonly off = { p: V(), q: new THREE.Quaternion() }; private on = false; /** as it lay when it was taken: the fist, and the thing in it */ private readonly first = { p: V(), q: new THREE.Quaternion(), off: V(), s: 1 }; /** as it lies once it is held properly */ private readonly last = { p: V(), s: 1 }; private readonly lead: Lead; private readonly tick = () => { if (this.on) this.follow(); };
   private constructor(private readonly stage: Stage, readonly hand: Hand, readonly o: THREE.Object3D, readonly d: Dirs, p: THREE.Vector3, q: THREE.Quaternion) { this.g.position.copy(p); this.g.quaternion.copy(q); stage.scene.add(this.g); this.lead = new Lead(stage, this.g); stage.before.add(this.tick); }
+  /** Where the fist has to be to take a thing from where it lies. */
+  private static grip(hand: Hand, o: THREE.Object3D, id: ItemId | 'candle', d: Dirs) {
+    const k = GRASP[id], at = V(...k.at).multiplyScalar(o.scale.x).applyQuaternion(o.quaternion).add(o.position); if (k.tall) return { k, at, q: upright(d, hand.side) };
+    const x = V(k.axis === 'x' ? 1 : 0, 0, k.axis === 'z' ? 1 : 0).applyQuaternion(o.quaternion), want = d.right.clone().multiplyScalar(hand.side); if (x.dot(want) < 0) x.negate(); x.lerp(want, 0.25); at.y += 0.045; return { k, at, q: turn(x, UP) };
+  }
   /** The hand goes there open, closes, and from then on the thing is in it. */
   static async take(stage: Stage, hand: Hand, o: THREE.Object3D, id: ItemId | 'candle', d: Dirs, sec: number): Promise<Held> {
-    const k = GRASP[id], s = o.scale.x; const at = V(...k.at).multiplyScalar(s).applyQuaternion(o.quaternion).add(o.position); let q: THREE.Quaternion;
-    if (k.tall) q = upright(d, hand.side); else { const x = V(k.axis === 'x' ? 1 : 0, 0, k.axis === 'z' ? 1 : 0).applyQuaternion(o.quaternion); const want = d.right.clone().multiplyScalar(hand.side); if (x.dot(want) < 0) x.negate(); x.lerp(want, 0.25); q = turn(x, UP); at.y += 0.045; }
-    const h = new Held(stage, hand, o, d, at, q); hand.take(h.g, sec); await stage.wait(sec * 0.94); h.off.q.copy(q).invert().multiply(o.quaternion); h.off.p.copy(o.position).sub(at).applyQuaternion(q.clone().invert());
+    const s = o.scale.x, { k, at, q } = Held.grip(hand, o, id, d), h = new Held(stage, hand, o, d, at, q); hand.take(h.g, sec); await stage.wait(sec * 0.94); h.off.q.copy(q).invert().multiply(o.quaternion); h.off.p.copy(o.position).sub(at).applyQuaternion(q.clone().invert());
     // it comes to its real size on the way up, around the place where it is held
     h.on = true; const p0 = h.off.p.clone(), c = V(...k.at).applyQuaternion(h.off.q); const goal = k.tall ? c.clone().multiplyScalar(-k.s) : c.clone().multiplyScalar(-k.s).add(V(0, -0.028, 0)); h.first.p.copy(at); h.first.q.copy(q); h.first.off.copy(p0); h.first.s = s; h.last.p.copy(goal); h.last.s = k.s; void stage.tween(0.45, (t) => { if (!h.on) return; o.scale.setScalar(s + (k.s - s) * t); h.off.p.lerpVectors(p0, goal, t); }); return h;
+  }
+  /** The hand goes to `from`, under the table, and comes back with a thing that nobody has seen yet. It has to lie in its place already (hidden): that is where `set` puts it. */
+  static async bring(stage: Stage, hand: Hand, o: THREE.Object3D, id: ItemId, d: Dirs, from: THREE.Vector3, sec: number): Promise<Held> {
+    const { k, at, q } = Held.grip(hand, o, id, d), back = q.clone().invert(), h = new Held(stage, hand, o, d, from, k.tall ? q : palm(d, hand.side, -0.3)); h.first.p.copy(at); h.first.q.copy(q); h.off.q.copy(back).multiply(o.quaternion); h.off.p.copy(o.position).sub(at).applyQuaternion(back); h.first.off.copy(h.off.p); h.last.p.copy(h.off.p); h.first.s = h.last.s = o.scale.x;
+    hand.take(h.g, sec); await stage.wait(sec); h.on = true; h.follow(); return h;
+  }
+  /** Round the edge, over whatever stands there and down: its far side touches the wood first, the fingers open, and it falls flat. `half`: how far that side is from its middle. Over when it touches. */
+  async set(sec: number, half: number) {
+    const { p, q, off } = this.first, lies = q.clone().multiply(this.off.q), y = off.clone().applyQuaternion(q).add(p).y, tip = new THREE.Quaternion().setFromAxisAngle(this.d.right, -TIP), Q = tip.multiply(q), end = off.clone().applyQuaternion(q).add(p).sub(off.clone().applyQuaternion(Q)); end.y += Math.sin(TIP) * half; const over = end.clone().add(V(0, 0.13, 0));
+    void this.to(over, Q, sec * 0.76, around(this.g.position, over) ?? 0.04); await this.stage.wait(sec * 0.60); if (!this.on) return; await this.to(end, Q, sec * 0.40, 0, 0.3); if (!this.on) return;
+    const { o } = this, a = o.quaternion.clone(), h = o.position.y; this.release(); void this.stage.tween(0.10, (k) => { o.quaternion.slerpQuaternions(a, lies, k * k); o.position.y = h + (y - h) * k * k; }, (k) => k);
   }
   private follow() { this.o.quaternion.copy(this.g.quaternion).multiply(this.off.q); this.o.position.copy(this.off.p).applyQuaternion(this.g.quaternion).add(this.g.position); }
   /** Carries it, without a stop between one place and the next. `arc`: how much higher than a straight line; `land`: how hard it arrives. */

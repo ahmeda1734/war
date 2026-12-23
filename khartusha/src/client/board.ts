@@ -14,7 +14,7 @@ import { SAW, item, narghile } from './props.ts';
 import type { Sound } from './sound.ts';
 import { Held, READY, dirs, palm, turn, upright } from './hands.ts';
 import { ease, type Shot, type Stage, type V3 } from './stage.ts';
-import { DIST, TY, around, candleSpot, itemSpot, oval, seatAngle } from './table.ts';
+import { DIST, TY, around, candleSpot, handSpot, itemSpot, oval, plateSpot, seatAngle } from './table.ts';
 import { ITEM, KIND, ORD, ROUND, USED, candles, num } from './text.ts';
 import { HANG, Tray } from './tray.ts';
 
@@ -34,7 +34,7 @@ const point = (from: THREE.Vector3, to: THREE.Vector3, roll = 0): Pose => { cons
 const OVER: Shot = { p: [0, 1.60, 0.66], t: [0.02, 0.78, -0.10], f: 60 };
 
 /** Where the shells are set down to be counted, by where the one who brings them sits (degrees): behind the gun, clear of names, things and candles. */
-const COUNT: Record<number, [number, number]> = { 180: [-0.12, -0.30], 120: [0.05, -0.33], 240: [-0.10, -0.31], 90: [0.29, -0.382], 270: [-0.25, -0.28] };
+const COUNT: Record<number, [number, number]> = { 180: [-0.19, -0.28], 120: [0.02, -0.41], 240: [-0.05, -0.33], 90: [0.165, 0.325], 270: [-0.21, -0.28] };
 /** Shells in a right hand, seen from it: up to three lie in the fist with their brass out behind the little finger, the next one sticks out under the thumb. */
 const SPARE = [0, 1, 2].map((i) => V(-0.063 + i * 0.004, BAR.y + 0.0215 * Math.cos(i * 2.094 + 0.5), BAR.z + 0.0215 * Math.sin(i * 2.094 + 0.5))), NEXT = V(0.026, BAR.y - 0.020, BAR.z);
 /** The gun is a little larger than it was drawn; shells beside it are measured in metres. */
@@ -58,7 +58,7 @@ export class Board {
     stage.ticks.add((t, dt) => {
       this.beat(dt); const m = sfx.music; m.tick(); stage.grade.throb = Math.max(stage.pulse * this.scared, m.throb * Math.max(0, m.danger - 0.3) * 0.8); this.shake = Math.max(0, this.shake - dt * 1.6); const k = this.shake, n = this.nerve * stage.shakeScale, g = this.gun.root; const w = (a: number, b: number) => Math.sin(t * a + b) * 0.6 + Math.sin(t * a * 1.73 + b * 2.1) * 0.4;
       g.position.set(0, this.hop, 0).applyQuaternion(Q.copy(this.hold.quaternion).invert()).add(this.shove); g.position.x -= 0.13 * this.blow; g.position.y += Math.sin(t * 57) * 0.004 * k + w(39, 1) * 0.0022 * n; g.position.z += Math.sin(t * 71) * 0.004 * k + w(46, 2) * 0.0022 * n; g.rotation.set(w(33, 5) * 0.010 * n, w(37, 3) * 0.007 * n, (this.hot ? 0.62 : 0.40) * this.blow + w(43, 4) * 0.008 * n);
-      let lit = 0, all = 0; for (const s of this.seats) { const l = s.slide; s.p.root.position.copy(this.chair(s)).addScaledVector(dirs(s.a).away, (s.me ? FAR.me : FAR.other) * l.k.step(dt, l.to, l.w)); if (s.p.root.visible) { if (s.me) this.aside(s, dt); s.p.tick(t, dt); } if (!s.me) { lit += s.candles.alight; all += s.candles.max; } } stage.candle = all ? lit / all : 0;
+      let lit = 0, all = 0; for (const s of this.seats) { const l = s.slide, by = (s.me ? FAR.me : FAR.other) * l.k.step(dt, l.to, l.w); s.p.root.position.copy(this.chair(s)).addScaledVector(dirs(s.a).away, by); s.p.hands.L.slid = s.p.hands.R.slid = by; if (s.p.root.visible) { if (s.me) this.aside(s, dt); s.p.tick(t, dt); } if (!s.me) { lit += s.candles.alight; all += s.candles.max; } } stage.candle = all ? lit / all : 0;
     });
   }
   /** Nobody looks down on his own back: your chest and shoulders stay behind the lower edge of the picture, and only arms come into it. */
@@ -77,8 +77,8 @@ export class Board {
   async setup(names: string[], looks: number[], you: number) {
     const gen = ++this.gen; this.clear(); this.you = you; this.n = names.length; this.stage.seat(this.n); const wide = 0.82 * (oval(this.n)[0] - 1); const list: SeatObj[] = [];
     for (let i = 0; i < names.length; i++) {
-      const a = seatAngle(i, you, names.length), me = i === you; const p = await this.body(looks[i]! % LOOKS.length, me); await settled(); if (gen !== this.gen) return; this.fresh(p, me); p.root.position.set(Math.sin(a) * (DIST + wide * Math.abs(Math.sin(a))), 0, Math.cos(a) * DIST); p.root.rotation.y = a + Math.PI; this.keep(p.root);
-      const plate = new THREE.Group(); { const f = namePlate(names[i]!); f.position.y = 0.030; f.rotation.x = -0.42; plate.add(f, mesh(boxGeo(0.20, 0.012, 0.034), pbr('dark_wood', 4, 6, { color: 0x4a382e, metal: 0 }), 0, 0.006, -0.002)); } const pr = 0.520; plate.position.set(Math.sin(a) * pr, TY, Math.cos(a) * pr); plate.scale.setScalar(1.6); plate.visible = !me && !!names[i]; plate.rotation.y = me ? 0 : Math.atan2(-plate.position.x, 1.3 - plate.position.z); this.keep(plate);
+      const a = seatAngle(i, you, names.length), me = i === you; const p = await this.body(looks[i]! % LOOKS.length, me); await settled(); if (gen !== this.gen) return; for (const h of [p.hands.L, p.hands.R]) h.calm.copy(handSpot(names.length, h.side)); this.fresh(p, me); p.root.position.set(Math.sin(a) * (DIST + wide * Math.abs(Math.sin(a))), 0, Math.cos(a) * DIST); p.root.rotation.y = a + Math.PI; this.keep(p.root);
+      const plate = new THREE.Group(); { const f = namePlate(names[i]!); f.position.y = 0.030; f.rotation.x = -0.42; plate.add(f, mesh(boxGeo(0.20, 0.012, 0.034), pbr('dark_wood', 4, 6, { color: 0x4a382e, metal: 0 }), 0, 0.006, -0.002)); } const pl = plateSpot(names.length); plate.position.set(Math.sin(a + pl.a) * pl.r, TY, Math.cos(a + pl.a) * pl.r); plate.scale.setScalar(1.6); plate.visible = !me && !!names[i]; plate.rotation.y = me ? 0 : Math.atan2(-plate.position.x, 1.3 - plate.position.z); this.keep(plate);
       const c = candleSpot(this.n), row = new Candles(this.stage, V(c.x, TY + 0.001, c.z + (this.n > 2 ? wide * Math.abs(Math.sin(a)) : 0)).applyAxisAngle(Y, a), a + c.turn, c.s, i + 1); this.keep(row.boat); for (const k of row.each) this.keep(k.o); row.lay(0);
       const s: SeatObj = { i, name: esc(names[i]!), a, me, p, candles: row, items: [], plate, smoke: null, beads: null, dead: false, lives: 0, slide: { k: new Follow(), to: 0, w: 8 }, moves: 0 }; list.push(s); if (!me) this.sit(s); if (me) { p.root.visible = false; this.lap(s, 0); }
     }
@@ -92,7 +92,7 @@ export class Board {
   private body(look: number, me: boolean) { const k = `${look}${me ? 'me' : ''}`; let p = this.bodies.get(k); if (!p) { p = person(LOOKS[look]!, look * 3 + 1, me); this.bodies.set(k, p); } return p; }
   private fresh(p: Person, me: boolean) { p.root.visible = true; p.face.visible = true; Object.assign(p.pose, SIT(), me ? {} : { lean: 0.13 }); Object.assign(p.now, p.pose); p.speed = 5; p.soak(0); p.hands.L.rest(0); p.hands.R.rest(0); }
   private keep(o: THREE.Object3D) { this.stage.add(o); this.root.add(o); }
-  clear() { this.quiet(); for (const s of this.seats) { if (s.dead) this.revive(s); s.candles.stop(); s.smoke?.(); for (const t of s.items) this.stage.scene.remove(t.o); if (s.beads) this.stage.scene.remove(s.beads); s.plate.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | THREE.Material[] | undefined; if (Array.isArray(m)) for (const q of new Set(m)) { (q as THREE.MeshStandardMaterial).map?.dispose(); q.dispose(); } }); } this.seats = []; this.root.clear(); this.arrows = null; this.lay(0); this.hot = false; this.gun.saw(false); this.armed = false; this.holder = null; this.held?.release(); this.held = null; this.tray.root.visible = false; for (const o of this.spare) { this.stage.scene.add(o); o.visible = false; } this.gun.lid.rotation.z = 0; this.shove.set(0, 0, 0); }
+  clear() { this.quiet(); for (const s of this.seats) { if (s.dead) this.revive(s); s.candles.stop(); s.smoke?.(); for (const t of s.items) this.stage.scene.remove(t.o); if (s.beads) this.stage.scene.remove(s.beads); s.plate.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | THREE.Material[] | undefined; if (Array.isArray(m)) for (const q of new Set(m)) { (q as THREE.MeshStandardMaterial).map?.dispose(); q.dispose(); } }); } this.seats = []; this.root.clear(); this.arrows = null; this.lay(0); this.hot = false; this.gun.saw(false); this.armed = false; this.holder = null; this.held?.release(); this.held = null; for (const h of this.carried) h.release(); this.carried.clear(); this.tray.root.visible = false; for (const o of this.spare) { this.stage.scene.add(o); o.visible = false; } this.gun.lid.rotation.z = 0; this.shove.set(0, 0, 0); }
   private spot(o: THREE.Object3D, a: number, x: number, z: number, turn: number, s: number) { if (this.n > 2) z += 0.82 * (oval(this.n)[0] - 1) * Math.abs(Math.sin(a)); o.position.copy(V(x, TY + 0.001, z).applyAxisAngle(Y, a)); o.rotation.set(0, a + turn, 0); o.scale.setScalar(s); }
   /** Which way the turn goes, painted on the wood. */
   private dirMark(): THREE.Group { const t = paint(1024, 1024, (c, w) => { c.clearRect(0, 0, w, w); c.translate(w / 2, w / 2); c.strokeStyle = c.fillStyle = 'rgba(214,190,140,.8)'; c.lineWidth = 9; for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * Math.PI / 2 + 0.5); c.beginPath(); c.arc(0, 0, w * 0.47, 0.1, 0.62); c.stroke(); const a = 0.1, x = Math.cos(a) * w * 0.47, y = Math.sin(a) * w * 0.47; c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(-24, 14); c.lineTo(2, -34); c.lineTo(24, 16); c.fill(); c.restore(); } }); const g = new THREE.Group(); const m = mesh(new THREE.PlaneGeometry(0.86, 0.86).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, roughness: 1, side: THREE.DoubleSide }), 0, TY + 0.0016, 0, false); g.add(m); return g; }
@@ -108,7 +108,7 @@ export class Board {
   private turnArrows(dir: 1 | -1, sec: number) { if (!this.arrows || (dir === this.dirNow && sec)) return; this.dirNow = dir; const m = this.arrows.children[0]!; const to = dir > 0 ? 1 : -1, from = m.scale.x; void this.stage.tween(sec, (k) => { m.scale.x = from + (to - from) * k; this.arrows!.rotation.y = k * Math.PI * 2 * to; }); }
   private count(s: SeatObj, lives: number, max: number) { s.lives = lives; if (s.candles.max !== max) s.candles.lay(max); s.candles.each.forEach((_, i) => s.candles.set(i, i < lives)); }
   private free(s: SeatObj) { let i = 0; while (s.items.some((t) => t.slot === i)) i++; return i; }
-  private give(s: SeatObj, id: ItemId): Thing { const slot = this.free(s), t: Thing = { id, o: this.thing(id), slot }; const q = itemSpot(slot, this.n); this.spot(t.o, s.a, q.x, q.z, q.turn, q.s); s.items.push(t); return t; }
+  private give(s: SeatObj, id: ItemId): Thing { const slot = this.free(s), t: Thing = { id, o: this.thing(id), slot }; const q = itemSpot(slot, this.n, id); this.spot(t.o, s.a, q.x, q.z, q.turn, q.s); s.items.push(t); return t; }
   private toss(s: SeatObj, t: Thing) { s.items = s.items.filter((x) => x !== t); this.stage.scene.remove(t.o); }
   /** Everybody leans in a little: the table is what matters. */
   private lap(s: SeatObj, sec: number) { for (const h of [s.p.hands.L, s.p.hands.R]) h.rest(sec, V(h.side * 0.24, 0.58, 0.24)); }
@@ -163,8 +163,10 @@ export class Board {
   private from(s: SeatObj, x: number, y: number, z: number, k = 0) { return V(x, y, z).applyAxisAngle(Y, s.a + Math.PI).add(this.chair(s)).addScaledVector(dirs(s.a).away, (s.me ? FAR.me : FAR.other) * k); }
   /** How far somebody bends over the table: 0 sits, 1 reaches the middle. Your own body only has to bring its arms. */
   private lunge(s: SeatObj, k: number, sec: number) { if (s.me) this.sit(s, { lean: 0.16 + 0.24 * k }, 3.2 / Math.max(0.2, sec)); else this.sit(s, { lean: 0.13 + 0.50 * k, nod: -0.30 * k }, 3.2 / Math.max(0.2, sec)); s.slide.to = k; s.slide.w = 5.2 / Math.max(0.15, sec); }
+  /** A hand that has nothing to do goes back to its place, or into the beads if it was tied. */
+  private calm(s: SeatObj, h: SeatObj['p']['hands']['L'], sec: number) { if (s.beads) h.rest(sec, V(h.side * 0.075, 0.772, 0.332), h.side * 0.2); else h.rest(sec); }
   private letGo(s: SeatObj, sec: number) {
-    if (this.holder === s) this.holder = null; const { L, R } = s.p.hands; const g = ++s.moves; this.lunge(s, 0, sec); if (!s.me) { for (const [h, t] of [[R, sec], [L, sec * 1.15]] as const) if (h.root.getWorldPosition(V()).y > TY - 0.08) h.rest(t); else void this.stage.wait(sec * 0.35).then(() => { if (g === s.moves) h.rest(t); }); return; } this.lap(s, sec); void this.stage.wait(sec * 1.05).then(() => { if (!R.grab && !L.grab) s.p.root.visible = false; });
+    if (this.holder === s) this.holder = null; const { L, R } = s.p.hands; const g = ++s.moves; this.lunge(s, 0, sec); if (!s.me) { for (const [h, t] of [[R, sec], [L, sec * 1.15]] as const) if (h.root.getWorldPosition(V()).y > TY - 0.08) this.calm(s, h, t); else void this.stage.wait(sec * 0.35).then(() => { if (g === s.moves) this.calm(s, h, t); }); return; } this.lap(s, sec); void this.stage.wait(sec * 1.05).then(() => { if (!R.grab && !L.grab) s.p.root.visible = false; });
   }
   private sit(s: SeatObj, o: Partial<ReturnType<typeof SIT>> = {}, speed = 5) { Object.assign(s.p.pose, SIT(), s.me ? {} : { lean: 0.13 }, o); s.p.speed = speed; }
   /** Yaw, in the figure's own frame, towards a point. */
@@ -216,7 +218,8 @@ export class Board {
     switch (e.e) {
       case 'round': return this.round(e.round, e.lives);
       case 'load': return this.load(e.live, e.blank);
-      case 'deal': { for (const id of e.items) { const t = this.give(who!, id); const y = t.o.position.y; void st.tween(0.30, (k) => { t.o.position.y = y + (1 - k) * 0.55; t.o.rotation.z = (1 - k) * 0.9; }, ease.in).then(() => { this.sfx.play('drop', t.o.position, 0.7); this.hum(0.3); }); await st.wait(0.22); } return st.wait(0.4); }
+      // everybody at once, so the first of these events shows all of them
+      case 'deal': { if (this.dealt.delete(e)) return; const all = [e]; for (const f of next) { if (f.e !== 'deal') break; all.push(f); this.dealt.add(f); } await Promise.all(all.map((f, i) => this.bring(S[f.seat]!, f.items, i * 0.13))); return st.wait(0.2); }
       case 'turn': { this.hud.hush(false); st.gloom = 1; this.sfx.music.go('table', 1.2); if (who && !who.me) this.sit(who, { lean: 0.20, nod: 0.05 }); void this.home(0.7, who); return st.wait(0.4); }
       case 'freed': { this.hud.say(who!.me ? 'راح عليك دورك… انفكت إيدك' : `<b>${who!.name}</b> راح عليه دوره`); this.sfx.play('beads', who!.p.root.position); this.untie(who!); if (who!.me) this.hud.tied(false); return st.wait(1.0); }
       case 'use': return this.use(who!, e.item, e.at === undefined ? null : S[e.at]!);
@@ -233,8 +236,9 @@ export class Board {
     }
   }
   private async round(r: number, lives: number) {
-    const st = this.stage, on = r % 2 === 0; this.sfx.music.end(0.5); this.sfx.music.night = !on; for (const s of this.seats) { if (s.dead) this.revive(s); s.smoke?.(); s.smoke = null; this.untie(s); for (const t of [...s.items]) this.toss(s, t); this.sit(s); if (!s.me) this.letGo(s, 0.4); } this.quiet(); this.hot = false; this.gun.saw(false); void this.lay(0.3); this.turnArrows(1, 0); st.grade.colour = 0.84; st.gloom = 1; void this.home(1.4); this.hud.tied(false); for (const s of this.seats) { this.count(s, 0, lives); s.p.soak(0); } this.fx.wash();
-    if (st.isNight === on) { this.sfx.play('power'); for (const v of [0.2, 1, 0.1, 0.7, 0]) { st.flicker = v; await st.wait(0.09); } st.power(on); st.flicker = on ? 0.3 : 0; await st.wait(on ? 0.15 : 0.5); st.flicker = 1; } else await st.wait(0.2);
+    const st = this.stage, on = r % 2 === 0, gen = this.gen; this.sfx.music.end(0.5); this.sfx.music.night = !on; const clean = () => { for (const s of this.seats) { if (s.dead) this.revive(s); s.smoke?.(); s.smoke = null; this.untie(s); for (const t of [...s.items]) this.toss(s, t); this.sit(s); if (!s.me) this.letGo(s, 0.4); } this.quiet(); this.hot = false; this.gun.saw(false); void this.lay(0.3); this.turnArrows(1, 0); st.grade.colour = 0.84; for (const s of this.seats) { this.count(s, 0, lives); s.p.soak(0); } this.fx.wash(); }; st.gloom = 1; void this.home(1.4); this.hud.tied(false);
+    // what was on the table goes while nobody can see it
+    if (st.isNight === on) { this.sfx.play('power'); for (const v of [0.2, 1, 0.1, 0.7, 0]) { st.flicker = v; await st.wait(0.09); } if (gen !== this.gen) return; clean(); st.power(on); st.flicker = on ? 0.3 : 0; await st.wait(on ? 0.15 : 0.5); st.flicker = 1; } else { clean(); await st.wait(0.2); } if (gen !== this.gen) return;
     this.hud.banner(ROUND[r] ?? 'راوند', on ? candles(lives) : `انطفت الكهرباء · ${candles(lives)}`, 2.6); this.sfx.play('round'); this.sfx.music.go('table', 1.4);
     for (let i = 0; i < lives; i++) { for (const s of this.seats) { s.candles.light(i); s.lives = i + 1; } this.sfx.play('flame', undefined, 0.8, 0.9 + i * 0.07); await st.wait(0.30); } await st.wait(1.0);
   }
@@ -245,28 +249,28 @@ export class Board {
     const { L, R } = who.p.hands, K = this.gun.grip, G = this.gun.root, lid = this.gun.lid, tray = this.tray, e = this.end(who), T = e < 0 ? L : R, d = dirs(who.a);
     // up beside his chair, over his candles and down behind the gun, hanging from one fist
     const [sx, sz] = COUNT[Math.round((who.a * 180) / Math.PI)] ?? COUNT[180]!, set = V(sx, TY + 0.0015 + HANG, sz), f = (x: number, y: number, z: number) => this.from(who, T.side * x, y, z), near: Shot = { p: [sx * 0.6, 1.36, sz + 0.64], t: [sx, 0.815, sz + 0.01], f: 40 };
-    const way = new THREE.CatmullRomCurve3([f(0.47, 0.50, 0.10), f(0.54, 0.92, 0.17), f(0.50, 1.30, 0.36), set.clone().lerp(f(0.50, 0, 0.36), 0.30).setY(1.24), set], false, 'centripetal'), along = (k: number) => { way.getPointAt(Math.min(1, Math.max(0, k)), tray.g.position); };
-    tray.show(live, blank, Math.atan2(near.p[0] - sx, near.p[2] - sz)); along(0); tray.g.quaternion.copy(palm(d, T.side, 0, 0.25)); who.moves++; T.firm = 2.3; T.take(tray.g, 0.50); void st.go({ p: [sx * 0.3, 1.66, 1.00], t: [sx * 0.6, 0.95, sz], f: 52 }, 0.8); await st.wait(0.50); if (gone()) return;
-    tray.root.visible = true; this.sfx.play('rattle', tray.g.position, 0.4, 0.8); this.lunge(who, 0.8, 1.2); void st.wait(0.40).then(() => { if (!gone()) void st.go(near, 1.2); }); await st.tween(1.25, along, done); if (gone()) return; tray.land(); this.sfx.play('put', set, 0.5); this.sfx.play('clink', set, 0.6, 0.8); who.candles.gust = 0.3;
+    const over = f(0.47, 1.36, 0.40), way = new THREE.CatmullRomCurve3([f(0.47, 0.50, 0.10), f(0.54, 0.95, 0.17), over, set.clone().lerp(over, 0.24).setY(1.27), set], false, 'centripetal'), /* low beside his chair the arm hangs and the fingers point down; the roller lets the fist turn while the tray hangs */ along = (k: number) => { const x = Math.min(1, Math.max(0, k)); way.getPointAt(x, tray.g.position); tray.g.quaternion.copy(palm(d, T.side, -1.25 * done(Math.min(1, Math.max(0, (0.98 - tray.g.position.y) / 0.46))), 0.25)); };
+    along(0); tray.show(live, blank, Math.atan2(near.p[0] - sx, near.p[2] - sz)); who.moves++; T.firm = 2.3; T.take(tray.g, 0.50); void st.go({ p: [sx * 0.3, 1.66, 1.00], t: [sx * 0.6, 0.95, sz], f: 52 }, 0.8); await st.wait(0.50); if (gone()) return;
+    tray.root.visible = true; this.sfx.play('rattle', tray.g.position, 0.4, 0.8); void st.wait(0.40).then(() => { if (!gone()) { this.lunge(who, 0.8, 0.95); void st.go(near, 1.2); } }); await st.tween(1.25, along, done); if (gone()) return; tray.land(); this.sfx.play('put', set, 0.5); this.sfx.play('clink', set, 0.6, 0.8); who.candles.gust = 0.3;
     // it stands there for as long as it takes to count them once; nobody says a number
-    who.p.pose.nod = 0.10; await st.wait(0.8 + n * 0.11); who.p.pose.nod = -0.22; who.p.pose.glow = 1.7; await st.wait(0.8 + n * 0.11); if (gone()) return;
+    who.p.pose.nod = 0.10; await st.wait(0.75 + n * 0.10); who.p.pose.nod = -0.22; who.p.pose.glow = 1.7; await st.wait(0.75 + n * 0.10); if (gone()) return;
     // it goes back the way it came, and meanwhile his other hand has the gun: from here on nobody sees a shell again
-    st.gloom = 0.5; tray.lift(); this.sfx.play('rattle', set, 0.4, 0.9); this.lunge(who, 1, 0.5); const cleared = st.tween(1.0, (k) => along(1 - k), done).then(() => { if (!gone()) { tray.root.visible = false; T.firm = 2; } });
-    const [first, at] = e < 0 ? [R, K.tableR] : [L, e ? K.tableL : K.pump]; await st.wait(0.24); if (gone()) return; first.take(at, 0.55); await st.wait(0.57); if (gone()) return; this.holder = who; this.sfx.play('lift', this.hold.position);
+    st.gloom = 0.5; tray.lift(); void st.go({ p: [sx * 0.22, 1.60, 1.02], t: [Math.sin(who.a) * 0.20, 0.90, Math.cos(who.a) * 0.20 - 0.02], f: 50 }, 1.1); if (e < 0) R.rest(0.55, V(-0.20, 0.79, 0.35)); this.sfx.play('rattle', set, 0.4, 0.9); void st.wait(0.22).then(() => { if (!gone()) this.lunge(who, 0.1, 0.5); }); const cleared = st.tween(1.0, (k) => along(1 - k), done).then(() => { if (!gone()) { tray.root.visible = false; T.firm = 2; T.rest(0.45, V(T.side * 0.34, 0.60, 0.04)); } });
+    const [first, at] = e < 0 ? [R, K.tableR] : [L, e ? K.tableL : K.pump]; await st.wait(0.66); if (gone()) return; this.lunge(who, 1, 0.5); first.take(at, 0.55); await st.wait(0.57); if (gone()) return; this.holder = who; this.sfx.play('lift', this.hold.position);
     // up in front of his chest, muzzle to his left, and it rolls over until its belly looks up at you
-    const pose = this.feeding(who); void this.gunTo(pose, 0.9, 0.05); this.lunge(who, 0.12, 0.9); void st.go(this.gate(pose), 1.3); await cleared; if (gone()) return;
+    const pose = this.feeding(who), up = this.gunTo(pose, 0.9, 0.05); this.lunge(who, 0.12, 0.9); void st.go(this.gate(pose), 1.3); await cleared; if (gone()) return;
     // the other hand comes to it before the first one lets go
-    L.firm = 1.6; if (e < 0) { L.take(K.load, 0.45); await st.wait(0.47); } else { R.take(K.stock, 0.42); await st.wait(0.44); if (gone()) return; L.take(K.load, 0.36); await st.wait(0.38); } if (gone()) return;
+    L.firm = 1.6; if (e < 0) { await st.wait(0.46); if (gone()) return; L.take(K.load, 0.48); await st.wait(0.50); } else { /* not before he has sat up again: bent forward, his shoulder is where the stock will be */ await st.wait(0.50); if (gone()) return; R.take(K.stock, 0.48); await st.wait(0.50); if (gone()) return; L.take(K.load, 0.36); await st.wait(0.38); } await up; if (gone()) return;
     // everything from here on is measured from the gun: `X` along it, `D` out of its belly
     G.updateWorldMatrix(true, false); const inv = G.getWorldQuaternion(new THREE.Quaternion()).invert(), g = new THREE.Object3D(), led = new Lead(st, g), on = (x: number, out: number) => V(x / SCALE, -out / SCALE); G.add(g);
-    const lean = V(1).applyQuaternion(FEED), B = fed(NEXT.clone().sub(BAR), 0.0579, 0.108, -LONG * lean.z).divideScalar(SCALE), A = B.clone().add(on(-0.022, 0.056)), D = fed(TIP, 0.127, 0.045).divideScalar(SCALE), wA = G.localToWorld(A.clone()), wLap = this.from(who, -0.25, 0.55, 0.21, 0.12), lap = G.worldToLocal(wLap.clone()), lapQ = inv.clone().multiply(upright(d, -1, 0.2)); const bow = (a: THREE.Vector3, b: THREE.Vector3) => around(a, b)?.applyQuaternion(inv).divideScalar(SCALE) ?? 0.02;
+    const lean = V(1).applyQuaternion(FEED), B = fed(NEXT.clone().sub(BAR), 0.0579, 0.108, -LONG * lean.z).divideScalar(SCALE), A = B.clone().add(on(-0.022, 0.056)), D = fed(TIP, 0.127, 0.045).divideScalar(SCALE), wA = G.localToWorld(A.clone()), wLap = this.from(who, -0.27, 0.55, 0.08, 0.12), lap = G.worldToLocal(wLap.clone()), lapQ = inv.clone().multiply(upright(d, -1, 0.2)); const bow = (a: THREE.Vector3, b: THREE.Vector3) => around(a, b)?.applyQuaternion(inv).divideScalar(SCALE) ?? 0.02;
     led.jump(lap, lapQ); R.take(g, 0.42); await st.wait(0.44); const one = n > 5 ? 0.86 : 1;
     for (let i = 0; i < n && !gone();) {
       // a handful out of his lap, where he mixed them
       const hand = Math.min(4, n - i), own = this.spare.slice(0, hand); own.forEach((o, k) => { R.root.add(o); o.visible = true; o.scale.setScalar(1.05); o.rotation.set(0, 0, -Math.PI / 2); o.position.copy(SPARE[k] ?? SPARE[0]!); }); if (i === 0) { this.sfx.play('rattle', wLap, 0.9); await st.tween(0.34, (k) => { g.position.y = lap.y + Math.sin(k * Math.PI * 5) * 0.012 * (1 - k); }, ease.line); led.jump(lap, lapQ); } else this.sfx.play('rattle', wLap, 0.5, 1.15);
       const slide = (o: THREE.Object3D, sec: number) => { const a = o.position.clone(); void st.tween(sec, (k) => { if (o.parent === R.root) o.position.lerpVectors(a, NEXT, k); }); }; void st.wait(0.30).then(() => slide(own[hand - 1]!, 0.18)); await led.go(A, FEED, 0.50, bow(wLap, wA));
       for (let j = hand - 1; j >= 0 && !gone(); j--, i++) {
-        const sh = own[j]!; if (i % 3 === 1) { who.p.pose.nod = -0.04; who.p.pose.glow = 2.1; } else { who.p.pose.nod = 0.36; who.p.pose.glow = 1.2; }
+        const sh = own[j]!; if (i % 3 === 1) { who.p.pose.nod = -0.06; who.p.pose.glow = 2.1; } else { who.p.pose.nod = 0.17; who.p.pose.glow = 1.3; }
         // the nose goes in under the lid; the thumb lays it flat and pushes it home, until the catch behind it clicks
         void st.tween(0.20 * one, (k) => { lid.rotation.z = 0.30 * Math.max(0, k * 2 - 1); }, ease.line); await led.go(B, FEED, 0.20 * one, 0, 0.35); G.attach(sh); const p0 = sh.position.clone(), q0 = sh.quaternion.clone(); void led.go(D, FEED, 0.30 * one, 0, 0.2);
         await st.tween(0.30 * one, (k) => { const u = ease.io(Math.min(1, k / 0.55)), w = Math.max(0, (k - 0.45) / 0.55) ** 1.4; sh.position.copy(p0).lerp(on(0.0590, 0.0300), u); sh.position.x += (0.140 - 0.0590) / SCALE * w; sh.quaternion.slerpQuaternions(q0, FLAT, u); lid.rotation.z = 0.30 + 0.30 * u; R.push = Math.min(1, k * 1.7); this.shove.set(0.006, 0.004, 0).multiplyScalar(w); }, ease.line);
@@ -287,7 +291,19 @@ export class Board {
 /** The thing somebody is using, while it is in his hand. */
   private held: Held | null = null; private last: SeatObj | null = null;
   /** Leans towards a thing as far as an arm needs. */
-  private bend(s: SeatObj, t: Thing) { s.p.root.visible = true; s.items = s.items.filter((x) => x !== t); const l = t.o.position.clone().sub(this.chair(s)).applyAxisAngle(Y, -(s.a + Math.PI)); const far = Math.min(1, Math.max(0, (Math.hypot(l.x - 0.23, l.z) - 0.55) / 0.42)); if (s.me) { this.lunge(s, 0.35 + far * 0.6, 0.45); s.p.pose.twist = far * 0.3; } else this.sit(s, { lean: 0.20 + far * 0.26, nod: 0.25, twist: far * 0.35, yaw: 0.25 }, 5); }
+  private bend(s: SeatObj, t: Thing) { s.items = s.items.filter((x) => x !== t); this.reachFor(s, t.o.position); }
+  private reachFor(s: SeatObj, p: THREE.Vector3) { s.p.root.visible = true; const l = p.clone().sub(this.chair(s)).applyAxisAngle(Y, -(s.a + Math.PI)); const far = Math.min(1, Math.max(0, (Math.hypot(l.x - 0.23, l.z) - 0.55) / 0.42)); if (s.me) { this.lunge(s, 0.35 + far * 0.6, 0.45); s.p.pose.twist = far * 0.3; } else this.sit(s, { lean: 0.20 + far * 0.26, nod: 0.25, twist: far * 0.35, yaw: 0.25 }, 5); }
+  private readonly dealt = new WeakSet<Event>();
+  /** What somebody gets at every load comes out of his own pocket: up from under the table in his left hand, one thing after the other, each set down in its place. */
+  private async bring(s: SeatObj, ids: readonly ItemId[], late: number) {
+    const st = this.stage, gen = this.gen, { L } = s.p.hands, size = new THREE.Box3(), v = V(), from = this.below(s), round = Math.abs(Math.sin(s.a)) > 0.5 ? 0.1 : 0; let way = 0.7; await st.wait(late); if (gen !== this.gen) return; s.moves++;
+    for (const [i, id] of ids.entries()) {
+      const t = this.give(s, id), d = dirs(s.a), back = 0.30 + way * 0.24; this.reachFor(s, t.o.position); way = from.distanceTo(t.o.position); size.setFromObject(t.o).getSize(v); const half = 0.4 * (Math.abs(d.away.x) * v.x + Math.abs(d.away.z) * v.z); t.o.visible = false;
+      const h = await Held.bring(st, L, t.o, id, d, from, back); this.carried.add(h); if (gen !== this.gen) { h.release(); this.carried.delete(h); return; } t.o.visible = true; await h.set(0.40 + round + way * 0.32, half); this.carried.delete(h); if (gen !== this.gen) return; this.sfx.play('drop', t.o.position, s.me ? 0.8 : 0.6, 0.92 + ((i * 7 + s.i * 3) % 5) * 0.05); if (s.me) this.hum(0.3);
+    }
+    if (!s.me) this.sit(s); this.letGo(s, 0.55);
+  }
+  private readonly carried = new Set<Held>();
   /** The left hand takes it from the table: they all lie on that side. */
   private async pick(s: SeatObj, t: Thing): Promise<Held> {
     const o = t.o; this.bend(s, t);
@@ -295,7 +311,8 @@ export class Board {
   }
   /** In front of whoever uses it: for you, close to the eye. */
   private show(s: SeatObj, dx = 0, dy = 0, dz = 0) { return s.me ? V(-0.05 + dx, 1.27 + dy, 0.47 + dz) : this.from(s, 0.12 - dx, 1.12 + dy, 0.46 - dz); }
-  private below(s: SeatObj, side = 1) { return this.from(s, side * (s.me ? 0.30 : 0.38), 0.55, s.me ? 0.05 : 0.19, 0.1); }
+  /** Under the table, where nobody can see what a hand does. Whoever sits at your side has to reach in below the edge for that; the table hides the one across from you anyway. */
+  private below(s: SeatObj, side = 1) { return s.me ? this.from(s, side * 0.30, 0.55, 0.05, 0.1) : Math.abs(Math.sin(s.a)) > 0.5 ? this.from(s, side * 0.30, 0.56, 0.36, 0.1) : this.from(s, side * 0.38, 0.55, 0.19, 0.1); }
   /** Hand and thing go under the table; the hand comes back alone. */
   private async away(s: SeatObj, h: Held, sec = 0.5) { this.held = null; const p = this.stowing = h.stow(this.below(s), sec); await p; if (this.stowing === p) this.stowing = null; if (this.holder !== s && h.hand.grab === h.g) { this.sit(s); this.letGo(s, 0.5); } }
   private stowing: Promise<void> | null = null;
@@ -337,8 +354,8 @@ export class Board {
   }
   /** The gun jumps where it lies: something inside it changed. */
   private async jolt() { await this.stage.tween(0.40, (k) => { this.hop = Math.sin(k * Math.PI) * 0.045 * (1 - k); }, ease.line); this.hop = 0; }
-  private wrists(s: SeatObj) { return s.me ? V(0, TY + 0.02, 0.80) : this.from(s, 0, 0.80, 0.56); }
-  private tie(s: SeatObj) { this.untie(s); const o = this.thing('beads'); o.position.copy(this.wrists(s)); o.rotation.set(0, s.a, 0); o.scale.setScalar(2.1); s.beads = o; if (!s.me && !s.dead) { s.moves++; s.p.hands.L.rest(0.45, V(0.075, 0.772, 0.50), 0.2); s.p.hands.R.rest(0.45, V(-0.075, 0.772, 0.50), -0.2); } }
+  private wrists(s: SeatObj) { return s.me ? V(0, TY + 0.02, 0.80) : this.from(s, 0, 0.80, 0.392); }
+  private tie(s: SeatObj) { this.untie(s); const o = this.thing('beads'); o.position.copy(this.wrists(s)); o.rotation.set(0, s.a, 0); o.scale.setScalar(2.1); s.beads = o; if (!s.me && !s.dead) { s.moves++; this.calm(s, s.p.hands.L, 0.45); this.calm(s, s.p.hands.R, 0.45); } }
   private untie(s: SeatObj) { if (!s.beads) return; this.stage.scene.remove(s.beads); s.beads = null; if (!s.me && !s.dead) this.letGo(s, 0.55); }
   private veil(s: SeatObj) { s.smoke?.(); const m = s.me ? V(0, 1.02, 0.62) : this.head(s).add(V(0, -0.22, 0).addScaledVector(V(-Math.sin(s.a), 0, -Math.cos(s.a)), 0.12)); s.smoke = this.stage.breath(m, s.me ? 7 : 13, s.me ? 0.55 : 0.75, s.me ? 0.13 : 0.34, 3.4, 0x9a8a78); }
   /** Candles that light themselves, and candles that go out. */
@@ -378,7 +395,7 @@ export class Board {
   private async steal(s: SeatObj, from: SeatObj, id: ItemId) {
     const st = this.stage, t = from.items.find((x) => x.id === id) ?? this.give(from, id); this.hud.say(`<b>${s.me ? 'إنت' : s.name}</b> ${s.me ? 'بگت' : 'باگ'} <b>${ITEM[id].name}</b> من ${from.me ? '<b>عندك</b>' : `<b>${from.name}</b>`}`, 2.6); void this.home(0.4); const b = t.o.position.clone(), h = this.held; this.held = null; h?.drop(); const fist = h?.g.position ?? this.show(s, 0.02), up = upright(dirs(s.a), 1, 0.2); const hk = h?.o ?? this.thing('hook'); hk.scale.setScalar(1.5); hk.rotation.set(0, 0, 0); const line = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 5).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: 0x8a7350, roughness: 1 })); st.scene.add(line);
     const rope = (p: THREE.Vector3) => { const d = fist.clone().sub(p); if (d.lengthSq() < 1e-6) d.set(0, 0.001, 0); line.position.copy(p); line.scale.y = d.length(); line.quaternion.setFromUnitVectors(Y, d.normalize()); hk.position.copy(p); hk.rotation.y = Math.atan2(-(b.x - fist.x), -(b.z - fist.z)) + Math.PI / 2 + 3.14; }; this.sfx.play('whoosh'); const a = fist.clone(); void h?.to(this.show(s, 0.02, 0, -0.20), up, 0.28, 0, 0.5); await st.wait(0.1); await st.tween(0.36, (k) => { const p = a.clone().lerp(b, k); p.y += Math.sin(k * Math.PI) * 0.2; rope(p); }, ease.line); this.sfx.play('hook', b); st.trauma = 0.3; from.items = from.items.filter((x) => x !== t); if (!from.me) this.sit(from, { lean: 0.2, nod: 0.2 }); await st.wait(0.1);
-    const slot = this.free(s), q = itemSpot(slot, this.n); this.spot(t.o, s.a, q.x, q.z, 0, t.o.scale.x); const goal = t.o.position.clone(), sc = t.o.scale.x; s.items.push(t); t.slot = slot; this.sfx.play('slide'); void h?.to(this.show(s, 0.02, 0.10, 0.10), up, 0.7, 0); await st.tween(0.75, (k) => { t.o.position.lerpVectors(b, goal, k); t.o.rotation.y += 0.06; t.o.scale.setScalar(sc + (q.s - sc) * k); rope(t.o.position.clone().add(V(0, 0.02, 0))); }); st.scene.remove(line, hk); h?.release(); this.letGo(s, 0.55); if (!s.me) this.sit(s, {}, 4); this.spot(t.o, s.a, q.x, q.z, q.turn, q.s); this.sit(from); await st.wait(0.2);
+    const slot = this.free(s), q = itemSpot(slot, this.n, t.id); this.spot(t.o, s.a, q.x, q.z, 0, t.o.scale.x); const goal = t.o.position.clone(), sc = t.o.scale.x; s.items.push(t); t.slot = slot; this.sfx.play('slide'); void h?.to(this.show(s, 0.02, 0.10, 0.10), up, 0.7, 0); await st.tween(0.75, (k) => { t.o.position.lerpVectors(b, goal, k); t.o.position.y += Math.sin(k * Math.PI) * 0.17; /* over the gun, not through it */ t.o.rotation.y += 0.06; t.o.scale.setScalar(sc + (q.s - sc) * k); rope(t.o.position.clone().add(V(0, 0.02, 0))); }); st.scene.remove(line, hk); h?.release(); this.letGo(s, 0.55); if (!s.me) this.sit(s, {}, 4); this.spot(t.o, s.a, q.x, q.z, q.turn, q.s); this.sit(from); await st.wait(0.2);
   }
   private async dose(s: SeatObj, good: boolean, n: number, next: Event[]) {
     const st = this.stage; if (good) { this.hud.say(s.me ? `نفعك! اشتعلت ${n > 1 ? 'شمعتين' : 'شمعة'}` : `<b>${s.name}</b> نفعه الدوه`, 2); this.refill(s, n); this.sit(s, { nod: -0.15, glow: 2 }); await st.wait(1.2); this.sit(s); return; }
@@ -436,11 +453,13 @@ export class Board {
   private slump(s: SeatObj) { if (this.holder === s) { this.holder = null; void this.gunTo(REST, 0.45, 0, 1.4).then(() => { this.sfx.play('drop', REST.p); this.shake = 1; this.whole(); }); } this.lunge(s, 0, 0.6); this.sit(s, { lean: -0.24, nod: -0.85, roll: 0.16, tilt: 0.3, glow: 0 }, 4); s.moves++; s.p.hands.L.rest(0.75, V(0.34, 0.50, 0.12)); s.p.hands.R.rest(0.85, V(-0.36, 0.52, 0.10)); }
   /** The front end is there again. */
   private whole() { if (this.hot) { this.hot = false; this.gun.saw(false); } }
+  /** Where the face of a dead man comes to lie: in front of him, where his hands were, and not on the gun. */
+  private fallen(s: SeatObj) { return this.n < 3 ? V(Math.sin(s.a) * 0.355, TY + 0.012, Math.cos(s.a) * 0.355) : V(-0.10, TY + 0.012, 0.682 + 0.82 * (oval(this.n)[0] - 1) * Math.abs(Math.sin(s.a))).applyAxisAngle(Y, s.a); }
   private async out(s: SeatObj) {
     const st = this.stage; s.dead = true; s.smoke?.(); s.smoke = null; this.untie(s); for (const t of [...s.items]) this.toss(s, t); this.sfx.music.end(0.3); this.sfx.music.go('grave', 1.2);
     if (s.me) { this.hud.banner('متت', this.seats.filter((q) => !q.dead).length > 1 ? 'گاعد تتفرج عليهم' : 'الميز ياخذ حقه', 2.6); const g = st.grade; await st.tween(1.9, (k) => { g.dim = 1 - k; }); this.lap(s, 0); s.p.root.visible = false; await st.wait(0.35); await this.lay(0); this.whole(); void st.go(this.wide, 0); g.wipe(1); g.colour = 0.42; for (const q of this.seats) if (!q.me && !q.dead) { this.sit(q); this.letGo(q, 0.2); } await st.tween(0.7, (k) => { g.dim = k; }); return; }
     // the tray comes off his face, and there is nobody behind it
-    this.slump(s); this.fx.pool(V(Math.sin(s.a) * 0.60, 0, Math.cos(s.a) * 0.60), 0.21); const f = s.p.face; f.userData.home = { parent: f.parent, p: f.position.clone(), q: f.quaternion.clone(), s: f.scale.clone() }; st.scene.attach(f); const a = f.position.clone(), q0 = f.quaternion.clone(); const b = V(Math.sin(s.a) * 0.40, TY + 0.012, Math.cos(s.a) * 0.40); void st.go({ p: [b.x * 0.35, 1.40, b.z + 1.18], t: [b.x, 0.98, b.z - 0.25], f: 44 }, 0.8); this.hud.say(`<b>${s.name}</b> مات`, 2.6); const flat = new THREE.Quaternion().setFromAxisAngle(V(1), -Math.PI / 2);
+    this.slump(s); this.fx.pool(V(Math.sin(s.a) * 0.60, 0, Math.cos(s.a) * 0.60), 0.21); const f = s.p.face; f.userData.home = { parent: f.parent, p: f.position.clone(), q: f.quaternion.clone(), s: f.scale.clone() }; st.scene.attach(f); const a = f.position.clone(), q0 = f.quaternion.clone(); const c = V(Math.sin(s.a) * 0.40, 0, Math.cos(s.a) * 0.40), b = this.fallen(s); void st.go({ p: [c.x * 0.35, 1.40, c.z + 1.18], t: [c.x, 0.98, c.z - 0.25], f: 44 }, 0.8); this.hud.say(`<b>${s.name}</b> مات`, 2.6); const flat = new THREE.Quaternion().setFromAxisAngle(V(1), -Math.PI / 2);
     await st.tween(0.52, (k) => { f.position.lerpVectors(a, b, k); f.position.y = a.y + (b.y - a.y) * k * k + 0.10 * Math.sin(k * Math.PI); f.quaternion.slerpQuaternions(q0, flat, k); }, ease.line); this.sfx.play('tray', b); st.trauma = 0.3; this.fx.drip(b.clone().add(V(0, 0.06, 0)), V(0, 1, 0), 10); const w = new THREE.Quaternion(); await st.tween(1.6, (k) => { const tilt = 0.42 * (1 - k) ** 1.6, sp = 9 + k * k * 60; w.setFromAxisAngle(V(Math.cos(sp), 0, Math.sin(sp)), tilt); f.quaternion.copy(w).multiply(flat); f.position.y = b.y + 0.10 * Math.sin(tilt); }, ease.line); await st.wait(0.8);
   }
   private revive(s: SeatObj) { s.dead = false; const f = s.p.face, h = f.userData.home as { parent: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 } | undefined; if (h) { h.parent.add(f); f.position.copy(h.p); f.quaternion.copy(h.q); f.scale.copy(h.s); delete f.userData.home; } f.visible = true; this.sit(s); if (s.me) { this.stage.grade.colour = 0.84; } else this.letGo(s, 0.1); }

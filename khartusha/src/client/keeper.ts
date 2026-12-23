@@ -138,14 +138,14 @@ function tie(): THREE.Mesh {
 const UP = new THREE.Vector3(0, 1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), m1 = new THREE.Matrix4(), q1 = new THREE.Quaternion(); const HALF_TURN = new THREE.Quaternion(0, 1, 0, 0);
 /** Where a hand should be: resting on the table, or around something. `grab` is an object whose x axis runs towards the thumb and whose y points out of the back of the hand. */
 export class Hand {
-  readonly root = new THREE.Group(); readonly way = new Glide(); grab: THREE.Object3D | null = null; /** how hard it shuts: 2 is a fist around a bar */ firm = 2; /** how far its thumb is stretched out to push something */ push = 0;
+  readonly root = new THREE.Group(); readonly way = new Glide(); grab: THREE.Object3D | null = null; /** where it lies when nobody needs it (its own figure's space) */ readonly calm = new THREE.Vector3(); /** how far the whole figure has come forward: a hand that lies on the table stays where it lies */ slid = 0; private lies = true; /** how hard it shuts: 2 is a fist around a bar */ firm = 2; /** how far its thumb is stretched out to push something */ push = 0;
   private readonly still = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; private readonly to = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; private high = 0.05; private had = false; private readonly shut = [0, 1, 2, 3, 4].map(() => new Follow()); private readonly curl = new Float32Array(5); private t = 0;
-  constructor(readonly side: 1 | -1, readonly fingers: Fingers) { this.root.add(fingers.root); this.home(this.still); this.way.set(this.still.p, this.still.q); fingers.bend(this.curl); }
-  private home(o: { p: THREE.Vector3; q: THREE.Quaternion }) { o.p.copy(REST_POS); o.p.x *= this.side; o.q.setFromAxisAngle(UP, -this.side * REST_TURN); }
+  constructor(readonly side: 1 | -1, readonly fingers: Fingers) { this.root.add(fingers.root); this.calm.set(REST_POS.x * side, REST_POS.y, REST_POS.z); this.home(this.still); this.way.set(this.still.p, this.still.q); fingers.bend(this.curl); }
+  private home(o: { p: THREE.Vector3; q: THREE.Quaternion }) { o.p.copy(this.calm); o.q.setFromAxisAngle(UP, -this.side * REST_TURN); }
   /** Let go and go back to the table, or to a point given in the figure's own space. */
-  rest(sec = 0.6, at?: THREE.Vector3, turn = 0) { this.begin(sec, 0.05, null); this.home(this.still); if (at) { this.still.p.copy(at); this.still.q.setFromAxisAngle(UP, -this.side * REST_TURN + turn); } }
+  rest(sec = 0.6, at?: THREE.Vector3, turn = 0) { this.begin(sec, 0.05, null); this.home(this.still); if (at) { this.still.p.copy(at); this.still.q.setFromAxisAngle(UP, -this.side * REST_TURN + turn); } this.lies = this.still.p.y > 0.70; }
   /** An open hand anywhere, turned any way (figure's own space: fingers along z, back of the hand along y). */
-  place(sec: number, p: THREE.Vector3, q: THREE.Quaternion) { this.begin(sec, 0.02, null); this.still.p.copy(p); this.still.q.copy(q); }
+  place(sec: number, p: THREE.Vector3, q: THREE.Quaternion) { this.begin(sec, 0.02, null); this.still.p.copy(p); this.still.q.copy(q); this.lies = false; }
   take(o: THREE.Object3D, sec = 0.5) { this.begin(sec, 0.07, o); }
   private begin(sec: number, high: number, o: THREE.Object3D | null) { this.had = !!this.grab; this.high = high; this.grab = o; this.way.go(sec); if (sec < 0.03) { this.goal(null); this.way.set(this.to.p, this.to.q); for (const f of this.shut) { f.x = o ? this.firm : 0; f.v = 0; } } }
   get there() { return this.way.k >= 1; }
@@ -154,7 +154,7 @@ export class Hand {
   /** 0 flat on the table, 2 a fist */
   get state() { return this.shut[1]!.x; }
   private goal(root: THREE.Object3D | null) {
-    const { p, q } = this.to; if (!this.grab || !root) { p.copy(this.still.p); q.copy(this.still.q); return; }
+    const { p, q } = this.to; if (!this.grab || !root) { p.copy(this.still.p); q.copy(this.still.q); if (this.lies) p.z -= this.slid; return; }
     this.grab.updateWorldMatrix(true, false); m1.copy(root.matrixWorld).invert().multiply(this.grab.matrixWorld).decompose(p, q, v1); if (this.side > 0) q.multiply(HALF_TURN); p.sub(v1.copy(BAR).applyQuaternion(q));
   }
   /** The way bows upwards; a hand that turns over goes round its own side of the thing instead of through it. */

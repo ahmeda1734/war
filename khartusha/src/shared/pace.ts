@@ -2,11 +2,13 @@
 import type { Event, ItemId } from '../sim/rules.ts';
 
 export const USE_MS: Record<ItemId, number> = { eye: 2000, lighter: 3050, can: 2100, saw: 4900, beads: 3050, hook: 1150, coin: 2950, cup: 2500, drug: 2400, spoon: 2800, smoke: 2500, dice: 3050, domino: 2250 };
+const LOAD = [11_100, 12_100, 13_100, 14_800, 15_150, 16_050, 16_950];
 export function pace(e: Event, next?: Event): number {
   switch (e.e) {
     case 'round': return 3400;
-    case 'load': { const n = e.live + e.blank; return 8900 + n * (n > 5 ? 750 : 850); }
-    case 'deal': return 460 + e.items.length * 230;
+    case 'load': return LOAD[Math.min(8, Math.max(2, e.live + e.blank)) - 2]!;
+    // people bring their things at the same time: see `paceAll`
+    case 'deal': return 950 + e.items.length * 1070;
     case 'turn': return 450;
     case 'freed': return 1150;
     case 'use': return USE_MS[e.item];
@@ -25,6 +27,7 @@ export function pace(e: Event, next?: Event): number {
 }
 /** Tests play faster: `k` times. Always 1 for people. */
 export const tempo = { k: 1 };
-export const paceAll = (ev: Event[]) => ev.reduce((s, e, i) => s + pace(e, ev[i + 1]), 0) / tempo.k;
+/** Several things that everybody gets one after the other take as long as the longest row of them. */
+export const paceAll = (ev: Event[]) => { let sum = 0, row = 0; ev.forEach((e, i) => { const t = pace(e, ev[i + 1]); if (e.e !== 'deal') { sum += t; return; } row = Math.max(row, t); if (ev[i + 1]?.e !== 'deal') { sum += row; row = 0; } }); return sum / tempo.k; };
 /** Thinking time before somebody else plays for you. */
 export const TURN_MS = 60_000, OATH_MS = 14_000;

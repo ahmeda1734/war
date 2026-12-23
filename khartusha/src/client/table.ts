@@ -1,5 +1,6 @@
 // The table and what lies where on it. Seat 0 is always the one looking: +z runs from the middle towards that chair.
 import * as THREE from 'three';
+import type { ItemId } from '../sim/rules.ts';
 import { done, hump } from './glide.ts';
 import { dice, grime, lathe, mesh, paint, pbr } from './kit.ts';
 import { brass, oldBrass } from './props.ts';
@@ -22,8 +23,23 @@ const at = (r: number, deg: number, s: number, turn: number): Spot => { const a 
 /** On a line that runs along the edge of the oval, `inset` metres inside it. */
 const edge = (x: number, inset: number, s: number, turn: number): Spot => { const a = TR * oval(2)[0] - inset, b = TR * oval(2)[1] - inset; return { x, z: b * Math.sqrt(Math.max(0.05, 1 - (x / a) ** 2)), s, turn }; };
 /** Places in front of a seat, in the seat's own frame. Fewer people, more room and larger things. The candles are on the right hand, along the edge. */
-export const candleSpot = (n: number): Spot => (n < 3 ? edge(0.560, 0.165, 1.80, 0.36) : at(0.690, 29, 1.28, 0.51));
-export const itemSpot = (i: number, n: number): Spot => { const c = i % 4, back = i > 3, turn = 0.35 + ((i * 1.1) % 0.9); return n < 3 ? edge(back ? -0.30 - c * 0.185 : -0.23 - c * 0.215, back ? 0.350 : 0.165, 1.75, turn) : at(back ? 0.540 : 0.690, back ? -13 - c * 10.5 : -11.5 - c * 8.8, 1.16, turn); };
+export const candleSpot = (n: number): Spot => (n < 3 ? { x: 0.590, z: 0.499, s: 1.80, turn: 0.36 } : n < 4 ? at(0.690, 42, 1.28, 0.737) : at(0.690, 29, 1.28, 0.51));
+/** Where the brass plate with the name stands: so far from the middle, and turned so far (radians) from the line to the chair. With three people the muzzle points at one of them. */
+export const plateSpot = (n: number) => (n === 3 ? { r: 0.53, a: 0.21 } : { r: n > 3 ? 0.51 : 0.52, a: 0 });
+/** Where the hands of somebody who waits lie, in his own space, left and right: behind the plate, beside his candles and his things. Round a table for four there is only room for one; the other one is on his knee. */
+export const handSpot = (n: number, side: 1 | -1) => (n > 3 && side < 0 ? new THREE.Vector3(-0.24, 0.58, 0.24) : new THREE.Vector3(side * 0.116, 0.772, n > 2 ? 0.322 : 0.332));
+/** Eight places for things, the first four far from each other. Worked out so that on a full table nothing lies inside anything else, whatever it is and whoever sits there: `npm run touch`. */
+const PLACES: Record<2 | 3 | 4, readonly (readonly [x: number, z: number])[]> = {
+  2: [[-0.291, 0.568], [-0.467, 0.558], [-0.684, 0.443], [-0.874, 0.279], [-0.383, 0.336], [-0.692, 0.259], [-0.814, 0.069], [-0.578, 0.028]],
+  3: [[-0.234, 0.664], [-0.425, 0.573], [-0.286, 0.445], [-0.521, 0.531], [-0.482, 0.374], [-0.338, 0.636], [-0.202, 0.507], [-0.380, 0.409]],
+  4: [[-0.215, 0.687], [-0.353, 0.616], [-0.486, 0.504], [-0.273, 0.463], [-0.161, 0.325], [-0.421, 0.562], [-0.232, 0.581], [-0.344, 0.395]],
+};
+/** How each thing lies: the turn that brings its long side across the seat, the middle of its outline as it was modelled, and its size beside the others. Then all of them are turned alike, away to the right, like tools somebody laid out. */
+const LIES: Record<ItemId, readonly [turn: number, x: number, z: number, size: number]> = {
+  eye: [2.688, 0.0152, -0.0114, 1], lighter: [0, 0, 0, 1], beads: [2.932, 0.0305, 0.0050, 0.76], hook: [0.244, 0.0051, 0.0268, 0.82], coin: [0.559, 0, 0, 1], cup: [0.070, 0, 0, 0.90], drug: [1.571, 0, 0, 1],
+  spoon: [0.035, -0.0039, -0.0020, 0.90], smoke: [3.107, 0.0172, 0.0233, 0.88], dice: [0.489, 0.0111, 0.0059, 1], domino: [0, 0, 0, 1], can: [0.559, 0, 0, 1], saw: [4.852, -0.0082, -0.0012, 0.86],
+};
+export const itemSpot = (i: number, n: number, id: ItemId): Spot => { const [t, mx, mz, k] = LIES[id], [x, z] = PLACES[n < 3 ? 2 : n < 4 ? 3 : 4][i % 8]!, s = (n < 3 ? 1.75 : 1.16) * k, turn = t + 0.9076, c = Math.cos(turn), q = Math.sin(turn); return { x: x - (mx * c + mz * q) * s, z: z - (mz * c - mx * q) * s, s, turn }; };
 export const seatAngle = (seat: number, you: number, n: number) => (((seat - you + n) % n) / n) * Math.PI * 2;
 
 export function buildTable(): THREE.Group {
