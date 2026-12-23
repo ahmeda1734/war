@@ -16,6 +16,7 @@
     "arena": "node tools/arena.ts",
     "shots": "node tools/shots.mjs",
     "pace": "node tools/pace.mjs",
+    "touch": "node tools/touch.mjs",
     "start": "node dist/server.mjs"
   },
   "devDependencies": {
