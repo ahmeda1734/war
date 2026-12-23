@@ -69,3 +69,23 @@ export function loft(sec: [number, number, number, number][], seg = 28, n = 40, 
 }
 export function arch(w: number, h: number, x = 0, y = 0): THREE.Path { const r = w / 2; const p = new THREE.Path(); p.moveTo(x - r, y); p.lineTo(x - r, y + h - r * 1.15); p.quadraticCurveTo(x - r, y + h - r * 0.25, x, y + h); p.quadraticCurveTo(x + r, y + h - r * 0.25, x + r, y + h - r * 1.15); p.lineTo(x + r, y); p.closePath(); return p; }
 export function put<T extends THREE.Object3D>(o: T, x: number, y: number, z: number, ry = 0, s = 1): T { o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); return o; }
+
+export const once = <T>(f: () => T) => { let v: T | undefined; return () => (v ??= f()); };
+/** Every triangle its own flat plane, with uv in metres taken from the side it faces. */
+export function facet(src: THREE.BufferGeometry): THREE.BufferGeometry {
+  const g = src.index ? src.toNonIndexed() : src; g.computeVertexNormals(); const p = g.attributes.position!, n = g.attributes.normal!; const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { const x = Math.abs(n.getX(i)), y = Math.abs(n.getY(i)), z = Math.abs(n.getZ(i)); const v = x > y && x > z ? [p.getZ(i), p.getY(i)] : y > z ? [p.getX(i), p.getZ(i)] : [p.getX(i), p.getY(i)]; uv.set(v as [number, number], i * 2); }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
+}
+/** Tiling worn paint in a few hard-edged tones, dark to light, then the odd one out (rust, dirt). One tile is 22 cm. */
+export function patina(tones: [string, string, string, string, string], seed: number, stretch: [number, number] = [1, 1], N = 256): THREE.CanvasTexture {
+  const r = dice(seed); const L = 64, lat = Array.from({ length: L * L }, () => r()); const at = (x: number, y: number) => lat[(((y % L) + L) % L) * L + (((x % L) + L) % L)]!; const ease = (t: number) => t * t * (3 - 2 * t);
+  const noise = (u: number, v: number, f: number, k: number) => { const X = u * f * stretch[0], Y = v * f * stretch[1]; const x = Math.floor(X), y = Math.floor(Y), a = ease(X - x), b = ease(Y - y), px = f * stretch[0], py = f * stretch[1]; const q = (i: number, j: number) => at((i % px) + k * 7, (j % py) + k * 13); return (q(x, y) * (1 - a) + q(x + 1, y) * a) * (1 - b) + (q(x, y + 1) * (1 - a) + q(x + 1, y + 1) * a) * b; };
+  const rgb = tones.map((t) => [1, 3, 5].map((i) => parseInt(t.slice(i, i + 2), 16)));
+  const t = paint(N, N, (c) => { const im = c.createImageData(N, N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N, v = y / N; const n = noise(u, v, 3, 1) * 0.42 + noise(u, v, 7, 2) * 0.28 + noise(u, v, 17, 3) * 0.18 + r() * 0.12; const odd = noise(u, v, 4, 5) * 0.6 + noise(u, v, 13, 6) * 0.3 + r() * 0.1; const k = odd > 0.64 ? 4 : n < 0.36 ? 0 : n < 0.50 ? 1 : n < 0.62 ? 2 : 3; const q = rgb[k]!; im.data.set([q[0]!, q[1]!, q[2]!, 255], (y * N + x) * 4); } c.putImageData(im, 0, 0); });
+  t.repeat.set(1 / 0.22, 1 / 0.22); return t;
+}
+/** Takes the shine off everything: old things under one lamp do not sparkle. */
+export function matte(root: THREE.Object3D) {
+  root.traverse((o) => { const m = (o as THREE.Mesh).material; for (const x of Array.isArray(m) ? m : m ? [m] : []) { const s = x as THREE.MeshPhysicalMaterial; if (!s.isMeshStandardMaterial || s.userData.matte) continue; s.userData.matte = true; const wet = s.transparent && s.opacity < 0.95; s.metalness *= 0.22; s.roughness = wet ? Math.max(s.roughness, 0.38) : 1; if (!wet && s.roughnessMap && !s.metalnessMap) s.roughnessMap = null; s.envMapIntensity = Math.min(s.envMapIntensity, wet ? 1.1 : 0.7); if (s.clearcoat) s.clearcoat = 0; s.needsUpdate = true; } });
+}

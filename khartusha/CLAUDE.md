@@ -21,12 +21,19 @@ look before they approve it. Next: online 1v1, then four players, then sound, th
 ## Checks
 
 `npm run typecheck`, `npm test`, `npm run arena` (balance), `npm run build`.
-Pictures: `npx vite`, then `node tools/shots.mjs out 960x540 "?still&shot=table&mood=lamp"`
+Pictures: `npx vite`, then `node tools/shots.mjs out 960x540 "?still&shot=table&mood=ink"`, more places with `VIEWS=gun,room`
 (shots and moods are listed at the top of `src/client/look.ts` and in `post.ts`). Software rendering takes a while.
 
 ## Art
 
 - `NODE_USE_ENV_PROXY=1 node tools/assets.mjs [id]` downloads and shrinks Poly Haven files.
 - `node tools/sculpt/keeper.mjs [coat|shirt|scarf|hand]` carves the body from distance functions into small GLBs.
-- Faces are serving trays beaten over a face (`keeper.ts`): copper, enamel, tin, brass.
+- Faces are serving trays beaten over a face and torn open at the mouth (`keeper.ts`): copper, enamel, tin, brass.
+- The owner asked for a broad, frightening, easily read gun and for drawing with less shine. So: `gun.ts` is faceted and
+  dull, `matte()` in `kit.ts` takes the shine off the whole scene, and the `ink` mood in `post.ts` draws 540 lines with
+  dark outlines and only the colours in `INK`. Live shells are red, blanks turquoise: keep both obvious in every mood.
+- The owner liked the red-brown version best (redder than tobacco, less than crimson) and wants constant mental unease.
+  Fluorescent colour is kept for a few things that hurt: the sick green passage with somebody standing in it, the pink
+  sign with a dead letter, the burning tea. Do not spread it further, or it stops working.
+- No star shapes on the table: half covered by the gun they read as something else. The inlay is a round flower.
 - `three` stays at 0.187 until `postprocessing` accepts 0.188.

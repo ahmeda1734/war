@@ -1,51 +1,13 @@
-// Things made here because nobody gives them away: the gun, shells, tea glasses, narghile, samovar and the eight items.
+// Things made here because nobody gives them away: tea glasses, narghile, samovar and the eight items.
 import * as THREE from 'three';
-import { boxGeo, dice, flat, grime, lathe, loft, mesh, model, paint, pbr, put, specks, tex, tube, turned } from './kit.ts';
-import type { ItemId, Kind } from '../sim/rules.ts';
+import { boxGeo, dice, flat, grime, lathe, mesh, model, once, paint, pbr, put, specks, tex, tube, turned } from './kit.ts';
+import type { ItemId } from '../sim/rules.ts';
 
-const once = <T>(f: () => T) => { let v: T | undefined; return () => (v ??= f()); };
 export const brass = once(() => pbr('rusty_metal_02', 3, 3, { noMap: true, color: 0xc9954c, metal: 0.7, rough: 0.6, bump: 0.35, ao: 0, env: 2.6 }));
 export const oldBrass = once(() => pbr('rusty_metal_02', 3, 3, { noMap: true, color: 0x94703a, metal: 0.7, rough: 0.8, bump: 0.6, ao: 0, env: 2.2 }));
-const steel = once(() => pbr('rusty_metal_02', 4, 4, { color: 0x7c766c, metal: 0.62, rough: 0.66, bump: 0.35, ao: 0, env: 2.6 }));
-const dark = once(() => flat(0x0b0a0a, 0.7, 0.4));
-const walnut = once(() => pbr('dark_wood', 2.6, 5, { color: 0x9a7a62, metal: 0, rough: 0.72, bump: 0.8 }));
-
-/** Pump gun along +x (muzzle), about a metre long, origin at the balance point. */
-export function gun(): { root: THREE.Group; pump: THREE.Group; muzzle: THREE.Object3D } {
-  const root = new THREE.Group(), pump = new THREE.Group(); const S = steel(), W = walnut();
-  const side = new THREE.Shape(); side.moveTo(-0.105, 0.010); side.lineTo(-0.085, 0.030); side.quadraticCurveTo(-0.07, 0.036, -0.05, 0.036); side.lineTo(0.095, 0.036); side.lineTo(0.108, 0.030); side.lineTo(0.108, -0.026); side.lineTo(0.02, -0.030); side.lineTo(-0.075, -0.026); side.quadraticCurveTo(-0.105, -0.022, -0.105, 0.010);
-  const rec = new THREE.ExtrudeGeometry(side, { depth: 0.030, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 4, curveSegments: 10 }); rec.translate(0, 0, -0.015); root.add(mesh(rec, S));
-  const pipe = (r: number, ri: number, l: number) => { const g = lathe([[ri, 0], [ri, l], [ri + (r - ri) * 0.5, l + 0.0012], [r, l], [r, 0]], 36); g.rotateZ(-Math.PI / 2); return g; };
-  root.add(mesh(pipe(0.0122, 0.0094, 0.50), S, 0.10, 0.017, 0), mesh(new THREE.CircleGeometry(0.0095, 24).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0 }), 0.52, 0.017, 0));
-  root.add(mesh(pipe(0.0118, 0.002, 0.385), S, 0.10, -0.013, 0)); const capG = lathe([[0, 0.022], [0.009, 0.0215], [0.0135, 0.018], [0.0135, 0.002], [0.0118, 0]], 32); capG.rotateZ(-Math.PI / 2); root.add(mesh(capG, S, 0.485, -0.013, 0));
-  root.add(mesh(boxGeo(0.016, 0.034, 0.010), S, 0.452, 0.002, 0), mesh(new THREE.SphereGeometry(0.0032, 12, 10), brass(), 0.592, 0.032, 0));
-  // rib on the barrel
-  root.add(mesh(boxGeo(0.485, 0.0022, 0.006), S, 0.345, 0.0315, 0)); for (let i = 0; i < 15; i++) root.add(mesh(new THREE.BoxGeometry(0.004, 0.004, 0.004), S, 0.115 + i * 0.033, 0.0295, 0, false));
-  // pump
-  const ribs: [number, number][] = [[0.0125, 0], [0.0205, 0.001], [0.0225, 0.008]]; for (let i = 0; i < 13; i++) { const x = 0.014 + i * 0.0112; ribs.push([0.0228, x], [0.0198, x + 0.0028], [0.0198, x + 0.0052], [0.0228, x + 0.008]); } ribs.push([0.0225, 0.163], [0.0195, 0.171], [0.0125, 0.172]);
-  const pg = lathe(ribs, 40); pg.rotateZ(-Math.PI / 2); pg.scale(1, 1.02, 1.08); pump.add(mesh(pg, W, 0.215, -0.012, 0)); for (const z of [-0.0125, 0.0125]) pump.add(mesh(boxGeo(0.12, 0.007, 0.0022), S, 0.16, -0.010, z)); root.add(pump);
-  // ejection port, bolt, screws, engraved plate
-  root.add(mesh(boxGeo(0.066, 0.021, 0.002), dark(), 0.035, 0.016, 0.0186, false), mesh(boxGeo(0.052, 0.014, 0.003), flat(0x8d8a84, 0.28, 1), 0.030, 0.0155, 0.0186));
-  for (const [x, y] of [[-0.075, 0.012], [-0.03, -0.016], [0.085, -0.016], [0.02, -0.018]] as const) for (const z of [-1, 1]) { const s = mesh(new THREE.CylinderGeometry(0.0036, 0.0036, 0.002, 16).rotateX(Math.PI / 2), S, x, y, z * 0.0195); root.add(s, mesh(new THREE.BoxGeometry(0.0062, 0.0009, 0.0008), dark(), x, y, z * 0.0206, false)); }
-  const plate = paint(512, 192, (c, w, h) => { c.fillStyle = '#7d5c2e'; c.fillRect(0, 0, w, h); grime(c, w, h, 40, 8, '14,8,3', 0.6, 0.1); c.strokeStyle = 'rgba(20,9,2,.9)'; c.lineWidth = 4; c.strokeRect(10, 10, w - 20, h - 20); c.lineWidth = 3; for (let i = 0; i < 9; i++) { const x = 40 + i * 54; c.beginPath(); c.moveTo(x, h / 2 - 50); c.quadraticCurveTo(x + 40, h / 2 - 10, x, h / 2 + 50); c.moveTo(x + 40, h / 2 - 50); c.quadraticCurveTo(x, h / 2 + 10, x + 40, h / 2 + 50); c.stroke(); } });
-  root.add(mesh(boxGeo(0.066, 0.023, 0.0016), new THREE.MeshStandardMaterial({ map: plate, metalness: 0.9, roughness: 0.45 }), -0.045, 0.016, 0.0194), mesh(boxGeo(0.10, 0.024, 0.0016), new THREE.MeshStandardMaterial({ map: plate, metalness: 0.9, roughness: 0.45 }), 0.0, 0.014, -0.0194));
-  { const uv = (root.children.at(-2) as THREE.Mesh).geometry.attributes.uv!; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 15 + 0.5, uv.getY(i) * 43 + 0.5); const u2 = (root.children.at(-1) as THREE.Mesh).geometry.attributes.uv!; for (let i = 0; i < u2.count; i++) u2.setXY(i, u2.getX(i) * 10 + 0.5, u2.getY(i) * 41 + 0.5); }
-  // guard and trigger
-  root.add(mesh(tube([[0.012, -0.028, 0], [0.006, -0.050, 0], [-0.018, -0.058, 0], [-0.046, -0.054, 0], [-0.058, -0.030, 0]], 0.0026, 40, 8), S), mesh(tube([[-0.016, -0.026, 0], [-0.019, -0.038, 0], [-0.013, -0.050, 0]], 0.0024, 16, 8), flat(0x9a968e, 0.3, 1)));
-  // stock, its wrist bound with cloth where it once broke
-  root.add(mesh(loft([[-0.098, 0.006, 0.0255, 0.0185], [-0.135, 0.000, 0.0215, 0.0175], [-0.175, -0.014, 0.0200, 0.0175], [-0.215, -0.030, 0.0260, 0.0185], [-0.28, -0.044, 0.0400, 0.0205], [-0.36, -0.056, 0.0540, 0.0225], [-0.425, -0.064, 0.0620, 0.0230], [-0.432, -0.065, 0.0600, 0.0210]], 36, 60), W), mesh(loft([[-0.431, -0.065, 0.0615, 0.0222], [-0.437, -0.0655, 0.0630, 0.0235], [-0.448, -0.066, 0.0625, 0.0232], [-0.452, -0.066, 0.0590, 0.0205]], 36, 16), flat(0x120d0b, 0.9)));
-  const rag = pbr('fabric_pattern_05', 14, 14, { noMap: true, color: 0x6e5c42, metal: 0, bump: 1 }); for (let i = 0; i < 9; i++) { const t = mesh(new THREE.TorusGeometry(0.0208, 0.0042, 8, 30), rag, -0.146 - i * 0.0052, -0.004 - i * 0.0019, 0); t.rotation.set(0.05 * (i % 3), Math.PI / 2 + 0.18 * ((i % 2) - 0.5), 0); t.scale.set(0.88, 1.03, 1); root.add(t); }
-  root.add(mesh(tube([[-0.165, -0.030, 0.012], [-0.172, -0.055, 0.020], [-0.186, -0.061, 0.034], [-0.20, -0.062, 0.046]], 0.0012, 20, 6), rag), put(eyeBead(0.011), -0.206, -0.062, 0.054));
-  const muzzle = new THREE.Object3D(); muzzle.position.set(0.61, 0.017, 0); root.add(muzzle); return { root, pump, muzzle };
-}
-
-const hull = { live: once(() => flat(0x86100a, 0.62)), blank: once(() => flat(0x3c4850, 0.65)) };
-const shellGeo = once(() => { const n: [number, number][] = [[0, 0.0185], [0.0098, 0.0185], [0.0098, 0.058], [0.0092, 0.0605], [0.0074, 0.0608], [0.0068, 0.0575], [0, 0.0565]]; return lathe(n, 28); });
-const headGeo = once(() => lathe([[0, 0.0006], [0.0030, 0.0006], [0.0032, 0], [0.0108, 0], [0.0113, 0.0006], [0.0113, 0.0018], [0.0101, 0.0024], [0.0101, 0.0190], [0.0098, 0.0192]], 28));
-export function shell(kind: Kind): THREE.Group { const g = new THREE.Group(); g.add(mesh(shellGeo(), hull[kind]()), mesh(headGeo(), brass())); return g; }
 
 const glassMat = once(() => new THREE.MeshPhysicalMaterial({ color: 0x1c2622, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.26, envMapIntensity: 5, side: THREE.DoubleSide, depthWrite: false, specularIntensity: 1 }));
-const teaMat = once(() => new THREE.MeshStandardMaterial({ color: 0x5e2408, roughness: 0.12, emissive: 0x2c0c00, emissiveIntensity: 0.5, transparent: true, opacity: 0.93 }));
+const teaMat = once(() => new THREE.MeshStandardMaterial({ color: 0x7a2206, roughness: 0.12, emissive: 0xd83400, emissiveIntensity: 0.5, transparent: true, opacity: 0.93 }));
 const saucer = once(() => paint(256, 64, (c, w, h) => { c.fillStyle = '#c9bfa8'; c.fillRect(0, 0, w, h); c.fillStyle = '#7a1a14'; c.fillRect(0, 6, w, 9); c.fillStyle = '#9a7a35'; c.fillRect(0, 2, w, 3); c.fillRect(0, 17, w, 2); for (let i = 0; i < 16; i++) { c.beginPath(); c.arc(8 + i * 16, 30, 4, 0, 7); c.fillStyle = '#7a1a14'; c.fill(); } grime(c, w, h, 40, 4, '40,24,10', 0.5, 0.08); }));
 const cupGeo = once(() => turned([[0, 0.004], [0.017, 0.0035], [0.0205, 0.0065], [0.0225, 0.018], [0.0185, 0.040], [0.0195, 0.058], [0.0245, 0.080]], 36, 50)); const teaGeo = once(() => turned([[0, 0.0065], [0.0165, 0.0065], [0.0215, 0.018], [0.0176, 0.040], [0.0184, 0.056], [0.0202, 0.064], [0, 0.064]], 32, 50));
 const goldRim = once(() => new THREE.TorusGeometry(0.0245, 0.0006, 8, 40).rotateX(Math.PI / 2).translate(0, 0.080, 0)); const plateGeo = once(() => lathe([[0.052, 0.0125], [0.049, 0.0110], [0.036, 0.0052], [0.024, 0.0032], [0, 0.0032], [0, 0], [0.024, 0], [0.038, 0.003], [0.052, 0.0110]], 44));
@@ -120,8 +82,3 @@ export function tawli(): THREE.Group {
   const r = dice(12); const a = flat(0xcdbf9c, 0.5), b = flat(0x1a0d08, 0.5); for (let i = 0; i < 22; i++) { const q = Math.floor(r() * 6), k = r() < 0.5 ? -1 : 1, up = r() < 0.5 ? -1 : 1; g.add(mesh(new THREE.CylinderGeometry(0.0145, 0.0145, 0.006, 24), i % 2 ? a : b, k * (0.030 + q * 0.036 + 0.012), 0.015 + (i % 5 === 0 ? 0.006 : 0), up * (0.105 - Math.floor(r() * 3) * 0.029))); } g.add(put(diceItem(), 0.06, 0.012, 0.004)); return g;
 }
 
-/** The dented copper tray the shells are counted on before they go in. */
-export function shellTray(kinds: Kind[]): THREE.Group {
-  const g = new THREE.Group(); const w = 0.052 * 8 + 0.02, d = 0.094; const T = oldBrass(); g.add(mesh(boxGeo(w, 0.003, d), T, 0, 0.0015, 0)); for (const z of [-1, 1]) g.add(mesh(boxGeo(w + 0.006, 0.010, 0.003), T, 0, 0.005, z * d / 2)); for (const x of [-1, 1]) g.add(mesh(boxGeo(0.003, 0.010, d), T, x * w / 2, 0.005, 0));
-  for (let i = 1; i < 8; i++) g.add(mesh(boxGeo(0.0016, 0.0045, d - 0.01), brass(), (i - 4) * 0.052, 0.005, 0)); kinds.forEach((k, i) => { const s = shell(k); s.rotation.set(-Math.PI / 2, 0, 0); s.position.set((i - 3.5) * 0.052, 0.0145, 0.030); s.scale.setScalar(1.12); g.add(s); }); return g;
-}
