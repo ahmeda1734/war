@@ -91,6 +91,9 @@ function Reel({ last }) {
 
 /* ---------- the last chance ---------- */
 
+/** All six words have to be in sight at once, on small phones too. */
+const choice = () => (innerHeight < 600 ? 24 : 30);
+
 export function Guess() {
   const v = S.v, r = v.result, { options, hover } = v.guess, O = who(r.outsider), mine = r.outsider === v.me;
   const [pick, setPick] = useState(null);
@@ -102,7 +105,7 @@ export function Guess() {
     <div class="scroll">
       <div class="guess-head"><${Head} id=${O.id} mood="sweat" name=${false} cls="big" /><div><h1>${mine ? Y('انكمشت! بس بعدك تگدر تنقذ نفسك', 'انكمشتي! بس بعدچ تگدرين تنقذين نفسچ') : html`<bdi>${O.name}</bdi> ${G(O, 'يحزر السالفة', 'تحزر السالفة')}`}</h1>
         <p class="sub">${mine ? 'السالفة وحدة من هذني. إذا عرفتها، نقطتين.' : guessLine(O)}</p></div></div>
-      <div class="options">${options.map((w, i) => html`<button type="button" key=${w} class=${at === i ? 'at' : ''} disabled=${!mine} aria-pressed=${at === i} onClick=${() => choose(i)}><${Fit} text=${w} max=${30} two=${20} /></button>`)}</div>
+      <div class="options">${options.map((w, i) => html`<button type="button" key=${w} class=${at === i ? 'at' : ''} disabled=${!mine} aria-pressed=${at === i} onClick=${() => choose(i)}><${Fit} text=${w} max=${choice} two=${20} /></button>`)}</div>
     </div>
     <div class="dock">${mine ? html`<${Btn} c="yellow" cls="big" sound="vote" disabled=${pick === null} onClick=${() => act('guess', { i: pick })}>${pick === null ? 'اختار وحدة' : 'هاي هي!'}<//>`
       : html`<${Crowd} ids=${v.in.filter(id => id !== O.id)} moodOf=${() => 'sus'} cls="tiny" />`}</div>
@@ -122,7 +125,7 @@ export function Verdict() {
       <div class="guess-head"><${Head} id=${O.id} mood=${done ? (ok ? 'cool' : 'sad') : 'sweat'} name=${false} cls="big" /><div>
         <h1 key=${n} class="slam">${!done ? html`${G(O, 'اختار', 'اختارت')} «${options[pick] ?? '…'}»` : ok ? G(O, 'عرفها!', 'عرفتها!') : 'غلط!'}</h1>
         <p class="sub">${done ? verdictLine(ok, O) : 'وهي…'}</p></div></div>
-      <div class="options">${options.map((w, i) => html`<button type="button" key=${w} disabled class=${done && w === word ? 'yes' : i === pick ? (done ? 'no' : 'at') : done ? 'off' : ''}><${Fit} text=${w} max=${30} two=${20} /></button>`)}</div>
+      <div class="options">${options.map((w, i) => html`<button type="button" key=${w} disabled class=${done && w === word ? 'yes' : i === pick ? (done ? 'no' : 'at') : done ? 'off' : ''}><${Fit} text=${w} max=${choice} two=${20} /></button>`)}</div>
     </div>
   </main>`;
 }

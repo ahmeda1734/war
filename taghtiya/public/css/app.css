@@ -86,6 +86,7 @@ h3 { font: 400 21px/1.2 var(--show); margin-top: 22px; }
 .btn.coral { --c: var(--coral); } .btn.teal { --c: var(--teal); } .btn.pink { --c: var(--pink); }
 .btn.plain { --c: var(--sand); box-shadow: inset 0 -6px 0 rgba(45, 42, 50, .09); font-size: 21px; min-height: 52px; }
 .btn .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; padding-block: 5px; }
+.btn .cut.long { font-size: .78em; }
 .btn.grow { width: auto; }
 .again { font-weight: 800; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; padding: 8px 6px; }
 .chip { --c: var(--sand); color: var(--ink); display: inline-flex; align-items: center; gap: 5px; background: var(--c); border-radius: 999px; padding: 6px 13px 7px; font: 700 16px/1.15 Tajawal, sans-serif; white-space: nowrap; }
@@ -106,8 +107,9 @@ h3 { font: 400 21px/1.2 var(--show); margin-top: 22px; }
 .fc .crown { position: absolute; top: -6%; inset-inline-start: -6%; width: 46%; transform: rotate(16deg); }
 .icon .crown { width: 25px; }
 .crowd { display: grid; grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); gap: 12px 10px; }
-.crowd.tiny { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; }
-.crowd.tiny .head { width: 54px; }
+/* six people, the usual evening, fit in one row from 360 px up */
+.crowd.tiny { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 5px; }
+.crowd.tiny .head { width: 50px; }
 .crowd.tiny .nm { font-size: 13px; }
 .crowd.tiny.packed { gap: 6px; } .crowd.tiny.packed .head { width: 45px; } .crowd.tiny.packed .nm { display: none; }
 .crowd .late .fc { animation: nudge 2.4s infinite; }
@@ -332,7 +334,7 @@ h3 { font: 400 21px/1.2 var(--show); margin-top: 22px; }
 .guess-head h1 { text-align: start; font-size: 28px; }
 .guess-head h1.slam { font-size: 40px; }
 .options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.options button { min-height: clamp(76px, 14dvh, 124px); border-radius: 24px; background: var(--sand); box-shadow: inset 0 -6px 0 rgba(45, 42, 50, .1); padding: 8px 12px 12px; color: var(--ink); transition: transform .15s var(--spring), background .12s, opacity .2s; display: grid; place-items: center; min-width: 0; }
+.options button { min-height: clamp(76px, 14dvh, 124px); border-radius: 24px; background: var(--sand); box-shadow: inset 0 -6px 0 rgba(45, 42, 50, .1); padding: 8px 12px 12px; color: var(--ink); transition: transform .15s var(--spring), background .12s, opacity .2s; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-width: 0; }
 .options .at { background: var(--yellow); transform: scale(1.05) rotate(-1.5deg); }
 .options .yes { background: #fff; transform: scale(1.06); box-shadow: inset 0 0 0 5px var(--ink); }
 .options .no { opacity: .75; text-decoration: line-through; text-decoration-thickness: 4px; background: var(--yellow); }
@@ -473,8 +475,17 @@ h3 { font: 400 21px/1.2 var(--show); margin-top: 22px; }
   .front { padding-top: 16px; }
   .press svg { display: none; }
   .duo { grid-template: 1fr / 1fr 1fr; }
+  .options { grid-template-columns: repeat(3, 1fr); }
+  .ballot-done { display: none; }
 }
 @media (max-height: 600px) {
+  .cards .crowd.tiny { gap: 4px 6px; } .cards .crowd.tiny .head { width: 36px; } .cards .crowd.tiny .nm { display: none; }
+  .guess-head { margin: 0 0 10px; }
+  .guess-head .head { width: 84px; }
+  .guess-head h1 { font-size: 22px; }
+  .guess-head .sub { font-size: 14px; }
+  .options { gap: 8px; }
+  .options button { min-height: 62px; padding: 6px 10px 10px; }
   .top { height: 44px; }
   .press { padding: 10px 22px 9px; } .press svg { width: 46px; } .press b { font-size: 27px; }
   .front { padding-top: 12px; border-width: 10px; } .front p { font-size: 16px; }

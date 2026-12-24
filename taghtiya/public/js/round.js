@@ -157,6 +157,6 @@ export function Vote() {
       ${modes.length > 0 && html`<section class="guess-mode"><h2>${Y('شتتوقع المود؟', 'شتتوقعين المود؟')} <small>${mute ? 'ما ينحسبلك، بس اختار حتى محد يشك.' : 'إذا تحس الجولة غريبة. صح +٢، غلط −١'}</small></h2>
         <div class="chips">${modes.map(k => html`<button type="button" class="chip pick-mode" key=${k} aria-pressed=${mode === k} onClick=${() => { play('tap'); setMode(mode === k ? null : k); }}>${MODES[k].emoji} ${MODES[k].name}</button>`)}</div></section>`}
     </div>
-    <div class="dock"><div class="row"><${PeekBtnFor} /><${Btn} c="coral" cls="big grow" sound="vote" disabled=${!to} onClick=${() => act('vote', { to, mode })}>${to ? html`<span class="cut">صوّت على <bdi>${who(to).name}</bdi></span>` : 'اختار واحد'}<//></div></div>
+    <div class="dock"><div class="row"><${PeekBtnFor} /><${Btn} c="coral" cls="big grow" sound="vote" disabled=${!to} onClick=${() => act('vote', { to, mode })}>${to ? html`<span class=${`cut ${[...who(to).name].length > 8 ? 'long' : ''}`}>صوّت على <bdi>${who(to).name}</bdi></span>` : 'اختار واحد'}<//></div></div>
   </main>`;
 }

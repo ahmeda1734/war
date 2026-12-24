@@ -157,7 +157,17 @@ export function draw(code = '0000', mood = '', hat = '') {
   return out;
 }
 
-export const randomFace = () => PARTS.map(n => Math.floor(Math.random() * n).toString(36)).join('');
-export const nextPart = (code, i) => [...code].map((x, k) => (k === i ? ((parseInt(x, 36) + 1) % PARTS[k]).toString(36) : x)).join('');
+/** Faces are silly, nobody's clothes are the joke: a headscarf never comes with a moustache or a beard. */
+const odd = f => f[3] === '6' && '345'.includes(f[2]);
+export function randomFace() {
+  let f;
+  do f = PARTS.map(n => Math.floor(Math.random() * n).toString(36)).join(''); while (odd(f));
+  return f;
+}
+export function nextPart(code, i) {
+  let f = code;
+  do f = [...f].map((x, k) => (k === i ? ((parseInt(x, 36) + 1) % PARTS[k]).toString(36) : x)).join(''); while (i > 1 && odd(f));
+  return f;
+}
 export const skinOf = code => SKINS[parseInt(code?.[0] ?? '0', 36) % SKINS.length];
 export const svg = (code, mood, size = 120, hat = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -14 124 136" width="${size}" height="${size * 136 / 124}">${draw(code, mood, hat)}</svg>`;

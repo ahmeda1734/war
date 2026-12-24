@@ -8,7 +8,8 @@ exists to make a group of adult friends laugh; when a choice is open, take the f
 
 ```
 npm start                        # serves page and rooms on $PORT, 3000 by default; no build step
-npm test                         # rules, whole games, sockets, word bank
+npm test                         # rules, whole games, sockets, word bank, faces, a chaos run
+SEED=1000 node --test test/chaos.test.js   # the chaos run with other rooms
 node tools/make_images.mjs       # icons and invite picture, needs Playwright; only after changing the art
 python3 tools/extend_tajawal.py <in> <out>  # Tajawal with چ گ ژ ک ی; only to make the font again
 ```
@@ -40,6 +41,10 @@ python3 tools/extend_tajawal.py <in> <out>  # Tajawal with چ گ ژ ک ی; only 
 - The adult category is words only: embarrassing, never explicit, off until the host says that
   everybody is an adult. No pictures for it.
 - Dares are light, and fine for somebody who sits on the other side of a call.
+- Faces are silly, nobody's clothes are the joke: `odd` in `faces.js` keeps a moustache or a beard from
+  landing under a headscarf.
+- `useStore` listens in a layout effect. With `useEffect` a quick server answers before the page
+  listens, and the phone stays blank (`test/store.test.js`).
 
 ## Writing
 
@@ -58,4 +63,5 @@ middle range and check on a phone. iPhones on silent mute the page; the sound bu
 
 Cream `#FFF8EC`, ink `#2D2A32`, coral, yellow, teal, violet and pink are in `app.css`. Lalezar for what
 is read across the sofa, Tajawal for the rest. Check 320×568, 390×844, a phone on its side, and twelve
-players with long names; `Fit` in `ui.js` shrinks big words.
+players with long names; `Fit` in `ui.js` shrinks big words, but only inside a box that cannot grow
+(`minmax(0, 1fr)` in a grid, `min-width: 0` in a row).
