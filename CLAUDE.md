@@ -18,7 +18,8 @@ rayat/            the game Rayat, finished and live: https://rayat-3u6y.onrender
 2. Keep everything inside a new folder named after the game, with its own `CLAUDE.md`,
    `README.md`, `package.json` and tests. Do not change `rayat/` or other games.
 3. Useful skills besides what `router` picks: `composing-game-music`,
-   `balancing-strategy-games`, `baking-3d-sprites`, `deploying-web-games-render`.
+   `balancing-strategy-games`, `baking-3d-sprites`, `deploying-web-games-render`,
+   `composing-heartbeat-tension-music`, `building-believable-3d-in-code`, `shipping-3d-games-by-link`.
 4. Work on a branch. Ask before pushing to `main`.
 
 ## Putting it online (Render, free plan)

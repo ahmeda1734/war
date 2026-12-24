@@ -135,7 +135,10 @@ Names only, for hosts that hide or cut descriptions. Open the one that fits by n
 
 - **From our own shipped games:** `composing-game-music` (original soundtrack),
   `balancing-strategy-games` (measure and fix overpowered things), `baking-3d-sprites`
-  (detailed 2D art from 3D models), `deploying-web-games-render` (online link and checks)
+  (detailed 2D art from 3D models), `deploying-web-games-render` (online link and checks),
+  `composing-heartbeat-tension-music` (horror music and shots that lead the pulse),
+  `building-believable-3d-in-code` (hands, people, motion, dark look),
+  `shipping-3d-games-by-link` (smooth on phones, friends by link)
 
 ## Use what's available
 
