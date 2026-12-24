@@ -47,3 +47,25 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+
+  - type: web
+    name: sawalif
+    runtime: node
+    rootDir: sawalif
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --omit=dev --no-audit --no-fund
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - sawalif/**
+      ignoredPaths:
+        - "**/*.md"
+        - sawalif/docs/**
+        - sawalif/test/**
+        - sawalif/tools/**
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

@@ -8,6 +8,7 @@
 |---|---|
 | [rayat](rayat) | لعبة رايات: https://rayat-3u6y.onrender.com |
 | [alfasil](alfasil) | لعبة الفاصل، ضحك وتحقيق للربع من ٣ لـ١٢ لاعب، كلمن من موبايله: https://alfasil-3u6y.onrender.com |
+| [sawalif](sawalif) | سوالف الچذابين، چذب وغدر للربع من ٣ لـ١٢ لاعب، كلمن من موبايله |
 | [.claude/skills](.claude/skills) | السكلات، تنقرأ وحدها بكل محادثة على هذا المستودع |
 
 </div>
