@@ -41,7 +41,7 @@ export function Peeper() {
 
 /** A character: the bust alone, or the whole card with its name. */
 export const Bust = ({ c, mood, cls = '' }) => { const s = useMemo(() => bust(c, mood), [c, mood]); return html`<span class=${`bust ${cls}`} dangerouslySetInnerHTML=${raw(s)} />`; };
-export const Card = ({ c, cls = '', children, ...rest }) => html`<span class=${`card ${cls}`} style=${`--c:${CHAR[c].tint[0]};--d:${CHAR[c].tint[1]}`} ...${rest}><b>${CHAR[c].name}</b><${Bust} c=${c} />${children}</span>`;
+export const Card = ({ c, cls = '', children, ...rest }) => html`<span class=${`card ${CHAR[c].name.length > 9 ? 'long' : ''} ${cls}`} style=${`--c:${CHAR[c].tint[0]};--d:${CHAR[c].tint[1]}`} ...${rest}><b>${CHAR[c].name}</b><${Bust} c=${c} />${children}</span>`;
 export const Back = ({ cls = '' }) => html`<span class=${`card back ${cls}`} dangerouslySetInnerHTML=${raw(back)} />`;
 
 export const Coin = () => html`<svg class="coin" viewBox="-15 -15 30 30" aria-hidden="true"><circle r="13" cy="1.500" fill="#C67F12" /><circle r="12.500" cy="-.500" fill="#FFC93C" /><circle r="8" cy="-.500" fill="none" stroke="#E39A1C" stroke-width="2.600" /><path d="M-3.500-1V2.500H3.500V-3.500" fill="none" stroke="#A8640A" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" /></svg>`;

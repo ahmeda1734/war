@@ -44,7 +44,7 @@ function House({ s, flip, can }) {
 /** «طرفين»: the ones upstairs, the ones downstairs, and the neighbourhood's box on the landing between them. */
 function Floors({ can }) {
   const t = S.t, split = [0, 1].every(x => t.seats.some(s => s.side === x && !s.out)), mine = t.seats.find(s => s.id === t.me?.seat)?.side;
-  const floor = x => { const l = t.seats.filter(s => s.side === x); return html`<div class="floor" style=${`--n:${Math.max(3, l.length)}`}>${l.map((s, i) => html`<${House} key=${s.id} s=${s} flip=${i > 0 && i === l.length - 1} can=${can(s)} />`)}</div>`; };
+  const floor = x => { const l = t.seats.filter(s => s.side === x); return html`<div class=${`floor ${l.length > 3 ? 'many' : ''}`} style=${`--n:${Math.max(3, l.length)}`}>${l.map((s, i) => html`<${House} key=${s.id} s=${s} flip=${i > 0 && i === l.length - 1} can=${can(s)} />`)}</div>`; };
   const sign = x => html`<b class=${`side${x} ${mine === x ? 'mine-side' : ''}`}><span>${SIDE_NAMES[x]}</span></b>`;
   return html`<section class="street floors" aria-label="المحلة">${floor(0)}
     <div class="landing">${split ? sign(0) : html`<b>كلمن لنفسه!</b>`}<span class="till" data-s="box">الصندوق <span class="money" key=${t.box}>${num(t.box)}<${Coin} /></span></span>${split ? sign(1) : html`<b>ماكو طرف ثاني</b>`}</div>

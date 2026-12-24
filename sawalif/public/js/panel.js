@@ -77,7 +77,7 @@ function Pick() {
     <div class=${`targets t${m.to.length}`}>${m.to.map(id => {
       const s = seatOf(id), folk = s.people.length ? s.people : s.folk, old = folk.flatMap(grudges)[0];
       return html`<button type="button" key=${id} class="target" style=${`--c:${colorOf(id)}`} onClick=${() => { if (!early()) { play('tap'); choose(id); } }}>
-        <span class="faces">${folk.map(p => html`<${Mug} key=${p} id=${p} bare level=${Math.min(1, who(p).nose)} />`)}</span>
+        <span class=${`faces n${folk.length}`}>${folk.map(p => html`<${Mug} key=${p} id=${p} bare level=${Math.min(1, who(p).nose)} />`)}</span>
         <b><bdi>${folk.map(p => who(p).name).join(' و')}</bdi></b><small>${old ?? html`${num(s.coins)}<${Coin} />`}</small></button>`;
     })}</div></div>`;
 }
