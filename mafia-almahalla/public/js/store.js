@@ -1,0 +1,52 @@
+// What this phone knows and shows: one object, one way to change it.
+import { isFace, randomFace } from './shared/face.js';
+
+export const read = (k, other) => { try { return JSON.parse(localStorage.getItem(`mahalla.${k}`)) ?? other; } catch { return other; } };
+export const save = (k, v) => { try { localStorage.setItem(`mahalla.${k}`, JSON.stringify(v)); } catch { /* a private window */ } };
+/** The same for this tab only: every tab is a player of its own. */
+export const tab = {
+  get: k => { try { return JSON.parse(sessionStorage.getItem(`mahalla.${k}`)); } catch { return null; } },
+  set: (k, v) => { try { v == null ? sessionStorage.removeItem(`mahalla.${k}`) : sessionStorage.setItem(`mahalla.${k}`, JSON.stringify(v)); } catch { /* the same */ } },
+};
+
+/** The picture and the name this phone used the last time. */
+export function kept() {
+  const m = read('me', {});
+  return { name: String(m.name ?? '').slice(0, 40), face: isFace(m.face) ? m.face : randomFace(), g: m.g === 'f' ? 'f' : 'm' };
+}
+export const S = {
+  v: null,          // what the server told this phone (server/game.js, view)
+  at: 0,            // when it said so
+  link: 'wait',     // wait: never connected yet; on; off: lost; taken: the seat is open on another screen
+  me: kept(),
+  spare: false,     // a second player on the same phone, in another tab: not the one to remember
+  door: null,       // a room seen through the keyhole
+  studio: null,     // taking the picture: what happens after it
+  sheet: null,      // { is, … } the page that slides up
+  show: null,       // a scene that fills the screen: the paper, or somebody being thrown out
+  toast: null,
+  blind: read('blind', false), // the referee has covered the names of the characters
+  busy: false,
+};
+
+let draw = () => {}, waiting = false;
+export const onChange = f => { draw = f; };
+export function set(patch) {
+  Object.assign(S, patch);
+  if (waiting) return;
+  waiting = true;
+  queueMicrotask(() => { waiting = false; draw(); });
+}
+export const keepMe = patch => { const me = { ...S.me, ...patch }; if (!S.spare) save('me', me); set({ me }); };
+
+let hush;
+export function toast(text) {
+  clearTimeout(hush);
+  set({ toast: { text, id: Date.now() } });
+  hush = setTimeout(() => set({ toast: null }), 2600 + text.length * 35);
+}
+
+export const isHost = () => !!S.v && S.v.host === S.v.me;
+export const isRef = () => !!S.v && S.v.ref === S.v.me;
+export const seat = id => S.v?.seats?.find(s => s.id === id);
+export const myself = () => seat(S.v?.me);

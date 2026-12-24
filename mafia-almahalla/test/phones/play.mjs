@@ -1,0 +1,343 @@
+// Plays the game through its own screen on pretend phones.
+//   npm run test:phones               everything, side by side
+//   npm run test:phones -- night      only the parts with that name
+// Needs playwright (CHROMIUM=/path/to/chrome for another browser). SHOTS=folder keeps a picture of every screen.
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { serve } from '../../server/index.js';
+import { SHAPES, lint, lose, phone, sleep, until } from './phones.mjs';
+
+const { chromium } = createRequire(`${process.cwd()}/`)('playwright');
+const SHOTS = process.env.SHOTS, ROLES = /المافيا|الزعيم|المحقق|الطبيب|المواطن/;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+const NAMES = [['علي', '0010', 'm'], ['زينب', '3473', 'f'], ['حسون', '2162', 'm'], ['مصطفى عبد الرزاق', '6821', 'm'], ['نور', '4875', 'f'], ['أبو ياسر', '8221', 'm'], ['Sara', '1604', 'f'], ['كرّار', '7908', 'm'], ['رسل', '5746', 'f'], ['حيدر', '9b9c', 'm'], ['شهد', '247b', 'f'], ['عباس أبو الگهوة', '052a', 'm'], ['دعاء', '3113', 'f']];
+const as = i => ({ before: m => { if (!localStorage.getItem('mahalla.me')) localStorage.setItem('mahalla.me', JSON.stringify(m)); }, arg: { name: NAMES[i][0], face: NAMES[i][1], g: NAMES[i][2] } });
+const btn = (p, name) => p.getByRole('button', { name }).first();
+const press = (p, name) => btn(p, name).click();
+const text = p => p.evaluate(() => document.body.innerText);
+/** The last thing the server told this phone. */
+const view = p => p.wire.filter(f => f.startsWith('42["state"')).map(f => JSON.parse(f.slice(2))[1]).at(-1);
+
+let app, browser;
+async function room(n, { shapes = [SHAPES.big], calm = true } = {}) {
+  const mk = async (i, url) => { const p = await phone(browser, url, { size: shapes[i % shapes.length], calm, ...as(i) }); p.setDefaultTimeout(6000); return p; };
+  const host = await mk(0, app.url);
+  await press(host, 'افتح غرفة');
+  await host.waitForSelector('.case b');
+  const code = new URL(host.url()).pathname.slice(3), rest = [];
+  for (let i = 1; i < n; i++) {
+    const p = await mk(i, `${app.url}/r/${code}`);
+    await press(p, /^ادخل/);
+    await p.waitForSelector('.board');
+    rest.push(p);
+  }
+  const all = [host, ...rest];
+  return { host, rest, all, code, done: async () => {
+    for (const p of all) assert.deepEqual(p.errors.filter(e => !/ERR_INTERNET_DISCONNECTED|WebSocket connection|ERR_NETWORK/.test(e)), [], 'no errors on any phone');
+    await Promise.all(all.map(p => p.context().close()));
+  } };
+}
+/** Holds the card down while `f` looks. */
+async function hold(p, f) {
+  const b = await p.locator('.hold').boundingBox();
+  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await p.mouse.down();
+  await p.waitForSelector('.open .front');
+  await sleep(500);
+  const r = await f();
+  await p.mouse.up();
+  await p.waitForSelector('.front', { state: 'detached' });
+  return r;
+}
+const dawn = async h => { while (!await btn(h, /طلّع الصبح/).count()) { await press(h, /^التالي/); await sleep(60); } };
+const paper = p => p.locator('.show .btn').click();
+const pick = async (h, name) => { await h.locator('.pickme', { hasText: name }).click(); await h.locator('.pickme.on', { hasText: name }).waitFor(); };
+
+const parts = {
+  /** Whoever peeks at somebody's phone, or reads what it was sent, learns nothing. */
+  async secrets() {
+    const { host, rest, done } = await room(8);
+    await host.getByRole('switch', { name: 'الزعيم' }).click();
+    await press(host, 'وزّع الورق');
+    await Promise.all(rest.map(p => p.waitForSelector('.hold')));
+    let family = 0;
+    for (const p of rest) {
+      const { card } = view(p), before = await p.content();
+      assert.doesNotMatch(await text(p), ROLES, 'nothing on the screen before the thumb is down');
+      assert.ok(!before.includes('class="front'), 'and nothing hidden in the page either');
+      const shown = await hold(p, () => p.locator('.front').innerText());
+      assert.match(shown, ROLES, 'the card shows while it is held');
+      for (const [i, [name]] of NAMES.slice(1, 8).entries()) if (rest[i] !== p) assert.equal(shown.includes(name), !!card.kin?.includes(view(rest[i]).me), `${name} on a ${card.role}'s card`);
+      if (card.kin) family++;
+      assert.doesNotMatch(await text(p), ROLES, 'gone when the thumb is up');
+      for (const f of p.wire) assert.ok(!f.includes('"desk"'), 'the papers of the referee stay with the referee');
+    }
+    assert.ok(host.wire.some(f => f.includes('"desk"')), 'and this check would notice them');
+    assert.equal(family, 2);
+    await until(() => host.locator('.looked.yes').count().then(n => n === 7), 'the referee to see that all have looked');
+    assert.match(await text(host), ROLES, 'the referee sees everything');
+    await press(host, 'غطّي الأدوار');
+    assert.doesNotMatch(await host.locator('.roster').innerText(), ROLES);
+    // a quick tap on a slow phone: down and up before anything could be drawn
+    for (const end of ['pointerup', 'pointercancel', 'blur']) {
+      await rest[1].evaluate(e => { document.querySelector('.hold').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); dispatchEvent(new Event(e)); }, end);
+      await sleep(500);
+      assert.equal(await rest[1].locator('.open, .front').count(), 0, `the card stays open after a quick ${end}`);
+    }
+    // the thumb is still down when the phone is put away
+    const p = rest[0], b = await p.locator('.hold').boundingBox();
+    await p.mouse.move(b.x + 50, b.y + 40); await p.mouse.down(); await p.waitForSelector('.open');
+    await p.evaluate(() => dispatchEvent(new Event('blur')));
+    await p.waitForSelector('.front', { state: 'detached' });
+    await p.mouse.up();
+    await done();
+  },
+
+  /** In the dark every phone is the same picture, dot by dot. */
+  async night() {
+    const { host, rest, code, done } = await room(7);
+    await press(host, 'وزّع الورق');
+    await rest[0].waitForSelector('.hold');
+    await press(host, /نزّل الليل/);
+    await pick(host, 'حسون'); await press(host, /^التالي/); await pick(host, 'نور'); // protected and killed
+    await dawn(host); await press(host, /طلّع الصبح/);
+    await Promise.all([host, ...rest].map(paper));
+    await host.locator('.row-man', { hasText: 'زينب' }).click(); await press(host, /بالتصويت/);
+    await rest[0].locator('.verdict').waitFor();
+    // one opens the menu, one is still reading, one holds the card down
+    await paper(rest[2]); await press(rest[2], 'القائمة');
+    await paper(rest[3]);
+    const b = await rest[3].locator('.hold').boundingBox();
+    await rest[3].mouse.move(b.x + 80, b.y + 30); await rest[3].mouse.down();
+    await paper(host); await press(host, /نزّل الليل/);
+    await Promise.all(rest.map(p => p.waitForSelector('.night')));
+    const late = await phone(browser, `${app.url}/r/${code}`, { size: SHAPES.big, calm: true, ...as(9) });
+    await press(late, 'ادخل'); await late.waitForSelector('.night');
+    await rest[1].reload(); await rest[1].waitForSelector('.night');
+    await sleep(500);
+    const [first, ...others] = await Promise.all([...rest, late].map(p => p.screenshot()));
+    others.forEach((x, i) => assert.ok(first.equals(x), `phone ${i + 2} looks different at night`));
+    assert.ok(!first.equals(await host.screenshot()), 'the referee sees something else');
+    await rest[3].mouse.up();
+    await late.context().close();
+    await done();
+  },
+
+  /** The smallest table: two whole games, one after the other, with a new referee for the second. */
+  async whole() {
+    const { host, rest, all, done } = await room(5, { calm: false });
+    const play = async (ref, players) => {
+      await Promise.all(players.map(p => p.waitForSelector('.hold')));
+      const role = p => view(p).card.role, name = p => view(p).seats.find(s => s.id === view(p).me).name;
+      const dealt = players.map(role).sort();
+      assert.deepEqual(dealt, ['citizen', 'detective', 'doctor', 'mafia'], 'four players, four cards');
+      const bad = players.find(p => role(p) === 'mafia'), doc = players.find(p => role(p) === 'doctor'), cop = players.find(p => role(p) === 'detective'), man = players.find(p => role(p) === 'citizen');
+      const [baddy, medic, victim] = [bad, doc, man].map(name); // at night no phone is told even its own name
+      await press(ref, /نزّل الليل/);
+      await ref.locator('.stations .now', { hasText: 'الطبيب' }).waitFor(); await pick(ref, medic); await press(ref, 'التالي');
+      await ref.locator('.stations .now', { hasText: 'المافيا' }).waitFor(); await pick(ref, victim); await press(ref, 'التالي');
+      await ref.locator('.stations .now', { hasText: 'المحقق' }).waitFor(); await pick(ref, baddy); await ref.locator('.answer.mafia').waitFor(); await press(ref, 'التالي');
+      await press(ref, /طلّع الصبح/);
+      for (const p of [ref, ...players]) { await p.waitForSelector('.gazette'); assert.ok((await p.locator('.gazette').innerText()).includes(victim), 'the paper names the dead'); }
+      await sleep(1600);
+      await Promise.all([ref, ...players].map(paper));
+      await man.getByText(/إنت[ي]? ميت/).waitFor();
+      assert.equal(await cop.getByText(/إنت[ي]? ميت/).count(), 0);
+      await ref.locator('.row-man', { hasText: baddy }).click(); await press(ref, /بالتصويت/);
+      for (const p of players) assert.match(await p.locator('.verdict').innerText({ timeout: 6000 }), /المافيا/);
+      await Promise.all([ref, ...players].map(paper));
+      await ref.locator('.verdict-hint.town').click(); await ref.locator('.sheet .btn.main').click();
+      await Promise.all([ref, ...players].map(p => p.getByText('فازت المحلة').waitFor()));
+    };
+    await press(host, 'وزّع الورق');
+    await play(host, rest);
+    await press(host, 'لعبة ثانية');
+    await rest[0].getByText('إنتي الحكم').waitFor(); // the next one in the circle
+    await press(host, 'وزّع الورق'); // the host still owns the room
+    await play(rest[0], [host, ...rest.slice(1)]);
+    assert.equal(view(host).games, 2);
+    await done(all);
+  },
+
+  /** The referee changes a card in the middle of the game: its owner sees it, the family notices, nobody else hears anything. */
+  async swap() {
+    const { host, rest, done } = await room(8);
+    await press(host, 'وزّع الورق'); await Promise.all(rest.map(p => p.waitForSelector('.hold')));
+    await press(host, /نزّل الليل/); await dawn(host); await press(host, /طلّع الصبح/); await Promise.all([host, ...rest].map(paper));
+    const role = p => view(p).card.role, name = p => view(p).seats.find(s => s.id === view(p).me).name;
+    const man = rest.find(p => role(p) === 'citizen'), bad = rest.filter(p => role(p) === 'mafia'), others = rest.filter(p => p !== man && !bad.includes(p));
+    const before = await Promise.all(others.map(p => p.wire.length)), was = others.map(p => JSON.stringify(view(p)));
+    await host.locator('.row-man', { hasText: name(man) }).click(); await press(host, /بدّل ورقته/);
+    await host.locator('.who.give', { hasText: 'المافيا' }).first().click();
+    await until(() => role(man) === 'mafia', 'the new card');
+    others.forEach((p, i) => { for (const f of p.wire.slice(before[i])) if (f.startsWith('42["state"')) assert.equal(JSON.stringify(JSON.parse(f.slice(2))[1]), was[i], 'the others are told nothing new'); });
+    const shown = await hold(man, () => man.locator('.front').innerText());
+    assert.match(shown, /تبدّلت!/); assert.match(shown, /المافيا/);
+    for (const p of bad) { assert.ok(shown.includes(name(p))); assert.ok((await hold(p, () => p.locator('.front').innerText())).includes(name(man)), 'the family sees the new one'); }
+    await sleep(200);
+    assert.doesNotMatch(await hold(man, () => man.locator('.front').innerText()), /تبدّلت!/, 'news only once');
+    await done();
+  },
+
+  /** A dark screen, a refresh and a lost line in every phase: the same place and the same card. */
+  async back() {
+    const { host, rest, done } = await room(6), p = rest[0], check = async (sel, what) => { await p.reload(); await p.waitForSelector(sel); await host.reload(); await host.waitForSelector(what); };
+    await check('.board', '.file');
+    await press(host, 'وزّع الورق');
+    await p.waitForSelector('.hold');
+    const card = await hold(p, () => p.locator('.front').innerText());
+    await check('.deal .hold', '.looked');
+    assert.equal(await hold(p, () => p.locator('.front').innerText()), card);
+    await lose(p, 1500);
+    await press(host, /نزّل الليل/);
+    await p.waitForSelector('.night', { timeout: 15_000 });
+    await pick(host, 'نور');
+    await check('.night', '.pickme.on');
+    await dawn(host);
+    await Promise.all([lose(p, 2500), sleep(400).then(() => press(host, /طلّع الصبح/))]);
+    await p.waitForSelector('.gazette', { timeout: 15_000 }); // it missed the moment, not the paper
+    await paper(p);
+    await check('.suspects', '.roster');
+    assert.equal(await p.locator('.gazette').count(), 0, 'an old paper is not news');
+    assert.equal(await hold(p, () => p.locator('.front').innerText()), card);
+    await press(host, 'خلصت اللعبة'); await host.locator('.sheet .btn.big').first().click();
+    await p.waitForSelector('.poster');
+    await check('.poster', '.poster');
+    await press(host, 'لعبة ثانية');
+    await p.waitForSelector('.file'); // the next referee
+    await done();
+  },
+
+  /** The phone of the referee dies in the middle of the night: nobody stays in the dark for ever. */
+  async lost() {
+    const { host, rest, code } = await room(6), [ref, p] = rest, { game } = app.rooms.find(code);
+    await press(host, 'غيّره'); await host.locator('.pickme', { hasText: 'زينب' }).click();
+    await ref.getByText('إنتي الحكم').waitFor();
+    await press(host, 'وزّع الورق');
+    await press(ref, /نزّل الليل/);
+    await p.waitForSelector('.night');
+    await ref.context().close();
+    const gone = () => { game.who(game.ref).off -= 61_000; game.changed(); }; // a minute later
+    await until(() => !game.who(game.ref).on, 'the server to notice');
+    gone();
+    await Promise.all([host, p].map(x => x.getByText('الحكم اختفى').waitFor()));
+    if (SHOTS) await host.screenshot({ path: `${SHOTS}/lost-host.png` });
+    assert.equal(await p.getByRole('button').count(), 0);
+    await press(host, 'وگف اللعبة'); await press(host, /أكيد/);
+    await Promise.all([host, p].map(x => x.waitForSelector('.board')));
+    await host.context().close();
+  },
+
+  /** One person, one browser, several tabs. */
+  async tabs() {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }), tab = async url => { const p = await ctx.newPage(); p.setDefaultTimeout(6000); await p.goto(url); return p; };
+    const a = await tab(app.url);
+    await press(a, 'افتح غرفة');
+    await a.getByLabel('اسمك').fill('سجاد التجربة');
+    await press(a, 'افتح الغرفة');
+    await a.waitForSelector('.case');
+    const b = await tab(a.url());
+    await btn(b, /سجاد التجربة/).waitFor(); // «your seat is kept», and next to it a new player with another name
+    await press(b, 'ادخل لاعب جديد');
+    await b.waitForSelector('.board');
+    assert.equal(await a.locator('.pinned').count(), 2);
+    assert.equal(new Set(await a.locator('.pinned .name').allInnerTexts()).size, 2);
+    assert.match(await a.evaluate(() => localStorage['mahalla.me']), /سجاد التجربة/, 'the first one is remembered, not the spare one');
+    await press(a, 'كمّلها بوهميين'); await press(a, '٤ لاعبين');
+    await until(() => a.locator('.pinned').count().then(n => n === 5), 'pretend players');
+    await press(a, 'وزّع الورق');
+    await b.waitForSelector('.hold');
+    // the same seat in a third tab: it moves there, and back
+    const c = await tab(a.url());
+    await c.locator('.idcard.mine').first().click();
+    await Promise.race([a.waitForSelector('.taken'), b.waitForSelector('.taken')]);
+    await done();
+    async function done() { await ctx.close(); }
+  },
+
+  /** The free server is asleep: our own screen, and then straight to the room. */
+  async asleep() {
+    const own = await serve({ log: () => {} }), p = await phone(browser, own.url, { size: SHAPES.big, ...as(0) });
+    await btn(p, 'افتح غرفة').waitFor();
+    await p.evaluate(() => navigator.serviceWorker.ready);
+    await until(() => p.evaluate(async () => (await caches.keys()).length > 0), 'the page to be kept');
+    await own.stop();
+    await p.reload();
+    await p.getByText('دا نصحّي المحلة…').waitFor();
+    if (SHOTS) { await sleep(500); await p.screenshot({ path: `${SHOTS}/asleep.png` }); }
+    const again = await serve({ port: own.port, log: () => {} });
+    await btn(p, 'افتح غرفة').waitFor({ timeout: 15_000 });
+    await press(p, 'افتح غرفة');
+    await p.waitForSelector('.case');
+    await p.context().close();
+    await again.stop();
+  },
+};
+
+/** Every screen on one shape of phone, with that many players: nothing cut, nothing out of reach. */
+for (const [shape, size] of Object.entries(SHAPES)) parts[`shape-${shape}`] = async () => {
+  const bad = [], n = { small: 13, common: 8, big: 13, sideways: 7, fold: 11 }[shape];
+  const see = async (p, what) => { await sleep(90); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${shape}-${what}.png` }); for (const x of await lint(p)) bad.push(`${what}: ${x}`); };
+  const first = await phone(browser, app.url, { size, calm: true });
+  await btn(first, 'افتح غرفة').waitFor(); await see(first, 'home');
+  await press(first, 'عندي رمز'); await see(first, 'code'); await press(first, 'سدّها');
+  await press(first, 'شلون نلعب؟'); await see(first, 'how'); await press(first, 'منو بالمحلة؟'); await see(first, 'roles'); await press(first, 'سدّها');
+  await press(first, 'افتح غرفة'); await see(first, 'studio');
+  await first.context().close();
+
+  const { host: h, rest, all, code, done } = await room(n, { shapes: [size] }), [p] = rest;
+  await see(h, 'lobby'); await see(p, 'lobby-guest');
+  const door = await phone(browser, `${app.url}/r/${code}`, { size, calm: true, ...as(0) });
+  await btn(door, /^ادخل/).waitFor(); await see(door, 'door'); await door.context().close();
+  await h.locator('.pinned').nth(2).click(); await see(h, 'guest'); await press(h, 'سدّها');
+  await press(h, 'غيّره'); await see(h, 'choose-ref'); await press(h, 'سدّها');
+  if (n > 10) { await h.getByRole('radio', { name: 'عصابتين' }).click(); await h.waitForSelector('[aria-checked=true]:text("عصابتين")'); await see(h, 'lobby-gangs'); }
+  await h.getByRole('switch', { name: 'الزعيم' }).click();
+  await btn(h, 'المواطنين: أقل').click(); await btn(h, 'كمّلها بمواطنين').waitFor(); await see(h, 'lobby-short'); await press(h, 'كمّلها بمواطنين');
+  await btn(h, 'وزّع الورق').click();
+  await Promise.all(rest.map(x => x.waitForSelector('.hold')));
+  await see(p, 'card'); await see(h, 'ref-cards');
+  // the fullest card: a family
+  const fam = rest.find(x => view(x).card.kin?.length) ?? p;
+  await hold(fam, () => see(fam, 'card-held'));
+  const boss = rest.find(x => view(x).card.role === 'boss');
+  if (boss) await hold(boss, () => see(boss, 'card-boss'));
+  await press(h, /نزّل الليل/); await p.waitForSelector('.night'); await see(p, 'night');
+  for (let i = 0; i < 6 && !await btn(h, /طلّع الصبح/).count(); i++) {
+    const c = h.locator('.pickme:not(:disabled)'); await c.nth((i * 2 + 2) % await c.count()).click(); await h.waitForSelector('.pickme.on');
+    await see(h, `step-${i}`); await press(h, 'التالي'); await sleep(120);
+  }
+  await see(h, 'dawn'); await press(h, /طلّع الصبح/);
+  await p.waitForSelector('.gazette'); await see(p, 'paper'); await see(h, 'paper-ref');
+  await Promise.all(all.map(paper));
+  await press(h, '٣ دقايق'); await p.waitForSelector('.timer'); await see(p, 'day'); await see(h, 'day-ref');
+  await hold(fam, () => see(fam, 'day-held'));
+  await h.locator('.row-man').nth(2).click(); await see(h, 'man');
+  await press(h, /بدّل ورقته/); await see(h, 'swap'); await press(h, 'سدّها');
+  await h.locator('.row-man').nth(2).click(); await press(h, /بالتصويت/);
+  await p.waitForSelector('.fall .btn'); await see(p, 'fall'); await Promise.all(all.map(paper));
+  await press(p, 'القائمة'); await see(p, 'menu'); await press(p, 'سدّها');
+  await press(h, 'خلصت اللعبة'); await see(h, 'win'); await h.locator('.sheet .btn.big').nth(1).click();
+  await p.waitForSelector('.poster'); await sleep(400); await see(p, 'over'); await see(h, 'over-ref');
+  await done();
+  assert.deepEqual(bad, [], shape);
+};
+
+const only = process.argv[2], names = Object.keys(parts).filter(k => !only || k.includes(only));
+app = await serve({ log: () => {} });
+browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+let failed = 0;
+// a few at a time: more would only wait for each other
+const queue = [...names], from = Date.now();
+await Promise.all(Array.from({ length: 4 }, async () => {
+  for (let k; (k = queue.shift());) {
+    const t = Date.now();
+    try { await parts[k](); console.log(`✔ ${k} (${((Date.now() - t) / 1000).toFixed(1)}s)`); } catch (e) { failed++; console.log(`✖ ${k}\n${String(e.stack ?? e).slice(0, 2500)}`); }
+  }
+}));
+console.log(`${names.length - failed} of ${names.length} parts are fine, ${((Date.now() - from) / 1000).toFixed(0)}s`);
+await browser.close();
+await app.stop();
+process.exit(failed ? 1 : 0);

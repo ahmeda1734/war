@@ -1,0 +1,373 @@
+// One room: who sits here, who holds which card, and what every single phone may know.
+// The people play; the referee leads. The rules of the talking are not in here, only the cards and the bookkeeping.
+//
+//   lobby ─start→ cards ─night→ night ⇄ day … ─over→ over ─again→ lobby
+//
+// view(id) is everything one phone is told. A secret is not hidden on a phone, it is never sent.
+import { GANGS, ROLES, SPECIALS } from '../public/js/shared/roles.js';
+import { clean, num, same } from '../public/js/shared/say.js';
+import { isFace, randomFace } from '../public/js/shared/face.js';
+import { MAX, MIN, PRESETS, RULES, choose, count, deal, defaults, draw, flip, plan } from './deal.js';
+import { dice, shuffle } from './dice.js';
+import { answer, decided, fallen, script } from './night.js';
+
+/** An error whose text the player may read. */
+export class Oops extends Error {}
+
+const NAME = 18;
+/** How long the host may be away (sending the link, for example) before somebody else can press the buttons,
+ *  and the referee before the others are told that his phone is gone. */
+export const AWAY = 60_000;
+const TALK = [30_000, 20 * 60_000]; // the shortest and longest discussion
+/** Pretend players, for trying the game alone. */
+const DUMMIES = ['قدر الدولمة', 'بزونة السطح', 'قنينة الغاز', 'ديچ الجيران', 'نعال ضايع', 'المولدة', 'صوندة الحوش', 'باب الطاق', 'مبردة الهوا', 'ستلايت مايل', 'استكان چاي', 'مخدة العنكبوت'];
+
+const bool = v => v === true;
+
+export class Game {
+  /** `changed()` is called after every change, `kicked(id)` when the host removed somebody; `clock` is { now, set(fn, ms), clear }. */
+  constructor({ code, changed = () => {}, kicked = () => {}, clock = { now: Date.now, set: setTimeout, clear: clearTimeout }, rng = dice }) {
+    Object.assign(this, { code, changed, kicked, clock, rng });
+    this.seats = new Map();
+    this.owner = null;
+    this.ref = null;
+    this.set = defaults();
+    this.games = 0;
+    this.touched = clock.now();
+    this.waiting = {};
+    this.clear();
+  }
+
+  /** Back to an empty table; people, settings and referee stay. */
+  clear() {
+    this.phase = 'lobby';
+    this.n = 0;
+    this.deck = null;     // what was dealt: [[role, how many]], and whether that is a secret
+    this.gangs = 1;
+    this.night = null;    // { i, picks, dead }
+    this.last = {};       // whom the doctor protected the night before
+    this.news = [];       // who died since the last time everybody looked up
+    this.timer = null;    // { total, left, end }
+    this.before = null;   // how it was before this night, in case the button was a mistake
+    this.win = null;
+    for (const s of this.seats.values()) s.card = s.dead = null;
+  }
+
+  get list() { return [...this.seats.values()]; }
+  get players() { return this.list.filter(s => s.id !== this.ref); }
+  get playing() { return !['lobby', 'over'].includes(this.phase); }
+  who(id) { return this.seats.get(id); }
+
+  /** The owner of the room; while he is away for longer, the first one who is here. He gets it back. */
+  get host() {
+    const o = this.who(this.owner);
+    if (o && (o.on || this.clock.now() - o.off < AWAY)) return o.id;
+    return this.list.find(s => s.on && !s.bot)?.id ?? this.owner;
+  }
+
+  /** The referee's phone has been silent for so long that waiting for it may be pointless. */
+  get lost() {
+    const r = this.who(this.ref);
+    return this.playing && !!r && !r.on && this.clock.now() - r.off >= AWAY;
+  }
+
+  /* ---------- people ---------- */
+
+  tidy({ name, face, g }, id) {
+    const full = clean(name, 60), cut = clean(full, NAME);
+    // a name that is too long loses whole words, not half of one
+    const plain = cut === full || full[cut.length] === ' ' ? cut : cut.replace(/ \S*$/, '');
+    if (!plain) throw new Oops('اكتب اسمك أول.');
+    const taken = n => this.list.some(s => s.id !== id && same(s.name) === same(n));
+    let fit = plain;
+    for (let i = 2; taken(fit); i++) fit = `${clean(plain, NAME - 2)} ${num(i)}`;
+    return { name: fit, face: isFace(face) ? face : randomFace(), g: g === 'f' ? 'f' : 'm' };
+  }
+
+  join({ id, ...who }) {
+    if (this.seats.size > MAX) {
+      // a real person beats a pretend one
+      const bot = this.phase === 'lobby' && this.list.findLast(s => s.bot);
+      if (!bot) throw new Oops(`المحلة متروسة: ${num(MAX)} لاعب والحكم.`);
+      this.remove(bot.id);
+    }
+    this.seats.set(id, { id, ...this.tidy(who), on: true, off: 0, bot: false, card: null, dead: null });
+    this.owner ??= id;
+    this.ref ??= id;
+    this.touch();
+  }
+
+  connect(id) {
+    const s = this.who(id);
+    if (!s) return;
+    s.on = true;
+    this.touch();
+  }
+
+  disconnect(id) {
+    const s = this.who(id);
+    if (!s) return;
+    s.on = false;
+    s.off = this.clock.now();
+    this.changed();
+    // the crown may move once he has been away long enough, and the others hear when it is the referee
+    if (id === this.owner || id === this.ref) { this.clock.clear(this.waiting[id]); this.waiting[id] = this.clock.set(() => this.changed(), AWAY + 50); }
+  }
+
+  remove(id) {
+    if (this.ref === id) this.ref = this.after(id);
+    this.seats.delete(id);
+    if (this.owner === id) this.owner = (this.list.find(s => s.on && !s.bot) ?? this.list.find(s => !s.bot))?.id ?? null;
+    if (this.ref && !this.seats.has(this.ref)) this.ref = null;
+    this.ref ??= this.owner;
+  }
+
+  /** Somebody goes home for good. */
+  leave(id) {
+    if (!this.who(id)) return;
+    const lead = this.playing && id === this.ref;
+    this.remove(id);
+    if (lead) this.clear(); // nobody else may see the cards
+    this.touch();
+  }
+
+  /** Who is the referee after this one: the next real person in the circle, rather somebody whose phone is awake. */
+  after(id) {
+    const all = this.list, i = all.findIndex(s => s.id === id);
+    const round = [...all.slice(i + 1), ...all.slice(0, i)].filter(s => !s.bot);
+    return (round.find(s => s.on) ?? round[0])?.id ?? null;
+  }
+
+  touch() {
+    this.touched = this.clock.now();
+    this.changed();
+  }
+
+  stop() { for (const t of Object.values(this.waiting)) this.clock.clear(t); }
+
+  /* ---------- what people press ---------- */
+
+  act(id, m) {
+    const me = this.who(id), f = me && Object.hasOwn(ACTS, String(m?.t)) && ACTS[m.t];
+    if (!f) throw new Oops('هاي شنو؟ ما فهمت.');
+    const { by, at, run } = f;
+    if (by && !by.some(x => this[x] === id)) throw new Oops(by.includes('ref') ? 'هذا شغل الحكم.' : 'هذا شغل المضيف.');
+    if (at && !at.includes(this.phase)) return; // a press that came too late
+    run.call(this, m, me);
+    this.touch();
+  }
+
+  /** The seat an action is about. */
+  aim(id, what = 'who') {
+    const s = typeof id === 'string' && this.who(id);
+    if (!s) throw new Oops('ما لگيته، يمكن طلع.');
+    if (what === 'card' && !s.card) throw new Oops('هذا ما عنده ورقة بهاي اللعبة.');
+    return s;
+  }
+
+  steps() {
+    return script({ seats: this.list, rules: this.set.rules, n: this.n, gangs: this.gangs, last: this.last });
+  }
+
+  kill(s, how) {
+    s.dead = { n: this.n, how };
+    this.news.push({ id: s.id, how });
+  }
+
+  /** Milliseconds left to talk. */
+  left() {
+    const t = this.timer;
+    return t ? Math.max(0, t.end ? t.end - this.clock.now() : t.left) : 0;
+  }
+
+  /* ---------- what one phone may know ---------- */
+
+  view(id) {
+    const { phase, ref, set } = this, me = this.who(id), lead = id === ref;
+    const base = { code: this.code, me: id, host: this.host, ref, phase, n: this.n, games: this.games };
+    if (this.lost) base.lost = true;
+    // At night every phone is told the same: nothing. Not even that somebody's card or life has changed.
+    if (phase === 'night' && !lead) return base;
+
+    const all = lead || phase === 'over';
+    const open = s => s.card && (all || (s.dead && set.rules.reveal));
+    const v = {
+      ...base, set, news: this.news,
+      seats: this.list.map(s => ({
+        id: s.id, name: s.name, face: s.face, g: s.g, on: s.on, bot: s.bot, dead: s.dead?.how ?? null,
+        out: this.playing && !s.card && s.id !== ref,        // came in the middle of a game
+        card: open(s) ? { role: s.card.role, gang: s.card.gang } : null,
+      })),
+      deck: this.playing || phase === 'over' ? (this.deck.secret && !all ? { secret: true } : { ...this.deck, gangs: this.gangs }) : null,
+      win: this.win,
+    };
+    if (phase === 'lobby') v.plan = plan(set, this.players.length);
+    if (phase === 'day' && this.timer) v.timer = { total: this.timer.total, left: this.left(), run: !!this.timer.end };
+    if (me.card && !lead) {
+      const { role, gang } = me.card;
+      v.card = { role, gang, fresh: !!me.card.fresh };
+      if (ROLES[role].kin) v.card.kin = this.list.filter(s => s !== me && s.card && ROLES[s.card.role].kin && s.card.gang === gang).map(s => s.id);
+    }
+    if (lead && this.playing) v.desk = this.desk();
+    return v;
+  }
+
+  /** The referee's papers. */
+  desk() {
+    const d = { seen: this.list.filter(s => s.card?.seen).map(s => s.id), hint: this.phase === 'cards' ? null : decided(this.list, this.gangs) };
+    if (this.phase !== 'night') return d;
+    const steps = this.steps(), { picks, dead } = this.night;
+    d.night = {
+      steps, picks, i: Math.min(this.night.i, steps.length - 1),
+      dead: dead ?? fallen(steps, picks),
+      // what to tell the detective
+      says: Object.fromEntries(steps.filter(s => s.kind === 'detective' && picks[s.id]).map(s => [s.id, answer(this.who(picks[s.id])?.card)])),
+    };
+    return d;
+  }
+}
+
+const HOST = ['host'], REF = ['ref'], BOTH = ['ref', 'host'];
+const DAY = ['day'], NIGHT = ['night'], GAME = ['cards', 'day'];
+
+/** by: who may; at: in which phases. */
+const ACTS = {
+  /* everybody */
+  me: { at: ['lobby', 'over'], run(m, me) { Object.assign(me, this.tidy({ ...me, ...pickKeys(m, ['name', 'face', 'g']) }, me.id)); } },
+  seen: { run(_, me) { if (me.card) { me.card.seen = true; me.card.fresh = false; } } },
+
+  /* the host, before the game */
+  set: { by: HOST, at: ['lobby'], run(m) { this.set = settings(this.set, m); } },
+  ref: { by: HOST, at: ['lobby'], run(m) {
+    const s = this.aim(m.id);
+    if (s.bot) throw new Oops('هذا وهمي، ما يعرف يحكم.');
+    this.ref = s.id;
+  } },
+  kick: { by: HOST, at: ['lobby', 'over'], run(m, me) {
+    const s = this.aim(m.id);
+    if (s === me) throw new Oops('تطرد نفسك؟ أكو زر «اطلع».');
+    this.remove(s.id);
+    this.kicked(s.id);
+  } },
+  bots: { by: HOST, at: ['lobby'], run(m) { // pretend players: as many as it takes to be `to` players; 0 sends them home
+    for (const s of this.list) if (s.bot) this.remove(s.id);
+    const names = shuffle(DUMMIES, this.rng), to = Number.isInteger(m.to) && m.to ? Math.max(MIN, Math.min(MAX, m.to)) : 0;
+    for (let i = 0; this.players.length < to; i++) {
+      const id = `b${i}`;
+      this.seats.set(id, { id, name: names[i], face: randomFace(), g: 'm', on: true, off: 0, bot: true, card: null, dead: null });
+    }
+  } },
+  start: { by: HOST, at: ['lobby'], run() {
+    const ids = this.players.map(s => s.id), p = plan(this.set, ids.length);
+    if (!this.who(this.ref)) throw new Oops('اختاروا حكم أول.');
+    if (p.why) throw new Oops('الورق ما يكفي بالضبط، عدّل العدد.');
+    const cards = draw(this.set, ids.length, this.rng), dealt = deal(ids, cards, this.rng);
+    this.clear();
+    this.gangs = p.gangs;
+    this.deck = { cards: count(cards), secret: p.secret };
+    for (const [id, card] of dealt) { const s = this.who(id); s.card = { ...card, seen: s.bot, fresh: false }; }
+    this.phase = 'cards';
+  } },
+
+  /* the referee, during the game */
+  night: { by: REF, at: GAME, run() {
+    this.before = { phase: this.phase, n: this.n, news: this.news, timer: this.timer && { ...this.timer, left: this.left(), end: 0 } };
+    this.phase = 'night';
+    this.n++;
+    this.night = { i: 0, picks: {}, dead: null };
+    this.news = [];
+    this.timer = null;
+  } },
+  back: { by: REF, at: NIGHT, run() { Object.assign(this, this.before, { before: null, night: null }); } }, // «ليل» was a mistake
+  step: { by: REF, at: NIGHT, run(m) { if (Number.isInteger(m.i)) this.night.i = Math.max(0, Math.min(m.i, this.steps().length - 1)); } },
+  pick: { by: REF, at: NIGHT, run(m) {
+    const step = this.steps().find(s => s.id === m.step);
+    if (!step?.pick) return;
+    if (m.id == null) delete this.night.picks[step.id];
+    else {
+      const s = this.aim(m.id, 'card');
+      if (s.dead) throw new Oops('هذا ميت، خليه يرتاح.');
+      if (step.ban[s.id]) throw new Oops(step.ban[s.id] === 'twice' ? 'البارحة هو نفسه، الليلة غيره.' : 'ما يصير يختار نفسه.');
+      this.night.picks[step.id] = s.id;
+    }
+    this.night.dead = null; // count again
+  } },
+  fall: { by: REF, at: NIGHT, run(m) { // the referee corrects who died tonight
+    const s = this.aim(m.id, 'card'), now = this.night.dead ?? fallen(this.steps(), this.night.picks);
+    if (s.dead) return;
+    this.night.dead = now.includes(s.id) ? now.filter(x => x !== s.id) : [...now, s.id];
+  } },
+  day: { by: REF, at: NIGHT, run() {
+    const steps = this.steps(), dead = this.night.dead ?? fallen(steps, this.night.picks);
+    for (const id of dead) { const s = this.who(id); if (s && !s.dead) this.kill(s, 'night'); }
+    this.last = { doctor: this.night.picks.doctor ?? null };
+    this.night = this.before = null;
+    this.phase = 'day';
+  } },
+  dead: { by: REF, at: DAY, run(m) {
+    const s = this.aim(m.id, 'card');
+    if (!s.dead) this.kill(s, m.how === 'vote' ? 'vote' : 'day');
+  } },
+  alive: { by: REF, at: DAY, run(m) {
+    const s = this.aim(m.id, 'card');
+    s.dead = null;
+    this.news = this.news.filter(x => x.id !== s.id);
+  } },
+  card: { by: REF, at: [...GAME, ...NIGHT], run(m) {
+    const s = this.aim(m.id);
+    if (s.id === this.ref) throw new Oops('الحكم ما عنده ورقة.');
+    if (!Object.hasOwn(ROLES, String(m.role))) throw new Oops('ماكو هيچ شخصية.');
+    const gang = this.gangs > 1 && ROLES[m.role].team === 'mafia' ? (Object.hasOwn(GANGS, m.gang) ? +m.gang : 1) : 0;
+    if (s.card?.role === m.role && s.card.gang === gang) return;
+    s.card = { role: m.role, gang, seen: s.bot, fresh: !s.bot };
+    if (this.night) this.night.dead = null;
+  } },
+  timer: { by: REF, at: DAY, run(m) {
+    const now = this.clock.now(), left = this.left(), t = this.timer;
+    if (m.do === 'start' && Number.isFinite(m.ms)) {
+      const ms = Math.round(Math.max(TALK[0], Math.min(TALK[1], m.ms)));
+      this.timer = { total: ms, left: ms, end: now + ms };
+    } else if (!t) return;
+    else if (m.do === 'pause' && t.end) this.timer = { ...t, left, end: 0 };
+    else if (m.do === 'go' && !t.end && left) this.timer = { ...t, end: now + left };
+    else if (m.do === 'more') {
+      const more = Math.min(TALK[1], left + 30_000);
+      this.timer = { total: Math.max(t.total, more), left: more, end: t.end || !left ? now + more : 0 };
+    } else if (m.do === 'stop') this.timer = null;
+  } },
+  over: { by: REF, at: DAY, run(m) {
+    const win = this.gangs > 1 ? ['town', 1, 2] : ['town', 'mafia'];
+    if (!win.includes(m.win)) return;
+    this.phase = 'over';
+    this.win = m.win;
+    this.timer = null;
+    this.games++;
+  } },
+
+  /* another one, or enough of this one */
+  again: { by: BOTH, at: ['over'], run() {
+    this.clear();
+    if (this.set.rotate) this.ref = this.after(this.ref) ?? this.ref;
+  } },
+  stop: { by: BOTH, at: [...GAME, ...NIGHT], run() { this.clear(); } },
+};
+
+const pickKeys = (m, keys) => Object.fromEntries(keys.filter(k => m[k] !== undefined).map(k => [k, m[k]]));
+
+/** Applies what a phone sent to the settings; anything strange is ignored. Also reads settings a phone has kept. */
+export function settings(old, m) {
+  let set = old;
+  if (PRESETS.includes(m.preset) && m.preset !== set.preset) set = choose(set, m.preset);
+  if (m.on && typeof m.on === 'object') for (const r of SPECIALS) if (typeof m.on[r] === 'boolean') set = flip(set, r, m.on[r]);
+  for (const k of ['mafia', 'citizens']) {
+    if (m[k] === null) set = { ...set, [k]: null };
+    else if (Number.isInteger(m[k]) && m[k] >= 0 && m[k] <= MAX) set = { ...set, [k]: m[k] };
+  }
+  if (m.rules && typeof m.rules === 'object') {
+    const rules = { ...set.rules };
+    for (const k of RULES) if (typeof m.rules[k] === 'boolean') rules[k] = m.rules[k];
+    set = { ...set, rules };
+  }
+  if (m.rotate !== undefined) set = { ...set, rotate: bool(m.rotate) };
+  return set;
+}

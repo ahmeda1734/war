@@ -69,3 +69,25 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+
+  - type: web
+    name: mafia-almahalla
+    runtime: node
+    rootDir: mafia-almahalla
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --omit=dev --no-audit --no-fund
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - mafia-almahalla/**
+      ignoredPaths:
+        - "**/*.md"
+        - mafia-almahalla/docs/**
+        - mafia-almahalla/test/**
+        - mafia-almahalla/tools/**
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

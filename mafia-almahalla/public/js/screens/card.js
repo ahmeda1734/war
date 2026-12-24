@@ -1,0 +1,73 @@
+// The card. It shows only while a thumb holds it down; whatever happens to the thumb or the phone hides it again.
+import { html, useEffect, useLayoutEffect, useRef, useState } from '../../vendor/preact.js';
+import { buzz } from '../fx.js';
+import { act } from '../net.js';
+import { GANGS, ROLES, TEAMS } from '../shared/roles.js';
+import { bend } from '../shared/say.js';
+import { S, myself, seat } from '../store.js';
+import { Cat, Icon, Mug, Name, Scene, cls } from '../ui.js';
+
+/** The front of a card, big. */
+export function Front({ role, gang, kin = [], fresh, g = 'm' }) {
+  const r = ROLES[role];
+  return html`<div class=${cls('front', r.team)}>
+    <${Scene} role=${role} />
+    ${fresh && html`<b class="fresh">تبدّلت!</b>`}
+    <div class="slip">
+      <h2>${r.name}</h2>
+      <p class="side">${gang ? GANGS[gang] : TEAMS[r.team].side}<span><${Icon} is=${r.when === 'night' ? 'moon' : 'sun'} />${bend(r.when === 'night' ? 'شغل[ك|چ] بالليل' : 'شغل[ك|چ] بالنهار', g)}</span></p>
+      <p class="what">${bend(r.what, g)}</p>
+      ${r.kin && html`<p class="kin">${kin.length ? html`<small>${bend('ربع[ك|چ]:', g)}</small>${kin.map(id => { const s = seat(id); return s && html`<span key=${id}><${Mug} face=${s.face} /><${Name}>${s.name}<//></span>`; })}` : html`<small>${bend('إنت[|ي] وحد[ك|چ]، بلا ربع.', g)}</small>`}</p>`}
+    </div>
+  </div>`;
+}
+
+export const Back = () => html`<div class="back"><${Cat} c="#E0323B" /><b>سرّي</b></div>`;
+
+/**
+ * Hold to look. `children(shown)` draws the card; the pressing place is below it, so the hand does not cover it.
+ */
+export function Hold({ label, children }) {
+  const [down, press] = useState(false);
+  const { card } = S.v;
+  // The thumb slid away, a call came in, the phone was locked. These listen all the time: attached only once the card
+  // is open, they would miss a quick tap on a slow phone, and the card would stay open for everybody.
+  useLayoutEffect(() => {
+    const up = () => press(false);
+    const ways = [[window, 'pointerup'], [window, 'pointercancel'], [window, 'blur'], [window, 'pagehide'], [document, 'visibilitychange'], [window, 'keyup']];
+    ways.forEach(([t, e]) => t.addEventListener(e, up));
+    return () => ways.forEach(([t, e]) => t.removeEventListener(e, up));
+  }, []);
+  useEffect(() => {
+    if (!down) return;
+    buzz(10);
+    const seen = setTimeout(() => act('seen'), 450);
+    return () => clearTimeout(seen);
+  }, [down]);
+  if (!card) return null;
+  const start = e => { if (e.button > 0) return; e.preventDefault(); press(true); };
+  return html`${children(down)}<button type="button" class=${cls('hold', down && 'down')} onPointerDown=${start} onContextMenu=${e => e.preventDefault()}
+    onKeyDown=${e => { if ([' ', 'Enter'].includes(e.key)) { e.preventDefault(); if (!e.repeat) press(true); } }}><${Icon} is="hold" /><span>${label}</span></button>`;
+}
+
+/** The card as a thing that turns over. The front is only in the page while it is held. */
+export function Flip({ shown }) {
+  const [front, keep] = useState(false), fresh = useRef(false);
+  if (shown && S.v.card.fresh) fresh.current = true; // stays for the whole look, though the server hears of it after a moment
+  if (!shown && !front) fresh.current = false;
+  useEffect(() => {
+    if (shown) return keep(true);
+    const t = setTimeout(() => keep(false), 260); // after it has turned back
+    return () => clearTimeout(t);
+  }, [shown]);
+  return html`<div class=${cls('flip', shown && 'open')}><div class="turning"><${Back} />${(shown || front) && html`<${Front} ...${S.v.card} fresh=${fresh.current} g=${myself()?.g} />`}</div></div>`;
+}
+
+export function Cards() {
+  return html`<main class="page deal"><header class="top"><h1>توزّع الورق</h1></header>
+    <${Hold} label="اضغط وامسك">${shown => html`<${Flip} shown=${shown} /><p class="hint">${shown ? 'ارفع إصبعك وتختفي' : 'خلي ظهرك للحايط، وشوف ورقتك وحدك.'}</p>`}<//>
+  </main>`;
+}
+
+/** Somebody who walked in during a game. */
+export const Late = () => html`<main class="page deal"><header class="top"><h1>اللعبة ماشية</h1></header><${Cat} c="#E0323B" /><p class="hint">وصلت متأخر. الجاية إلك، إلا إذا الحكم نطاك ورقة هسه.</p></main>`;

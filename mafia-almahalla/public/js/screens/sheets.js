@@ -1,0 +1,31 @@
+// The menu, and the pages anybody may open at any time.
+import { html, useState } from '../../vendor/preact.js';
+import { HOW } from '../lines.js';
+import { act, leave } from '../net.js';
+import { ROLES, TEAMS } from '../shared/roles.js';
+import { bend, num } from '../shared/say.js';
+import { S, isHost, isRef, set } from '../store.js';
+import { Btn, Icon, Scene, Sheet, cls } from '../ui.js';
+import { invite } from './lobby.js';
+
+export const HowSheet = () => html`<${Sheet} title="شلون نلعب؟" paper><ol class="how">${HOW.map(([h, t], i) => html`<li key=${h}><b>${num(i + 1)}</b><span><strong>${h}</strong>${t}</span></li>`)}</ol>
+  <${Btn} kind="ink" on=${() => set({ sheet: { is: 'roles' } })}>منو بالمحلة؟<//><//>`;
+
+export function RoleSheet({ role }) {
+  const r = ROLES[role], both = s => bend(s, 'm');
+  return html`<${Sheet} title=${r.name}><div class="about"><${Scene} role=${role} /><p class=${cls('side', r.team)}>${TEAMS[r.team].side}<span><${Icon} is=${r.when === 'night' ? 'moon' : 'sun'} />${r.when === 'night' ? 'شغله بالليل' : 'شغله بالنهار'}</span></p><p>${both(r.what)}</p><p class="hint">${both(r.more)}</p></div><//>`;
+}
+export const RolesSheet = () => html`<${Sheet} title="منو بالمحلة؟"><ul class="list">${Object.entries(ROLES).map(([k, r]) => html`<li class="who" key=${k}><i class="face"><${Scene} role=${k} /></i><span><b class=${r.team}>${r.name}</b><small>${bend(r.what, 'm')}</small></span></li>`)}</ul><//>`;
+
+export function Menu() {
+  const { v } = S, playing = !['lobby', 'over'].includes(v.phase), [sure, ask] = useState(null);
+  /** What cannot be taken back is pressed twice. */
+  const twice = (k, text, again, f) => html`<${Btn} kind=${sure === k ? 'main' : 'plain'} on=${() => (sure === k ? f() : ask(k))}>${sure === k ? again : text}<//>`;
+  return html`<${Sheet} title=${`غرفة ${num(v.code)}`}><div class="acts tall">
+    <${Btn} kind="plain" on=${invite}><${Icon} is="share" />دز الرابط<//>
+    <${Btn} kind="plain" on=${() => set({ sheet: { is: 'how' } })}>شلون نلعب؟<//>
+    <${Btn} kind="plain" on=${() => set({ sheet: { is: 'roles' } })}>منو بالمحلة؟<//>
+    ${playing && (isRef() || isHost()) && twice('stop', 'وگف اللعبة', 'أكيد؟ ترجعون للغرفة', () => { act('stop'); set({ sheet: null }); })}
+    ${twice('leave', 'اطلع من الغرفة', playing && isRef() ? 'أكيد؟ اللعبة تنتهي' : 'أكيد؟ مكانك يروح', leave)}
+  </div><//>`;
+}

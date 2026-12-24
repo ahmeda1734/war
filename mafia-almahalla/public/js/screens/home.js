@@ -1,0 +1,120 @@
+// The way in: the alley, the picture every player has taken, and the door of a room somebody sent.
+import { html, useEffect, useLayoutEffect, useRef, useState } from '../../vendor/preact.js';
+import { alley } from '../art/town.js';
+import { calm, shake, buzz } from '../fx.js';
+import { WAKING } from '../lines.js';
+import { create, goHome, join, knock, sitBack } from '../net.js';
+import { randomFace, turn } from '../shared/face.js';
+import { bend, latin, num } from '../shared/say.js';
+import { S, keepMe, set } from '../store.js';
+import { Btn, IBtn, Icon, Mug, Name, Sheet, Svg, cls } from '../ui.js';
+
+/** The alley behind everything. A finger on it leaves a hole. */
+function Alley({ lit }) {
+  const [holes, more] = useState([]), box = useRef();
+  const shoot = e => {
+    const r = box.current.getBoundingClientRect();
+    more(a => [...a, { x: e.clientX - r.left, y: e.clientY - r.top, r: Math.random() * 360, id: Date.now() + Math.random() }].slice(-7));
+    shake(box.current, 0.35);
+    buzz(12);
+  };
+  return html`<div class=${cls('alley', lit ? 'lit' : 'unlit')} ref=${box} onPointerDown=${shoot}>
+    <${Svg} box="0 0 400 800" fit="xMidYMid slice" inner=${ALLEY} />
+    ${holes.map(h => html`<i class="shot" key=${h.id} style=${`left:${h.x}px;top:${h.y}px;rotate:${h.r}deg`} />`)}
+  </div>`;
+}
+const ALLEY = alley();
+
+const Logo = () => html`<h1 class="logo" data-lint="off" aria-label="مافيا المحلة"><span>مافيا</span><b>المحلة</b></h1>`;
+
+/** While the free server gets out of bed: the lamp is still off. */
+function Asleep({ text = 'دا نصحّي المحلة…' }) {
+  const [i, next] = useState(0);
+  useEffect(() => { const t = setInterval(() => next(n => n + 1), 3400); return () => clearInterval(t); }, []);
+  return html`<div class="asleep" role="status"><h2>${text}</h2><p key=${i}>${WAKING[i % WAKING.length]}</p><div class="lights">${[0, 1, 2, 3, 4].map(k => html`<i style=${`--k:${k}`} />`)}</div></div>`;
+}
+
+/** This phone has a seat and is on its way back to it. */
+export const Returning = () => html`<main class="page deal back-soon"><${Asleep} text="دا نرجّعك لمكانك…" /></main>`;
+
+export function Home() {
+  const lit = S.link !== 'wait';
+  // somebody without a picture takes one first
+  const open = () => (S.me.name ? create() : set({ studio: { then: create, go: 'افتح الغرفة' } }));
+  return html`<main class="home">
+    <${Alley} lit=${lit} />
+    <${Logo} />
+    <div class="dock">
+      ${S.note && html`<p class="note" role="alert"><${Icon} is="warn" />${S.note}</p>`}
+      ${!lit ? html`<${Asleep} />` : html`
+        ${S.me.name && html`<button type="button" class="idcard" onClick=${() => set({ studio: { go: 'تمام' } })}><${Mug} face=${S.me.face} /><span><small>${bend('إنت[|ي]', S.me.g)}</small><${Name}>${S.me.name}<//></span><${Icon} is="pen" /></button>`}
+        <${Btn} big on=${open} off=${S.busy}>افتح غرفة<//>
+        <${Btn} kind="plain" on=${() => set({ sheet: { is: 'code' } })} off=${S.busy}><${Icon} is="key" />عندي رمز<//>
+        <button type="button" class="link" onClick=${() => set({ sheet: { is: 'how' } })}>شلون نلعب؟</button>`}
+    </div>
+  </main>`;
+}
+
+/** The four digits somebody shouted across the room. */
+export function CodeSheet() {
+  const [code, type] = useState(''), box = useRef();
+  useLayoutEffect(() => box.current.focus(), []); // still inside the tap, so an iPhone opens its keys too
+  const go = async c => { if (!await knock(c)) type(''); };
+  const input = e => {
+    const c = latin(e.target.value).replace(/\D/g, '').slice(0, 4);
+    type(c);
+    e.target.value = c;
+    if (c.length === 4 && c !== code) { e.target.blur(); go(c); }
+  };
+  return html`<${Sheet} title="رمز الغرفة">
+    <label class="digits" dir="ltr"><input ref=${box} inputmode="numeric" autocomplete="off" aria-label="رمز الغرفة، أربع أرقام" onInput=${input} />
+      ${[0, 1, 2, 3].map(i => html`<b class=${cls(i === code.length && 'now', code[i] && 'full')}>${code[i] ? num(code[i]) : ''}</b>`)}</label>
+    <p class="hint">أربع أرقام، تلگاها يم المضيف.</p>
+  <//>`;
+}
+
+/* ---------- the photograph ---------- */
+
+const PARTS = [[3, 'الراس'], [1, 'العيون'], [2, 'الحلگ'], [0, 'اللون']];
+
+/** Face, name, he or she. */
+export function Pose() {
+  const { me } = S, photo = useRef(), [flash, burst] = useState(0);
+  const change = face => { keepMe({ face }); burst(n => n + 1); };
+  return html`<div class="pose">
+    <div class="photo" ref=${photo}>
+      <${Mug} face=${me.face} />
+      ${flash > 0 && !calm.matches && html`<i class="flash" key=${flash} />`}
+      <div class="turns prev">${PARTS.map(([i, name]) => html`<${IBtn} is="next" label=${`${name}: القبله`} on=${() => change(turn(me.face, i, -1))} />`)}</div>
+      <div class="turns next">${PARTS.map(([i, name]) => html`<${IBtn} is="prev" label=${`${name}: البعده`} on=${() => change(turn(me.face, i))} />`)}</div>
+    </div>
+    <label class="plate"><small>مطلوب</small><input value=${me.name} maxlength="24" placeholder="اكتب اسمك" autocomplete="off" enterkeyhint="done" aria-label="اسمك"
+      onInput=${e => keepMe({ name: e.target.value })} onKeyDown=${e => { if (e.key === 'Enter') e.target.blur(); }} /></label>
+    <div class="row">
+      <div class="pick2" role="radiogroup" aria-label="شلون نحچي عنك">${[['m', 'هو'], ['f', 'هي']].map(([g, t]) => html`<button type="button" role="radio" aria-checked=${me.g === g} onClick=${() => keepMe({ g })}>${t}</button>`)}</div>
+      <${Btn} kind="plain" on=${() => change(randomFace())}><${Icon} is="dice" />وجه ثاني<//>
+    </div>
+  </div>`;
+}
+
+export function Studio() {
+  const { go, then } = S.studio, done = () => (then ? then() : set({ studio: null }));
+  return html`<main class="page studio">
+    <header class="top"><${IBtn} is="next" label="رجوع" on=${() => set({ studio: null })} /><h1>${bend('وگف[|ي] عالحايط', S.me.g)}</h1></header>
+    <${Pose} />
+    <footer class="dock"><${Btn} big off=${!S.me.name.trim() || S.busy} on=${done}>${go}<//></footer>
+  </main>`;
+}
+
+/* ---------- a room, from outside ---------- */
+
+export function Door() {
+  const { door, me } = S;
+  return html`<main class=${cls('page', 'studio', 'door', door.night && 'late')}>
+    <header class="top"><${IBtn} is="next" label="رجوع" on=${() => goHome('')} /><h1>غرفة ${num(door.code)}</h1></header>
+    ${door.mine.map(s => html`<button type="button" class="idcard mine" key=${s.key} onClick=${() => sitBack(s.key)} disabled=${S.busy}><${Mug} face=${s.face} /><span><small>${s.on ? 'مفتوح بشاشة ثانية' : 'مكانك محفوظ'}</small><${Name}>${s.name}<//></span><b>ارجع</b></button>`)}
+    <p class="inside">${door.seats.slice(0, 7).map(s => html`<${Mug} face=${s.face} />`)}<span>${door.playing ? 'اللعبة ماشية. ادخل وانتظر دورك.' : html`بالغرفة <${Name}>${door.host}<//>${door.seats.length > 1 ? ` و${num(door.seats.length - 1)} غيره` : ''}`}</span></p>
+    <${Pose} />
+    <footer class="dock"><${Btn} big off=${!me.name.trim() || S.busy} on=${() => join(door.code)}>${door.mine.length ? 'ادخل لاعب جديد' : 'ادخل'}<//></footer>
+  </main>`;
+}
