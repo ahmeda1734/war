@@ -45,7 +45,7 @@ h3 { font: 700 19px/1.35 var(--show); margin-top: 10px; }
   position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--cream);
   padding: calc(6px + env(safe-area-inset-top)) var(--side) calc(14px + env(safe-area-inset-bottom));
 }
-.scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; margin-inline: -16px; padding: 4px 16px 18px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; margin-inline: -16px; padding: 4px 16px 18px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .scroll::-webkit-scrollbar { display: none; }
 .dock { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; padding-top: 12px; position: relative; z-index: 1; }
 .dock::before { content: ""; position: absolute; inset: -18px -16px auto; height: 18px; background: linear-gradient(transparent, var(--cream)); pointer-events: none; }
@@ -393,7 +393,7 @@ button.my:active { transform: translateY(3px) scale(.97); }
 .sheet.tall { height: 78dvh; } .sheet:focus-visible { outline: none; }
 .sheet > header { flex: none; display: flex; align-items: center; justify-content: space-between; padding-inline-start: 6px; }
 .sheet > header h2 { font-size: 25px; }
-.sheet-in { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 8px 8px calc(20px + env(safe-area-inset-bottom)); margin-inline: -4px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
+.sheet-in { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 8px 8px calc(20px + env(safe-area-inset-bottom)); margin-inline: -4px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
 .people li { display: flex; align-items: center; gap: 10px; padding: 4px 0; } .people .pic { flex: none; width: 46px; }
 .people b { flex: 1; min-width: 0; font: 700 19px/1.35 var(--show); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .people small { font: 600 14px/1 var(--text); color: var(--dim); margin-inline-end: 8px; } .people b > bdi { text-align: right; }
 .steps { display: grid; gap: 10px; } .steps li { display: flex; gap: 12px; align-items: flex-start; } .steps i { flex: none; width: 36px; height: 36px; border-radius: 14px; display: grid; place-items: center; background: var(--yellow); box-shadow: inset 0 -4px 0 rgba(45, 42, 50, .15); font: 700 18px/1 var(--show); padding-bottom: 3px; } .steps li:nth-child(2) i { background: var(--sky); } .steps li:nth-child(3) i { background: var(--coral); } .steps li:nth-child(4) i { background: var(--teal); }

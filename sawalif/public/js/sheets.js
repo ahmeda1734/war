@@ -109,7 +109,7 @@ function Whisper() {
   if (!s || s.folk.length < 2) return null;
   const other = s.folk.find(p => p !== meId()), send = async e => { e?.preventDefault(); if (!text.trim()) return; const say = text; write(''); await act('whisper', { text: say }); };
   return html`<${Sheet} title=${line('همس ويه {o}', { o: who(other) })} cls="tall"><div class="chat">${S.chat.length ? S.chat.map((m, i) => html`<p key=${i} class=${m.p === meId() ? 'mine-say' : ''}><bdi>${m.text}</bdi></p>`) : html`<p class="none">محد يسمعكم. توشوشوا.</p>`}<i ref=${end} /></div>
-    <div class="quick">${['خلينا نچذب', 'لا تشك[|ين]!', 'گول[|ي] چذّاب', 'عبّر[|ي]ها', 'عنده الشيخ أكيد'].map(q => bend(q, who(other).g)).map(q => html`<button type="button" key=${q} onClick=${() => { play('whisper'); act('whisper', { text: q }); }}>${q}</button>`)}</div>
+    <div class="quick">${['خلينا نچذب', 'لا تشك[|ين]!', 'گول[|ي] چذّاب', 'عبّر[|ي]ها', `عنده ${CHAR[S.t.cast[0]].name} أكيد`].map(q => bend(q, who(other).g)).map(q => html`<button type="button" key=${q} onClick=${() => { play('whisper'); act('whisper', { text: q }); }}>${q}</button>`)}</div>
     <form class="say-row" onSubmit=${send}><input type="text" maxlength=${LIMITS.whisper} value=${text} onInput=${e => write(e.target.value)} placeholder=${you('اهمس[|ي]…')} aria-label="همس" enterkeyhint="send" /><${Btn} c="violet" onClick=${send}>${you('دز[|ي]')}<//></form><//>`;
 }
 
