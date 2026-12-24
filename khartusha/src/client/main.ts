@@ -13,7 +13,7 @@ import { cleanName, type Lobby } from '../shared/protocol.ts';
 import { Board, esc } from './board.ts';
 import { Fx } from './fx.ts';
 import { Net, type Why } from './net.ts';
-import { OFFLINE, store } from './offline.ts';
+import { OFFLINE, again, store } from './offline.ts';
 import { Play } from './play.ts';
 import { Sound } from './sound.ts';
 import { Stage, type Level } from './stage.ts';
@@ -36,13 +36,17 @@ const link = (code: string) => `${location.origin}${location.pathname}?t=${code}
 /** Phones: use the whole screen, sideways, and do not let it sleep. */
 function wide() { if (!coarse) return; const o = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }; void document.documentElement.requestFullscreen?.().then(() => o.lock?.('landscape')).catch(() => { /* an iPhone will not; the page asks to be turned instead */ }); void navigator.wakeLock?.request('screen').catch(() => {}); }
 
+ui.onTilt = wide;
+/** An iPhone may leave the page pushed up when its keyboard goes away or when it is turned, and then a finger meets something else than what it sees. */
+for (const w of [window, window.visualViewport]) w?.addEventListener('resize', () => { if (!(document.activeElement instanceof HTMLInputElement)) scrollTo(0, 0); });
+
 function title(code = '', err = '') {
-  leave(); address(code); void board.setup(['', ''], [0, 0], 0).then(() => { if (stage.isNight) stage.power(true); void stage.go({ p: [0.10, 1.40, 0.72], t: [0.40, 1.16, -0.9], f: 50, roll: -0.03 }, 0); });
+  leave(); address(code); const there = board.setup(['', ''], [0, 0], 0).then(() => { if (stage.isNight) stage.power(true); void stage.go({ p: [0.10, 1.40, 0.72], t: [0.40, 1.16, -0.9], f: 50, roll: -0.03 }, 0); });
   ui.title(name, code, {
     create: async (n) => { wide(); name = n; const w = await connect(n); return w && WHY[w]; }, join: async (n, k) => { wide(); name = n; const w = await connect(n, k); if (w === 'none') address(''); return w && WHY[w]; }, solo: (n, foes) => { wide(); name = n; practise(foes); },
-  }); if (err) { const e = document.querySelector('#title .err'); if (e) e.textContent = err; }
+  }); if (err) { const e = document.querySelector('#title .err'); if (e) e.textContent = err; } return there;
 }
-function leave() { net?.leave(); net = null; last = null; clearInterval(solo); solo = 0; play.stop(); ui.lost(false); ui.close(); }
+function leave() { net?.leave(); net = null; last = null; clearInterval(solo); solo = 0; again.set('kh-back', ''); play.stop(); ui.lost(false); ui.close(); }
 ui.onLeave = () => title();
 
 // ---- friends ----------------------------------------------------------------------------------------
@@ -51,7 +55,7 @@ async function connect(n: string, code?: string): Promise<Why | null> {
 }
 let shown = '';
 function lobby(l: Lobby) {
-  const was = last; last = l; address(l.code); play.send = (a) => net?.act(a);
+  const was = last; last = l; address(l.code); again.set('kh-back', l.code); play.send = (a) => net?.act(a);
   if (l.you < 0) { if (!l.playing) { void net?.rejoin(); return; } ui.end('بدوا قبلك', 'انتظر يخلصون هالجولة وتگعد وياهم.', null, () => title()); return; }
   if (l.playing) { if (!play.on || !was?.playing) { ui.close(); shown = ''; play.over = finish; play.begin(l.seats.map((s) => s.name), l.seats.map((s) => s.look), l.you); } else l.seats.forEach((s, i) => { if (was.seats[i]?.on !== s.on && i !== l.you) ui.say(s.on ? `<b>${esc(s.name)}</b> رجع` : `انقطع الخط ويا <b>${esc(s.name)}</b>`, 3); }); return; }
   if (!play.on) sit(l);
@@ -72,15 +76,24 @@ function practise(foes: number) {
   const tick = () => { const t = performance.now(); if (!document.hidden) clock += Math.min(1000, t - seen); seen = t; return clock; }; const host = new Host(names.map((n, i) => ({ name: n, bot: i > 0 })), (seat, s) => { if (seat === 0) play.push(s); }, tick()); play.send = (a) => { host.act(0, a, tick()); }; solo = window.setInterval(() => host.tick(tick()), 150);
 }
 
+// ---- when the picture is taken away -----------------------------------------------------------------
+/** A phone that runs short of memory takes the whole picture back, most of all while it is being turned or after another app was open. What was painted for it is gone too, so the page starts again by itself, once. */
+stage.renderer.domElement.addEventListener('webglcontextlost', () => {
+  const start = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', start); if (Date.now() - Number(again.get('kh-lost')) < 30_000) { ui.lost(true, 'التلفون ما كفت ذاكرته. سد البرامج الثانية وسوّي تحديث للصفحة.'); return; } again.set('kh-lost', String(Date.now())); location.reload(); };
+  ui.lost(true, 'لحظة… الصورة ترجع'); document.addEventListener('visibilitychange', start); start();
+});
+
 // ---- every frame ------------------------------------------------------------------------------------
 /** Everybody gets the same lines and the same colours. A slow machine only works some of it out in a cheaper way; which one this is is found out behind the curtain, with four people at the table: it used to be found out in the first minute of a match, and that was seen. */
 function choose() { const told = import.meta.env.DEV || OFFLINE ? new URLSearchParams(location.search).get('level') : null; if (told) { level = Number(told) as Level; apply(); return; } if (store.get('kh-slow') || stage.took() > 12) { level = 2; stage.thrift = true; apply(); stage.took(1); } }
 // ?quick=6 (development): everything six times as fast and drawn only when asked, for tools/playtest.mjs
 const quick = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('quick') ?? 0) : 0; tempo.k = quick || 1;
-apply(); void sfx.load(); if (!quick) { await board.setup(['١', '٢', '٣', '٤'], [0, 1, 2, 3], 0); await board.warm(); if (sets.quality === 'auto') choose(); } const start = new URLSearchParams(location.search).get('t')?.toUpperCase() ?? ''; title(/^[A-Z0-9]{4}$/.test(start) ? start : ''); ui.loaded();
+apply(); void sfx.load(); if (!quick) { await board.setup(['١', '٢', '٣', '٤'], [0, 1, 2, 3], 0); await board.warm(); if (sets.quality === 'auto') choose(); } const start = new URLSearchParams(location.search).get('t')?.toUpperCase() ?? ''; const back = again.get('kh-back'); await title(/^[A-Z0-9]{4}$/.test(start) ? start : ''); if (!quick) { stage.update(0); stage.render(0); /* what only this scene needs is made here too, not when the phone is turned */ } ui.loaded();
+// whoever sat at this table a moment ago, before the page was loaded again, does not have to ask for his chair
+if (back && back === start && name) void connect(name, back).then((w) => { if (w) title('', WHY[w]); else if (coarse) addEventListener('click', wide, { once: true }); });
 let before = performance.now(), slow = 0, count = 0;
 stage.renderer.setAnimationLoop(() => {
-  const t = performance.now(), dt = Math.min(quick ? 1 : 0.1, (t - before) / 1000); const real = t - before; before = t; for (let i = 0; i < (quick || 1); i++) stage.update(dt); play.frame(); if (quick) return; stage.render(dt);
+  const t = performance.now(), dt = Math.min(quick ? 1 : 0.1, (t - before) / 1000); const real = t - before; before = t; for (let i = 0; i < (quick || 1); i++) stage.update(dt); if (stage.upright) return; /* nobody sees it, and the phone stays cool */ stage.fit(); play.frame(); if (quick) return; stage.render(dt);
   // a phone that gets hot and slow during a match: what can be spared without a new shader at once, the rest the next time the page is opened
   if (sets.quality === 'auto' && !stage.thrift && !document.hidden && real < 400) { slow += real; if (++count === 60) { if (slow / count > 30) { stage.thrift = true; store.set('kh-slow', '1'); } slow = count = 0; } }
 });

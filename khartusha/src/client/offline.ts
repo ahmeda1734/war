@@ -20,3 +20,8 @@ export const store = {
   get(k: string) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* then only for this visit */ } },
 };
+/** What this one page remembers when it is loaded again, and forgets when it is closed. */
+export const again = {
+  get(k: string) { try { return sessionStorage.getItem(k) ?? ''; } catch { return ''; } },
+  set(k: string, v: string) { try { if (v) sessionStorage.setItem(k, v); else sessionStorage.removeItem(k); } catch { /* then he has to press once more */ } },
+};

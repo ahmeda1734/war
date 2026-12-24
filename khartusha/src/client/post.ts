@@ -26,7 +26,6 @@ function pick(list: string[]): THREE.Data3DTexture {
 }
 const picks = { ink: once(() => pick(INKS.ink)), night: once(() => pick(INKS.night)) };
 export const LINES = { now: Number(new URLSearchParams(location.search).get('lines')) || 540 };
-export const pixelRatio = () => LINES.now / innerHeight;
 export class Grade extends Effect {
   constructor(m: Mood) {
     super('Grade', /* glsl */`

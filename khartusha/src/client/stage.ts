@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { dice, flat, grime, lathe, matte, mesh, paint, texturesReady, tube } from './kit.ts';
 import { oldBrass } from './props.ts';
 import { ROOM, buildRoom, type Room } from './room.ts';
-import { LINES, MOODS, makeComposer, pixelRatio, type Grade, type Mood } from './post.ts';
+import { LINES, MOODS, makeComposer, type Grade, type Mood } from './post.ts';
 import { TR, TY, buildTable, oval, rim } from './table.ts';
 import { fuse } from './fuse.ts';
 import { Run } from './glide.ts';
@@ -37,16 +37,36 @@ export class Stage {
     const room = this.room = await buildRoom(); scene.add(room.root); this.hemi = new THREE.HemisphereLight(0x90989c, 0x64483a, 1); this.fill = new THREE.PointLight(0xffb888, 5.5, 8, 1.4); this.fill.position.set(0.4, 2.7, -2.3); this.near = new THREE.PointLight(0xffb080, 1, 2.0, 1.2); this.near.position.set(-0.30, 1.95, 1.42); scene.add(this.hemi, this.fill, this.near);
     room.moon.shadow.autoUpdate = false; room.moon.shadow.needsUpdate = true; this.smoke(); const dust = this.dust(); this.light();
     matte(scene); await texturesReady(); fuse(room.root, { keep: (o) => room.live.has(o), part: (m) => (m.z > 1.25 ? 'behind' : 'ahead'), order: 2 }); room.root.traverse((o) => { for (let q: THREE.Object3D | null = o; q; q = q.parent) if (room.live.has(q)) return; o.updateMatrix(); o.matrixAutoUpdate = false; }); { const hide = [dust, beam]; hide.forEach((o) => (o.visible = false)); const rt = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); const cc = new THREE.CubeCamera(0.1, 20, rt); cc.position.set(0, 1.35, -0.1); scene.add(cc); this.renderer.shadowMap.needsUpdate = true; cc.update(this.renderer, scene); const pm = new THREE.PMREMGenerator(this.renderer); scene.environment = pm.fromCubemap(rt.texture).texture; scene.environmentIntensity = 1.28; scene.remove(cc); rt.dispose(); pm.dispose(); hide.forEach((o) => (o.visible = true)); }
-    const p = makeComposer(this.renderer, scene, this.camera, M); this.composer = p.composer; this.ao = p.ao; this.grade = p.grade; this.resize(); addEventListener('resize', () => this.resize());
+    const p = makeComposer(this.renderer, scene, this.camera, M); this.composer = p.composer; this.ao = p.ao; this.grade = p.grade; this.measure(); this.make(); new ResizeObserver(() => this.measure()).observe(this.renderer.domElement);
   }
   /** The table for this many people. */
   seat(n: number) { const [x, z] = oval(n); this.table.scale.set(x, 1, z); rim.a = TR * x; rim.b = TR * z; }
   onTable(x: number, z: number) { return Math.hypot(x / this.table.scale.x, z / this.table.scale.z) < TR; }
   /** Something new on the stage: takes its shine off first. */
   add<T extends THREE.Object3D>(o: T): T { matte(o); this.scene.add(o); return o; }
-  resize() { const r = this.renderer; r.setPixelRatio(pixelRatio()); this.camera.aspect = innerWidth / innerHeight; r.setSize(innerWidth, innerHeight); this.composer.setSize(innerWidth, innerHeight); this.aim(); }
   /** Lines and colours are the same on every machine: that is the look of this game, and the owner does not want it spared for old phones. 3 everything; 2 the same picture for less work (the soft shadows in corners are worked out at half the width: nobody can tell); 1 without them, only for somebody who asks for it */
-  quality(q: Level) { if (q === this.level) return; this.level = q; this.ao.enabled = q > 1; this.ao.configuration.halfRes = q < 3; const s = q > 1 ? 2048 : 1024; if (this.key.shadow.mapSize.x !== s) { this.key.shadow.mapSize.set(s, s); this.key.shadow.map?.dispose(); this.key.shadow.map = null; } this.resize(); }
+  quality(q: Level) { if (q === this.level) return; this.level = q; this.ao.enabled = q > 1; this.ao.configuration.halfRes = q < 3; const s = q > 1 ? 2048 : 1024; if (this.key.shadow.mapSize.x !== s) { this.key.shadow.mapSize.set(s, s); this.key.shadow.map?.dispose(); this.key.shadow.map = null; } }
+
+  // ---- the window ---------------------------------------------------------------------------------
+  /** The page as it is laid out now, in CSS pixels. */
+  w = 1; h = 1; private due = 0; private readonly tall = matchMedia('(orientation: portrait) and (pointer: coarse)');
+  /** A phone held upright. The page asks to turn it, and nothing of the picture behind that is seen. */
+  get upright() { return this.tall.matches; }
+  /** Told by the browser once the page has really been laid out; the size in its `resize` event may still be the old one on an iPhone. */
+  private measure() { const v = this.renderer.domElement, w = v.clientWidth, h = v.clientHeight; if (!w || !h || (w === this.w && h === this.h)) return; this.w = w; this.h = h; this.due = performance.now() + 250; }
+  /**
+   * Asked before every picture. A phone that is being turned goes through three or four sizes, and each of them used to throw fifty megabytes away and
+   * ask for fifty new ones: that is where it got stuck. Now the old picture stays up, cut to the window and never pulled out of shape, until the window
+   * has kept its size for a moment. `now`: no waiting.
+   */
+  fit(now = false) { if ((!this.due && !now) || this.upright) return; this.measure(); /* what was told while it stood upright is not true any more */ if (!this.due || (!now && performance.now() < this.due)) return; this.due = 0; this.make(); }
+  private make() {
+    // upright, it is made for the way the phone will lie in a moment: then nothing has to be made again, and how fast this machine is gets measured with the real thing
+    const [w, h] = this.upright ? [Math.max(screen.width, screen.height), Math.min(screen.width, screen.height)] : [this.w, this.h]; const a = Math.min(2.8, w / h), H = LINES.now, W = Math.floor(H * a), r = this.renderer, v = r.domElement; this.camera.aspect = a;
+    if (v.width !== W || v.height !== H) { r.setSize(W, H, false); this.composer.setSize(W, H, false); } this.aim();
+  }
+  /** How the picture lies on the page: it covers it, and what is too much hangs over the edges (`object-fit`). */
+  private spread() { const a = this.camera.aspect, w = Math.max(this.w, this.h * a), h = w / a; return { x: (this.w - w) / 2, y: (this.h - h) / 2, w, h }; }
 
   // ---- light: 0 the lamp is on, 1 the power is cut ------------------------------------------------
   power(on: boolean) { this.night = on ? 0 : 1; this.room.power(on); this.grade.mood(on ? MOODS.ink! : MOODS.night!); this.light(); }
@@ -104,7 +124,7 @@ export class Stage {
   private readonly later = new THREE.PerspectiveCamera(46, 1, 0.02, 30);
   /** Where a point of the world is on the page, in CSS pixels; with a place for the camera: where it will be when the camera has come to rest there. */
   screen(p: THREE.Vector3, rest?: Shot): { x: number; y: number; behind: boolean } {
-    let c = this.camera; if (rest) { c = this.later; c.aspect = this.camera.aspect; c.fov = this.lens(rest.f); c.updateProjectionMatrix(); c.position.set(...rest.p); c.lookAt(...rest.t); c.rotateZ(0.012 + (rest.roll ?? 0)); c.updateMatrixWorld(); } const v = p.clone().project(c); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, behind: v.z > 1 };
+    let c = this.camera; if (rest) { c = this.later; c.aspect = this.camera.aspect; c.fov = this.lens(rest.f); c.updateProjectionMatrix(); c.position.set(...rest.p); c.lookAt(...rest.t); c.rotateZ(0.012 + (rest.roll ?? 0)); c.updateMatrixWorld(); } const v = p.clone().project(c), o = this.spread(); return { x: o.x + (v.x + 1) / 2 * o.w, y: o.y + (1 - v.y) / 2 * o.h, behind: v.z > 1 };
   }
 
   // ---- air ----------------------------------------------------------------------------------------

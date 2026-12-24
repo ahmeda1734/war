@@ -3,7 +3,7 @@ import { ITEM_IDS, type Action, type Event, type ItemId, type View } from '../si
 
 export const ROOM = 'table';
 /** Raised whenever an old page could not follow a new server. */
-export const VERSION = 1;
+export const VERSION = 2;
 /** Chairs at the table for now. The rules already allow six. */
 export const CHAIRS = 4;
 export const FACES = 4;

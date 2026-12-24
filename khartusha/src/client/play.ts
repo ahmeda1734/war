@@ -4,7 +4,7 @@ import { OATH_MS, TURN_MS, paceAll } from '../shared/pace.ts';
 import type { Step } from '../shared/protocol.ts';
 import { esc, type Board, type Thing } from './board.ts';
 import type { Stage } from './stage.ts';
-import { ITEM, REASON } from './text.ts';
+import { ITEM, REASON, THROWN } from './text.ts';
 import type { Ui } from './ui.ts';
 
 type Got = Step & { got: number };
@@ -43,7 +43,7 @@ export class Play {
   /** How bad it looks from your chair, out of nothing but what everybody can see; and the longer they sit there, the worse. */
   private peril(v: View) { const me = v.seats[v.you], up = v.seats.filter((s) => s.lives > 0), least = Math.min(1, ...up.map((s) => s.lives / s.max)), mine = me && me.lives > 0 ? me.lives / me.max : least; return Math.min(1, 0.10 + 0.40 * (1 - mine) + 0.16 * (1 - least) + (me?.lives === 1 ? 0.14 : 0) + (v.hot ? 0.20 : 0) + (v.turn === v.you ? 0.06 : 0) + 0.22 * Math.min(1, this.heat / 22)); }
   private heat = 0;
-  private name(v: View, seat: number) { if (seat < 0) return; this.ui.whose(seat === v.you ? 'دورك' : `دور ${esc(v.seats[seat]!.name)}`, '', seat === v.you, 0, 1); }
+  private name(v: View, seat: number) { if (seat < 0) return; this.ui.whose(seat === v.you ? 'دورك' : `دور ${esc(v.seats[seat]!.name)}`, '', seat === v.you, 0, 1); this.ui.still(); }
 
   // ---- your move ----------------------------------------------------------------------------------
   private stand() {
@@ -66,7 +66,7 @@ export class Play {
   /** Why an item cannot be used now, or nothing. */
   private why(id: ItemId): string {
     const v = this.now!.v, me = v.seats[v.you]!; const foes = v.seats.filter((s, i) => i !== v.you && s.lives > 0);
-    if ((id === 'lighter' || id === 'drug') && me.lives >= me.max) return REASON.full!; if (id === 'saw' && v.hot) return REASON.hot!; if (id === 'smoke' && me.hidden) return REASON.hidden!; if (id === 'spoon' && foes.length < 2) return REASON.two!; if (id === 'beads' && !foes.some((s) => !s.tied && !s.spared)) return REASON.beads!; if (id === 'hook' && !foes.some((s) => s.items.some((x) => x !== 'hook'))) return REASON.hook!; return '';
+    if (id === 'drug' && me.lives >= me.max) return REASON.full!; if (id === 'saw' && v.hot) return REASON.hot!; if (id === 'smoke' && me.hidden) return REASON.hidden!; if (id === 'spoon' && foes.length < 2) return REASON.two!; if (id === 'beads' && !foes.some((s) => !s.tied && !s.spared)) return REASON.beads!; if (id === 'hook' && !foes.some((s) => s.items.some((x) => x !== 'hook'))) return REASON.hook!; return '';
   }
   private tap(x: number, y: number) {
     if (!this.on || !this.now) return; if (this.mode === 'read' && this.now.v.phase === 'oath') return; const hit = this.board.touch(x, y);
@@ -77,21 +77,21 @@ export class Play {
   private resume() { const v = this.now!.v; if (v.phase === 'turn' && v.turn === v.you) this.base(); else this.mode = 'watch'; }
   private read(t: Thing, seat: number) {
     if (this.busy) return; const v = this.now!.v, mine = seat === v.you, act = v.phase === 'turn' && v.turn === v.you && mine; const why = act ? this.why(t.id) : ''; this.mode = 'read'; const back = () => this.resume(); const use = (o: { at?: number; take?: ItemId } = {}) => { this.board.prefer = t; this.do({ k: 'use', item: t.id, ...o }); };
-    const buttons = !act || why ? [] : t.id === 'beads' ? v.seats.flatMap((s, i) => (i === v.you || s.lives <= 0 || s.tied || s.spared ? [] : [{ t: `اربط ${esc(s.name)}`, cls: 'red', f: () => use({ at: i }) }])) : t.id === 'hook' ? v.seats.flatMap((s, i) => (i === v.you || s.lives <= 0 ? [] : [...new Set(s.items)].filter((k) => k !== 'hook').map((take) => ({ t: ITEM[take].name + (v.seats.length > 2 ? ` · ${esc(s.name)}` : ''), cls: 'red', f: () => use({ at: i, take }) })))) : [{ t: 'استعملها', cls: 'red', f: () => use() }];
+    const buttons = !act || why ? [] : t.id === 'beads' ? v.seats.flatMap((s, i) => (i === v.you || s.lives <= 0 || s.tied || s.spared ? [] : [{ t: `اربط ${esc(s.name)}`, cls: 'red', f: () => use({ at: i }) }])) : t.id === 'hook' ? v.seats.flatMap((s, i) => (i === v.you || s.lives <= 0 ? [] : [...new Set(s.items)].filter((k) => k !== 'hook').map((take) => ({ t: ITEM[take].name + (v.seats.length > 2 ? ` · ${esc(s.name)}` : ''), cls: 'red', f: () => use({ at: i, take }) })))) : [{ t: t.id === 'lighter' && v.seats[v.you]!.lives >= v.seats[v.you]!.max ? THROWN.do : 'استعملها', cls: 'red', f: () => use() }];
     this.ui.card(t.id, !mine ? `هاي أداة ${esc(v.seats[seat]!.name)}.` : why, buttons, back);
   }
   private do(a: Action) { this.ui.idle(); this.mode = 'watch'; this.send(a); clearTimeout(this.retry); const g = this.gen; this.retry = window.setTimeout(() => { if (g === this.gen && !this.busy) this.stand(); }, 3000); }
 
   /** Keeps words on the things they belong to. */
   frame() {
-    if (!this.on) return; const { ui, board } = this, me = board.me; const show = this.mode === 'mine' && !!me; const items = show ? me!.items : []; const can = (t: Thing) => ({ id: t.id, ok: !show || !this.why(t.id) }); ui.tags(items.map(can)); ui.bag(this.now && me && !me.dead && this.now.v.phase !== 'over' && (show || this.mode === 'watch') ? me.items.map(can) : [], show, (id) => { const t = board.me?.items.find((x) => x.id === id); if (t && !this.busy) this.read(t, board.you); }); const put: { x: number; y: number; w: number; h: number }[] = [];
+    if (!this.on) return; const { ui, board } = this, me = board.me, H = this.stage.h; const show = this.mode === 'mine' && !!me; const items = show ? me!.items : []; const can = (t: Thing) => ({ id: t.id, ok: !show || !this.why(t.id) }); ui.tags(items.map(can)); ui.bag(this.now && me && !me.dead && this.now.v.phase !== 'over' && (show || this.mode === 'watch') ? me.items.map(can) : [], show, (id) => { const t = board.me?.items.find((x) => x.id === id); if (t && !this.busy) this.read(t, board.you); }); const put: { x: number; y: number; w: number; h: number }[] = [];
     // under the thing; if somebody else's words are already there, above it
-    items.forEach((t, i) => { const p = board.under(t), e = ui.labels[i]!, w = e.offsetWidth + 6, h = e.offsetHeight, low = Math.min(p.y, innerHeight - h - 5); const free = (y: number) => !put.some((q) => Math.abs(q.x - p.x) < (q.w + w) / 2 && y < q.y + q.h && q.y < y + h); const y = [low, low - h - 34, low - h, low - 2 * h - 34].find(free) ?? low; put.push({ x: p.x, y, w, h }); e.style.transform = `translate(${(p.x - (w - 6) / 2).toFixed(1)}px, ${y.toFixed(1)}px)`; });
-    const page = `${innerWidth} ${innerHeight}`; if (ui.aims.some((a) => a.put !== page)) this.lay(page);
+    items.forEach((t, i) => { const p = board.under(t), e = ui.labels[i]!, w = e.offsetWidth + 6, h = e.offsetHeight, low = Math.min(p.y, H - h - 5); const free = (y: number) => !put.some((q) => Math.abs(q.x - p.x) < (q.w + w) / 2 && y < q.y + q.h && q.y < y + h); const y = [low, low - h - 34, low - h, low - 2 * h - 34].find(free) ?? low; put.push({ x: p.x, y, w, h }); e.style.transform = `translate(${(p.x - (w - 6) / 2).toFixed(1)}px, ${y.toFixed(1)}px)`; });
+    const page = `${this.stage.w} ${H} ${this.stage.camera.aspect}`; if (ui.aims.some((a) => a.put !== page)) this.lay(page);
   }
   /** Puts the aim buttons where the faces will be, once and all together: they do not follow the picture, or one runs away from the finger and another comes under it. */
   private lay(page: string) {
-    const { ui, board } = this; const all = ui.aims.map((a) => { a.put = page; const mine = a.seat === board.you, w = a.e.offsetWidth, h = a.e.offsetHeight, p = mine ? { x: innerWidth / 2, y: innerHeight * 0.80 + h / 2 } : board.over(a.seat), x = Math.max(8, Math.min(innerWidth - w - 8, p.x - w / 2)); return { e: a.e, w, h, x, y: Math.max(x < ui.corner.x ? ui.corner.y : 8, p.y - h / 2) }; }).sort((a, b) => a.y - b.y);
+    const { ui, board } = this, { w: W, h: H } = this.stage, corner = ui.corner(); const all = ui.aims.map((a) => { a.put = page; const mine = a.seat === board.you, w = a.e.offsetWidth, h = a.e.offsetHeight, p = mine ? { x: W / 2, y: H * 0.80 + h / 2 } : board.over(a.seat), x = Math.max(8, Math.min(W - w - 8, p.x - w / 2)); return { e: a.e, w, h, x, y: Math.max(x < corner.x ? corner.y : 8, p.y - h / 2) }; }).sort((a, b) => a.y - b.y);
     all.forEach((a, i) => { for (const q of all.slice(0, i)) if (a.x < q.x + q.w + 4 && q.x < a.x + a.w + 4 && a.y < q.y + q.h + 4) a.y = q.y + q.h + 4; a.e.style.transform = `translate(${a.x.toFixed(1)}px, ${a.y.toFixed(1)}px)`; });
   }
 }

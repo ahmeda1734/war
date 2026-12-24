@@ -22,6 +22,8 @@ export class Bot {
     const goal = (open.length ? open : foes).reduce((a, b) => (v.seats[b]!.lives < v.seats[a]!.lives ? b : a));
     const knows = v.notes[0] ?? null; const p = knows ? (knows === 'live' ? 1 : 0) : Math.min(1, this.live / Math.max(1, this.live + this.blank)); const sure = p === 0 || p === 1;
     if (has('lighter') && me.lives < me.max) return { k: 'use', item: 'lighter' };
+    // before somebody hooks it who has a dead candle
+    if (has('lighter') && foes.some((i) => v.seats[i]!.items.includes('hook') && v.seats[i]!.lives < v.seats[i]!.max) && this.rnd() < 0.35) return { k: 'use', item: 'lighter' };
     if (has('drug') && me.lives > 1 && me.max - me.lives >= 2) return { k: 'use', item: 'drug' };
     if (has('hook')) for (const want of WANTED) { const from = foes.find((i) => v.seats[i]!.items.includes(want)); if (from !== undefined) return { k: 'use', item: 'hook', at: from, take: want }; }
     if (!sure && has('eye')) return { k: 'use', item: 'eye' };

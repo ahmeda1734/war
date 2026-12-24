@@ -12,6 +12,8 @@ export const MAX_ITEMS = 8;
 export const ROUNDS = [{ lives: 3, items: 2 }, { lives: 4, items: 3 }, { lives: 5, items: 4 }] as const;
 /** How often each item turns up. The spoon means nothing between two people, so it is never dealt to two. */
 export const WEIGHT: Record<ItemId, number> = { eye: 5, lighter: 4, can: 4, saw: 4, beads: 3, hook: 3, coin: 3, cup: 3, drug: 2, spoon: 2, smoke: 2, dice: 2, domino: 2 };
+/** The saw at a table for two, for three, for four and more: with every chair there are more candles to put out, and it comes more often. */
+const SAWS = [WEIGHT.saw, 7, 9];
 
 export interface Seat {
   name: string;
@@ -60,7 +62,8 @@ export type Event =
   | { e: 'deal'; seat: number; items: ItemId[] }
   | { e: 'turn'; seat: number }
   | { e: 'freed'; seat: number }
-  | { e: 'use'; seat: number; item: ItemId; at?: number }
+  /** `off`: thrown off the table, because it was a lighter and every candle of his was burning */
+  | { e: 'use'; seat: number; item: ItemId; at?: number; off?: true }
   | { e: 'peek'; seat: number; kind?: Kind }
   /** `pos` 0: the cup was empty, nothing comes after the next shell */
   | { e: 'fate'; seat: number; pos?: number; kind?: Kind }
@@ -86,8 +89,9 @@ const pick = (g: Game, n: number) => Math.floor(rand(g) * n);
 function shuffle(g: Game, a: Kind[]) { for (let i = a.length - 1; i > 0; i--) { const j = pick(g, i + 1); [a[i], a[j]] = [a[j]!, a[i]!]; } }
 function drawItem(g: Game): ItemId {
   const bag = alive(g).length > 2 ? ITEM_IDS : ITEM_IDS.filter((i) => i !== 'spoon');
-  let r = rand(g) * bag.reduce((s, i) => s + WEIGHT[i], 0);
-  for (const i of bag) if ((r -= WEIGHT[i]) < 0) return i;
+  const w = (i: ItemId) => (i === 'saw' ? SAWS[Math.min(g.seats.length - MIN_SEATS, SAWS.length - 1)]! : WEIGHT[i]);
+  let r = rand(g) * bag.reduce((s, i) => s + w(i), 0);
+  for (const i of bag) if ((r -= w(i)) < 0) return i;
   return 'eye';
 }
 
@@ -191,15 +195,16 @@ export function act(g: Game, seat: number, a: Action): Event[] {
     if ((a.item === 'beads' || a.item === 'hook') && (!target || a.at === seat || target.lives <= 0)) no('target');
     if (a.item === 'beads' && (target!.tied || target!.spared)) no('target');
     if (a.item === 'hook' && (!a.take || a.take === 'hook' || !target!.items.includes(a.take))) no('take');
-    if ((a.item === 'lighter' || a.item === 'drug') && me.lives >= me.max) no('full');
+    if (a.item === 'drug' && me.lives >= me.max) no('full');
     if (a.item === 'saw' && g.hot) no('hot');
     if (a.item === 'smoke' && me.hidden) no('hidden');
     if (a.item === 'spoon' && alive(g).length < 3) no('two');
+    const off = a.item === 'lighter' && me.lives >= me.max; // nothing to light: then nobody else shall have it either
     me.items.splice(slot, 1);
-    out.push(target && (a.item === 'beads' || a.item === 'hook') ? { e: 'use', seat, item: a.item, at: a.at! } : { e: 'use', seat, item: a.item });
+    out.push(target && (a.item === 'beads' || a.item === 'hook') ? { e: 'use', seat, item: a.item, at: a.at! } : { e: 'use', seat, item: a.item, ...(off && { off }) });
     switch (a.item) {
       case 'eye': me.notes[0] = g.shells[0]!; out.push({ e: 'peek', seat, kind: g.shells[0]! }); break;
-      case 'lighter': me.lives++; break;
+      case 'lighter': if (!off) me.lives++; break;
       case 'beads': target!.tied = true; break;
       case 'saw': g.hot = true; break;
       case 'hook': target!.items.splice(target!.items.indexOf(a.take!), 1); me.items.push(a.take!); out.push({ e: 'steal', seat, from: a.at!, item: a.take! }); break;

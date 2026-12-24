@@ -33,6 +33,9 @@ Next: he and his friends play there and say what to change. Never heard, never s
   this game's own idea; keep it central. Its button only shows while the player knows the next shell (`notes[0]`).
 - **Nobody is told how many shells are left.** They are seen once, while the gun is loaded. No counter, no list, no hint: remembering is the game.
 - Names shown on the brass plates are typed by the players.
+- What the owner added to the rules: a lighter also works when all candles burn: it is thrown off the table so that nobody gets it (`off` in the `use` event; it costs
+  the lighter and nothing else, and it is still his turn). The saw is dealt more often to three and four people (`SAWS`), or it goes missing at a big table.
+- `VERSION` in `shared/protocol.ts` goes up whenever a page that is still open could not follow the new server; it is then told to load itself again.
 - **Resolution and colours never go down, on no device** (the owner's words: he likes the picture exactly as it is). A weak phone gets the same picture
   worked out in a cheaper way: things that stand still are melted into one (`fuse.ts`), softer corner shadows (`Stage.quality`, `thrift`), chosen
   behind the loading screen and never in the middle of a match. Compare pictures before and after when you touch this.
@@ -46,11 +49,13 @@ Next: he and his friends play there and say what to change. Never heard, never s
 - `node tools/shots.mjs out 640x360 hissaw@1.7 hit@0.4,1.6:4:1`: moments of the scenes in `src/client/demo.ts` (seconds, people, round).
 - `node tools/probe.mjs hissaw@1.6 "expression"`: numbers instead of pictures.
 - `npm run pace`: does every event of the board fit into the time `shared/pace.ts` gives it (from every seat)? Run it after touching either.
-- `npm run touch`: does anything on the table, or on its way there, lie inside anything else? Run it after moving a place, a size or a path.
+- `npm run touch`: does anything on the table, or on its way there, lie inside anything else, and does a thrown lighter pass by everybody and land on the floor? Run it
+  after moving a place, a size or a path.
+- `node tools/turn.mjs [out]`: the phone is turned at every moment of a turn. Nothing may be made again, no word stays behind, every button is back in its place.
 - `node tools/motion.mjs [scene…]`: how fast hands and elbows go, what flips, what enters the wood or the chest. A throw and the blast may be fast; nothing else.
 - `node tools/film.mjs out.mp4 "mine@0-8.5#words" "load@5-12.9:4:1"`: a film with sound, for showing the owner something: an HTML file does not open on an iPhone, a film does.
 - `node tools/playtest.mjs solo 1 40 out` or `online 2 40`: plays by itself in real browsers (`SPEED=14` is faster); `node tools/rejoin.mjs`:
-  somebody loses the page and comes back (both play on the live link with `LIVE=`); `node tools/ui.mjs out 4 night`: the words over the picture at phone size.
+  somebody loses the page and comes back, then the phone takes the picture away from him (both play on the live link with `LIVE=`); `node tools/ui.mjs out 4 night`: the words over the picture at phone size.
 - `node tools/warm.mjs`: every shader must be made behind the loading screen (`Stage.warm`), or a phone freezes at the first shot. It also plays three short matches
   and names whatever still had to be made. A shader dies with the last thing that wears it: keep one unseen (`pilot` in `fx.ts`).
 
@@ -83,7 +88,13 @@ How things move (the owner noticed every one of these when it was wrong):
 - A hand that lies on the table stays where it lies when its owner leans (`Hand.slid`).
 - What a finger should hit stands still. The buttons for whom to shoot are put over the places where the faces will be (`Play.lay`), once; they used to
   follow the moving picture, one came under the finger that meant another, and somebody would have shot the wrong person.
-- Every item has its explanation in words beside it (`ITEM` in `text.ts`, the list on the left): his friends never played the original.
+- Every item is explained in words on its card (`ITEM` in `text.ts`), which opens when the thing or its name is touched: his friends never played the original.
+  The list at the top left is **names only**, small: the owner asked for the explanations there to go.
+- A word that is not shown has no opacity of its own: `.lab.no` without `.on` once left the names of things that could not be used hanging in the picture all through a match.
+- The size of the picture is `Stage.fit`'s business, asked before every frame. A phone goes through three or four sizes while it is turned, and making 50 MB of buffers for
+  each of them is where it got stuck: now the old picture is cut to the page (`object-fit`) until the size has been still for a moment, upright nothing is drawn at all,
+  and a page opened upright is made for the way the phone will lie. Ask `stage.w` and `stage.h`, never `innerWidth`: on an iPhone that one is late.
+- If the phone takes the picture away (`webglcontextlost`), the page loads itself again, once, and `kh-back` puts him straight back into his chair.
 - `await settled()` before showing something new: a cloth drawn before its picture arrives is black.
 
 ## Sound and music

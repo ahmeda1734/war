@@ -1,5 +1,6 @@
 // Does anything lie inside anything else? Every kind of thing in every place of the table against its neighbours, the gun, the plates, the candles and the hands,
 // and the tray with the shells against all of that on its way in and out, whoever brings it.
+// And a lighter that somebody throws off the table: through nobody and nothing, never out of the picture, and onto the floor.
 // npm run touch   (needs `node tools/dev.mjs`; draws nothing, takes half a minute; ALL=1 tells every distance)
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright'); const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -48,7 +49,17 @@ const tray = async ({ job: [n, round, dead, live, blank], CLEAR }) => {
   const who = `${n} people${dead.length ? `, ${dead} dead` : ''}, ${live}+${blank}`; return { looked: things.length + 1, out: [...things.map((s) => [s.min < CLEAR, `${who}: the tray passes ${s.name} by ${(s.min * 1000).toFixed(0)} mm at ${s.at.toFixed(1)} s`, s.min > 0.05]), [wood < 0 || wood > 0.004, `${who}: the tray stands ${(wood * 1000).toFixed(1)} mm over the wood`]] };
 };
 
-const JOBS = [...[4, 3, 2].map((n) => [lie, { n, BRUSH, INTO }]), ...TRAYS.map((job) => [tray, { job, CLEAR }])]; let bad = 0, looked = 0, k = 0; const told = [];
+const thrown = async ({ n, k }) => {
+  const { board, stage, scene } = window.stagehand, T = await import('/node_modules/.vite/deps/three.js'), rc = new T.Raycaster(), who = `${n} people, thrown by ${k}`, out = []; let o = null, last = null, looked = 0, lost = 0, free = 0; const c = new T.Vector3(), e = new T.Vector3();
+  await scene(`throw/${k}`, n, 0); for (let t = 0; t < 4; t += 1 / 60) {
+    stage.update(1 / 60); for (let i = 0; i < 12; i++) await Promise.resolve(); if (!o) { o = board.litter[0] ?? null; if (!o) continue; } looked++; stage.scene.updateMatrixWorld(true); c.set(0, 0.025, 0).multiplyScalar(o.scale.x).applyQuaternion(o.quaternion).add(o.position); e.copy(c).project(stage.camera); if (Math.abs(e.x) > 1 || Math.abs(e.y) > 1) lost++;
+    if (last && c.y > 0.05) { const all = []; stage.scene.traverseVisible((m) => { for (let p = m; p; p = p.parent) if (p === o || p === board.seats[0].p.root || (free < 0.1 && p === board.seats[k].p.root)) return; /* it still leaves his own fingers */ const q = [m.material].flat()[0]; if (m.isMesh && !q.transparent && q.depthWrite) all.push(m); }); free += 1 / 60; const d = c.clone().sub(last), far = d.length(); rc.set(last, d.normalize()); rc.far = far + 0.02; const hit = rc.intersectObjects(all, false)[0]; if (hit) out.push([true, `${who}: the lighter goes through ${hit.object.isSkinnedMesh ? 'somebody' : hit.object.name || hit.object.geometry.type} at ${hit.point.toArray().map((x) => x.toFixed(2))}`]); }
+    if (last && last.distanceTo(c) < 1e-6) break; last = c.clone();
+  }
+  if (!last || last.y > 0.02 || Math.abs(last.x) > 3.1 || last.z < -3.8) out.push([true, `${who}: the lighter lies at ${last?.toArray().map((x) => x.toFixed(2))}`]); if (lost) out.push([true, `${who}: the lighter is out of the picture for ${lost} of ${looked}`]); return { looked, out };
+};
+
+const JOBS = [...[4, 3, 2].map((n) => [lie, { n, BRUSH, INTO }]), ...TRAYS.map((job) => [tray, { job, CLEAR }]), ...[2, 3, 4].flatMap((n) => Array.from({ length: n }, (_, k) => [thrown, { n, k }]))]; let bad = 0, looked = 0, k = 0; const told = [];
 await Promise.all([0, 1, 2].map(async () => { const p = await b.newPage({ viewport: { width: 160, height: 90 } }); p.on('pageerror', (e) => { bad++; console.log('PAGE', e.stack?.slice(0, 400)); }); await p.routeWebSocket(/.*/, () => {}); await p.goto('http://127.0.0.1:5199/dev.html'); await p.waitForFunction(() => document.title === 'ready', null, { timeout: 180000 }); while (k < JOBS.length) { const i = k++, r = await p.evaluate(JOBS[i][0], JOBS[i][1]); looked += r.looked; told.push(...r.out.map((x) => [i, ...x])); } }));
 told.sort((x, y) => x[0] - y[0]); for (const [, wrong, text, far] of told) { if (wrong) bad++; if (wrong || (process.env.ALL && !far)) console.log(`${wrong ? 'TOUCHES ' : '        '} ${text}`); }
 console.log(`${looked} pairs looked at, ${bad} wrong`); await b.close(); process.exit(bad ? 1 : 0);

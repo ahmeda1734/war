@@ -92,8 +92,18 @@ describe('items', () => {
     const g = table(2, ['live', 'blank', 'blank', 'live', 'blank'], ['can', 'domino', 'lighter']);
     expect(act(g, 0, { k: 'use', item: 'can' })).toContainEqual({ e: 'eject', kind: 'live' });
     g.shells = ['live', 'blank', 'blank']; g.seats[0]!.notes = ['live', null, null]; act(g, 0, { k: 'use', item: 'domino' }); expect(g.shells).toEqual(['blank', 'blank', 'live']); expect(g.seats[0]!.notes).toEqual([null, null, 'live']);
-    expect(() => act(g, 0, { k: 'use', item: 'lighter' })).toThrow();
     g.seats[0]!.lives = 1; act(g, 0, { k: 'use', item: 'lighter' }); expect(g.seats[0]!.lives).toBe(2);
+  });
+  it('with every candle burning a lighter is thrown off the table: gone for him and for everybody else, and he is still on turn', () => {
+    const g = table(3, ['live', 'blank'], ['lighter', 'drug', 'hook']); expect(act(g, 0, { k: 'use', item: 'lighter' })).toEqual([{ e: 'use', seat: 0, item: 'lighter', off: true }]);
+    expect(g.seats[0]).toMatchObject({ lives: 3, items: ['drug', 'hook'] }); expect(g.seats[1]!.items).toContain('lighter'); expect(g.turn).toBe(0); expect(g.phase).toBe('turn');
+    expect(() => act(g, 0, { k: 'use', item: 'drug' })).toThrow(); // that one still needs a dead candle
+    act(g, 0, { k: 'shoot', at: 0 }); expect(g.turn).toBe(1); expect(() => act(g, 1, { k: 'use', item: 'hook', at: 0, take: 'lighter' })).toThrow();
+    g.seats[1]!.lives = 2; expect(act(g, 1, { k: 'use', item: 'lighter' })).toEqual([{ e: 'use', seat: 1, item: 'lighter' }]); expect(g.seats[1]!.lives).toBe(3);
+  });
+  it('the saw turns up more often when three sit at the table, and more again when four do', () => {
+    const share = (n: number) => { let saws = 0, all = 0; for (let seed = 1; seed <= 1500; seed++) for (const s of newGame(Array.from({ length: n }, (_, i) => `p${i}`), seed * 7919).game.seats) { all += s.items.length; saws += s.items.filter((i) => i === 'saw').length; } return saws / all; };
+    const [two, three, four] = [share(2), share(3), share(4)]; expect(two).toBeGreaterThan(0.08); expect(two).toBeLessThan(0.13); expect(three).toBeGreaterThan(two * 1.35); expect(four).toBeGreaterThan(three * 1.15); expect(four).toBeLessThan(0.25);
   });
 });
 describe('the oath', () => {

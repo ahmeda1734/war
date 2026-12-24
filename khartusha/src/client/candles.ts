@@ -32,15 +32,17 @@ const boat = once(() => { const g = facet(loft([[-0.175, 0.030, 0.004, 0.020], [
 const bark = once(() => pbr('dark_wood', 5, 9, { color: 0xb08a62, metal: 0, bump: 1.8, rough: 1, env: 0.3 }));
 const fibre = once(() => { const r = dice(41); const list: THREE.BufferGeometry[] = []; for (let i = 0; i < 16; i++) { const z = (r() - 0.5) * 0.07, l = 0.03 + r() * 0.05, y = 0.022 + r() * 0.012; list.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-0.160, y, z), V(-0.175 - l * 0.4, y + 0.006 * (r() - 0.3), z * 1.15), V(-0.175 - l, y - 0.012 * r(), z * 1.3 + (r() - 0.5) * 0.02)]), 5, 0.0009, 3)); } return mergeGeometries(list); });
 
+const glow = (map: THREE.Texture, c: number, k: number, order: number) => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: new THREE.Color(c).multiplyScalar(k) })); o.renderOrder = order; return o; };
 /** One flame by itself, its foot at the origin. */
-export function flame(k = 1): THREE.Sprite { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameMap(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: new THREE.Color(0xfff0d8).multiplyScalar(2.3) })); o.center.set(0.5, 0.07); o.renderOrder = 6; o.scale.set(0.020 * k, 0.041 * k, 1); return o; }
+export function flame(k = 1): THREE.Sprite { const o = glow(flameMap(), 0xfff0d8, 2.3, 6); o.center.set(0.5, 0.07); o.scale.set(0.020 * k, 0.041 * k, 1); return o; }
+/** The light round it. */
+export function halo(k = 1): THREE.Sprite { const o = glow(haloMap(), 0xffb060, 0.55, 5); o.scale.setScalar(0.105 * k); return o; }
 export interface Candle { o: THREE.Group; lit: boolean; /** the wick */ tip: THREE.Object3D; home: { p: THREE.Vector3; q: THREE.Quaternion }; size: number; body: THREE.MeshStandardMaterial; fire: THREE.Sprite; halo: THREE.Sprite; ember: THREE.Sprite; seed: number }
 export class Candles {
   readonly boat = new THREE.Group(); readonly each: Candle[] = []; /** a wind that no window let in: 0 to 1 */ gust = 0; /** how near death is: the flames cannot stand still */ fear = 0; /** how many stand on it, burning or not */ max = 0; private readonly s: number; private readonly tick: (t: number, dt: number) => void;
   /** `at`: the middle of the row on the table, in the world; `turn`: along which way it lies */
   constructor(private readonly stage: Stage, at: THREE.Vector3, turn: number, s: number, seed: number) {
     this.s = s; this.boat.add(mesh(boat(), bark()), mesh(fibre(), soot(), 0, 0, 0, false)); this.boat.position.copy(at); this.boat.rotation.y = turn; this.boat.scale.setScalar(s);
-    const glow = (map: THREE.Texture, c: number, k: number, order: number) => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: new THREE.Color(c).multiplyScalar(k) })); o.renderOrder = order; return o; };
     for (let i = 0; i < 5; i++) {
       const h = [0.074, 0.058, 0.083, 0.050, 0.067][(i + seed) % 5]!, o = new THREE.Group(), body = new THREE.MeshStandardMaterial({ map: waxMap(), emissiveMap: throughMap(), emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.9, vertexColors: true }); const c = mesh(candle(seed * 5 + i, h), body); c.rotation.y = i * 2.1 + seed;
       const tip = new THREE.Object3D(); tip.position.set(0, h + 0.006, 0); const fire = glow(flameMap(), 0xfff0d8, 2.3, 6), halo = glow(haloMap(), 0xffb060, 0.55, 5), ember = glow(haloMap(), 0xff6020, 3, 6); fire.center.set(0.5, 0.07); ember.scale.setScalar(0.012); ember.visible = false; tip.add(fire, halo, ember); halo.position.y = 0.012; o.add(c, tip); o.scale.setScalar(s);

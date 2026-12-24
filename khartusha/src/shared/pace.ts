@@ -2,6 +2,8 @@
 import type { Event, ItemId } from '../sim/rules.ts';
 
 export const USE_MS: Record<ItemId, number> = { eye: 2000, lighter: 3050, can: 2100, saw: 4900, beads: 3050, hook: 1150, coin: 2950, cup: 2500, drug: 2400, spoon: 2800, smoke: 2500, dice: 3050, domino: 2250 };
+/** A lighter that goes off the table. */
+const THROW_MS = 2600;
 const LOAD = [11_100, 12_100, 13_100, 14_800, 15_150, 16_050, 16_950];
 export function pace(e: Event, next?: Event): number {
   switch (e.e) {
@@ -11,7 +13,7 @@ export function pace(e: Event, next?: Event): number {
     case 'deal': return 950 + e.items.length * 1070;
     case 'turn': return 450;
     case 'freed': return 1150;
-    case 'use': return USE_MS[e.item];
+    case 'use': return e.off ? THROW_MS : USE_MS[e.item];
     case 'peek': return e.kind ? 4300 : 3350;
     case 'fate': return e.kind ? 2600 : 1550;
     case 'steal': return 1700;

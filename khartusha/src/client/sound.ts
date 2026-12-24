@@ -3,7 +3,7 @@ import { Music } from './music.ts';
 import { store, urlOf } from './offline.ts';
 import type * as THREE from 'three';
 
-const NAMES = ['shot', 'shotbig', 'click', 'pump', 'insert', 'lift', 'put', 'shell', 'glass', 'clink', 'cup', 'stir', 'drop', 'pick', 'slap', 'dice', 'rattle', 'beads', 'coin', 'clang', 'hook', 'crush', 'can', 'tray', 'body', 'saw', 'whoosh', 'slide', 'smoke', 'sip', 'gulp', 'choke', 'oath', 'eye', 'lie', 'power', 'round', 'win', 'breath', 'beat', 'dread', 'creak', 'flame', 'snuff', 'flick'] as const;
+const NAMES = ['shot', 'shotbig', 'click', 'pump', 'insert', 'lift', 'put', 'shell', 'glass', 'clink', 'cup', 'stir', 'drop', 'pick', 'slap', 'dice', 'rattle', 'beads', 'coin', 'clang', 'hook', 'crush', 'can', 'tray', 'body', 'saw', 'whoosh', 'slide', 'smoke', 'sip', 'gulp', 'choke', 'oath', 'eye', 'lie', 'power', 'round', 'win', 'breath', 'beat', 'dread', 'creak', 'flame', 'snuff', 'flick', 'toss'] as const;
 export type SoundName = (typeof NAMES)[number];
 const GAIN: Partial<Record<SoundName, number>> = { shot: 0.95, shotbig: 1.25, power: 2.2, click: 1.3, beads: 1.6, coin: 1.5, dice: 1.6, clink: 1.2, shell: 1.5, can: 1.4 };
 /** Heard although everything else holds its breath. */

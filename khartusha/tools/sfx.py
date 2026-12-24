@@ -76,3 +76,6 @@ def clap(): x = noise(0.09) * env(0.09, 0.001, 0.014); return filt(x, 'band', [7
 save('win', hall(hits(clap(), [0.25, 0.98, 1.68, 2.42, 3.02], [1, 0.95, 1, 0.9, 1], [1, 0.95, 1.04, 0.97, 0.9]), 1.8, 0.7), 0.6)
 def breath(sec, a, b, up): t = T(sec); x = noise(sec); return (filt(x, 'band', [a, b]) + 0.35 * filt(x, 'band', [b, b * 2.2])) * np.sin(np.pi * (t / sec) ** (0.8 if up else 1.25)) ** 1.6
 save('breath', mix((breath(0.95, 700, 1500, True), 0.05, 0.75), (breath(1.25, 380, 1000, False), 1.15, 1.0), (np.zeros(S(0.5)), 2.3, 0)), 0.30)
+# a lighter on the tiles: it lands, jumps twice and slides
+fall = mix((rate(rp('bfh1_metal_hit_01'), 1.25), 0, 0.9), (rate(rp('item_misc_02'), 1.3), 0, 0.5), (rate(rp('bfh1_hit_05'), 1.5), 0, 0.35)); scrape = filt(noise(0.26), 'band', [1700, 5200]) * np.linspace(1, 0, S(0.26)) ** 1.6
+save('toss', hall(mix((hits(fall, [0, 0.29, 0.375, 0.41], [1, 0.42, 0.22, 0.12], [1, 1.07, 0.95, 1.12]), 0, 1), (scrape, 0.39, 0.10)), 0.9, 0.34), 0.6)
