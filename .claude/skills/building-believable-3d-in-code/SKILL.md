@@ -45,3 +45,4 @@ Free models and textures: Poly Haven, ambientCG, Kenney (CC0); write each into `
 length gives NaN and a black picture; keep `three` at the version `postprocessing` supports.
 
 Worked example: `khartusha/src/client/{hands,rig,fingers,post,blood}.ts`, `khartusha/tools/{sculpt,motion.mjs,touch.mjs}`.
+(If `khartusha/` is not in this copy, it is on the branch `claude/khartusha` of this repository.)

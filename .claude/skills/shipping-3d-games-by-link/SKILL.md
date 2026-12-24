@@ -48,3 +48,4 @@ A film: step the game picture by picture, screenshots into ffmpeg, sound rendere
 second, H.264 with `+faststart`.
 
 Worked example: `khartusha/src/shared/{host,pace,protocol}.ts`, `khartusha/tools/{warm,turn,playtest,rejoin,live,film}.mjs`.
+(If `khartusha/` is not in this copy, it is on the branch `claude/khartusha` of this repository.)

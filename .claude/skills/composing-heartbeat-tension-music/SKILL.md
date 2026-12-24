@@ -48,3 +48,4 @@ You cannot hear it: measure, send a 20-50 s sample, say so. Give a visible music
 it off completely and is remembered.
 
 Worked example: `khartusha/tools/sound/`, `khartusha/src/client/music.ts`.
+(If `khartusha/` is not in this copy, it is on the branch `claude/khartusha` of this repository.)
