@@ -26,3 +26,24 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+
+  - type: web
+    name: taghtiya
+    runtime: node
+    rootDir: taghtiya
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --omit=dev --no-audit --no-fund
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - taghtiya/**
+      ignoredPaths:
+        - "**/*.md"
+        - taghtiya/test/**
+        - taghtiya/tools/**
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
