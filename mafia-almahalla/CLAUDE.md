@@ -65,5 +65,8 @@ The preset «فوضى» is shown locked until there are enough characters.
 
 ## Online
 
+https://mafia-almahalla-3u6y.onrender.com
+
 One free service in the root `render.yaml`. Every push to `main` that changes this folder (except notes, tests and
 tools) restarts the server and ends the games being played, because rooms live only in memory. Ask first.
+The Blueprint did not pick up the push by itself: `plan_blueprint`, look that only this service changes, `approve_blueprint`.
