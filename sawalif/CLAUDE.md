@@ -3,7 +3,7 @@
 An online bluffing game for 3 to 12 phones (2 for a trial). Everybody is a neighbour with two hidden
 character cards, may claim to be anybody, and grows a longer nose with every lie that is caught. Everything on
 screen is Iraqi Arabic, right to left, made for phones held upright. It exists to make a group of friends laugh;
-when a choice is open, take the funnier one.
+when a choice is open, take the funnier one. Live: https://sawalif-3u6y.onrender.com
 
 The owner's request is in `docs/spec.md`, word for word: do not edit it, add later wishes at its end. What it left
 open is decided in `docs/decisions.md`; change a rule there, in the code and in the tests together. The rules come
