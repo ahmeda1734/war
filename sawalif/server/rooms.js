@@ -41,7 +41,8 @@ export class Rooms {
     const timers = new Set();
     const clock = {
       now: Date.now, speed: this.speed,
-      set: (fn, ms) => { const t = setTimeout(() => { timers.delete(t); this.guard(h, fn); }, ms); timers.add(t); return t; },
+      // the phones of a closed room still hang up afterwards, and that must not wind the clock again
+      set: (fn, ms) => { if (h.closed) return null; const t = setTimeout(() => { timers.delete(t); this.guard(h, fn); }, ms); timers.add(t); return t; },
       clear: t => { clearTimeout(t); timers.delete(t); },
     };
     h.quiet = () => timers.forEach(clearTimeout);
@@ -101,6 +102,7 @@ export class Rooms {
   forget(h, id) { for (const [key, x] of h.seats) if (x === id) h.seats.delete(key); }
 
   close(h) {
+    h.closed = true;
     h.room.stop();
     h.quiet();
     this.all.delete(h.code);

@@ -214,7 +214,7 @@ export const SOUNDS = {
   wings: () => { for (let i = 0; i < 9; i++) noise(i * 0.075, 0.06, { f: 1100 + (i % 2) * 500, q: 0.9, vol: 0.85 * (1 - i * 0.08), a: 0.015 }); tone(0.05, 900, 0.2, { to: 1500, vol: 0.12, wob: 80, rate: 24 }); },
   burn: () => { noise(0, 0.7, { f: 500, to: 2400, q: 0.7, vol: 0.8, a: 0.2 }); for (let i = 0; i < 12; i++) noise(0.15 + i * 0.09 + (i * 37 % 7) * 0.008, 0.02, { f: 2600 + (i * 53 % 9) * 260, q: 2, vol: 0.55 }); },
   shutter: () => { noise(0, 0.05, { f: 1300, q: 1.2, vol: 1 }); tone(0, 420, 0.1, { to: 260, type: 'triangle', vol: 0.5 }); noise(0.13, 0.06, { f: 1000, q: 1.2, vol: 1 }); tone(0.13, 360, 0.12, { to: 220, type: 'triangle', vol: 0.5 }); },
-  whisper: () => [0, 0.09, 0.2].forEach((t, i) => noise(t, 0.08, { f: 2600 + i * 500, q: 1.6, vol: 0.34, a: 0.02 })),
+  whisper: () => [0, 0.09, 0.2].forEach((t, i) => noise(t, 0.08, { f: 2600 + i * 500, q: 1.6, vol: 0.55, a: 0.02 })),
   // the great moment
   roll: ms => roll(ms ?? 1700),
   stamp: () => { tone(0, 110, 0.4, { to: 42, vol: 0.55 }); tone(0, 520, 0.2, { to: 170, type: 'triangle', vol: 0.8 }); noise(0, 0.13, { type: 'lowpass', f: 3200, vol: 1 }); noise(0.02, 0.32, { f: 620, q: 0.7, vol: 0.9 }); },
