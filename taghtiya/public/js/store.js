@@ -1,5 +1,5 @@
 // One small box of state for the whole page. `set` tells the page to draw again.
-import { useEffect, useState } from '../vendor/preact.js';
+import { useLayoutEffect, useState } from '../vendor/preact.js';
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 export const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: play without memory */ } };
@@ -30,7 +30,9 @@ export function set(patch) {
 }
 export function useStore() {
   const [, bump] = useState(0);
-  useEffect(() => {
+  // listens before anything else can run: with useEffect a quick server answered into the gap
+  // between the first drawing and the first listening, and the page stayed blank
+  useLayoutEffect(() => {
     const f = () => bump(n => n + 1);
     subs.add(f);
     return () => subs.delete(f);
