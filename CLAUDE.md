@@ -20,6 +20,8 @@ rayat/            the game Rayat, finished and live: https://rayat-3u6y.onrender
 3. Useful skills besides what `router` picks: `composing-game-music`,
    `balancing-strategy-games`, `baking-3d-sprites`, `deploying-web-games-render`,
    `composing-heartbeat-tension-music`, `building-believable-3d-in-code`, `shipping-3d-games-by-link`.
+   For funny games with friends: `building-party-games-for-phones`, `drawing-playful-cartoon-games`,
+   `writing-iraqi-comedy`, `making-funny-sounds-in-code`.
 4. Work on a branch. Ask before pushing to `main`.
 
 ## Putting it online (Render, free plan)

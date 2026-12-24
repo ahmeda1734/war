@@ -138,7 +138,11 @@ Names only, for hosts that hide or cut descriptions. Open the one that fits by n
   (detailed 2D art from 3D models), `deploying-web-games-render` (online link and checks),
   `composing-heartbeat-tension-music` (horror music and shots that lead the pulse),
   `building-believable-3d-in-code` (hands, people, motion, dark look),
-  `shipping-3d-games-by-link` (smooth on phones, friends by link)
+  `shipping-3d-games-by-link` (smooth on phones, friends by link),
+  `building-party-games-for-phones` (secret roles and voting, each on their own phone),
+  `drawing-playful-cartoon-games` (funny faces, throwing slippers, cheerful look),
+  `writing-iraqi-comedy` (Iraqi words, questions, dares and jokes, fonts with گ چ),
+  `making-funny-sounds-in-code` (cartoon effects and voices without audio files)
 
 ## Use what's available
 

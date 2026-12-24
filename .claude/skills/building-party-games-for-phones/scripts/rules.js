@@ -1,0 +1,75 @@
+// Fair dealing for party games, as plain functions: no sockets, no clocks. `rng` returns 0..1 like Math.random.
+export const pick = (a, rng) => a[Math.floor(rng() * a.length)];
+export function shuffle(a, rng) {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+}
+/** Picks one item; `w(item)` is its weight. */
+export function weighted(a, w, rng) {
+  const ws = a.map(w);
+  let r = rng() * ws.reduce((s, x) => s + x, 0);
+  for (let i = 0; i < a.length; i++) if ((r -= ws[i]) < 0) return a[i];
+  return a[a.length - 1];
+}
+
+/**
+ * Who asks whom: one closed chain, so everybody asks once and is asked once, and whoever just
+ * answered asks next. Pairs in `avoid` (the previous round and lap) are dodged whenever the
+ * number of players allows it.
+ */
+export function makeChain(ids, avoid, rng) {
+  if (ids.length < 2) return [];
+  let best = null, bestCost = Infinity;
+  for (let t = 0; t < 400 && bestCost > 0; t++) {
+    const o = shuffle(ids, rng);
+    const chain = o.map((a, i) => [a, o[(i + 1) % o.length]]);
+    const cost = chain.filter(([a, b]) => avoid.has(`${a}>${b}`)).length;
+    if (cost < bestCost) { best = chain; bestCost = cost; }
+  }
+  return best;
+}
+
+/** Takes a player who left out of the questions still to come: X→gone→Y becomes X→Y. */
+export function bridge(turns, from, gone) {
+  const done = turns.slice(0, from), rest = [];
+  for (const lap of new Set(turns.slice(from).map(t => t.lap))) {
+    const mine = turns.slice(from).filter(t => t.lap === lap);
+    const into = mine.find(t => t.b === gone), out = mine.find(t => t.a === gone);
+    for (const t of mine) {
+      if (t === out) continue;
+      if (t !== into) rest.push(t);
+      else if (out && out.b !== t.a) rest.push({ ...t, b: out.b });
+    }
+  }
+  return [...done, ...rest];
+}
+
+/** Counts ballots. `top` holds everybody who shares first place. */
+export function tally(votes) {
+  const n = new Map();
+  for (const to of votes.values()) n.set(to, (n.get(to) ?? 0) + 1);
+  const max = Math.max(0, ...n.values());
+  return { n, max, top: max ? [...n].filter(([, v]) => v === max).map(([k]) => k) : [] };
+}
+
+/** The order ballots are read out: the race stays level and the winner's last vote comes last. */
+export function suspense(votes, rng) {
+  const left = new Map(tally(votes).n), out = [];
+  const shown = new Map([...left.keys()].map(k => [k, 0]));
+  const { top } = tally(votes);
+  const hold = top.length === 1 ? top[0] : null;
+  if (hold) left.set(hold, left.get(hold) - 1);
+  while ([...left.values()].some(v => v > 0)) {
+    const open = shuffle([...left].filter(([, v]) => v > 0).map(([k]) => k), rng);
+    const next = open.reduce((a, b) => (shown.get(b) < shown.get(a) ? b : a));
+    out.push(next);
+    left.set(next, left.get(next) - 1);
+    shown.set(next, shown.get(next) + 1);
+  }
+  if (hold) out.push(hold);
+  return out;
+}

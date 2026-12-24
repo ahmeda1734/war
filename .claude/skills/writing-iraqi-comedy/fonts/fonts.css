@@ -1,0 +1,8 @@
+@font-face { font-family: Lalezar; src: url(lalezar-arabic.woff2) format("woff2"); font-display: block; unicode-range: U+0600-06FF, U+0750-077F, U+200C-200F, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: Lalezar; src: url(lalezar-latin.woff2) format("woff2"); font-display: block; unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F, U+2212; }
+@font-face { font-family: Tajawal; font-weight: 500; src: url(tajawal-iraqi-500.woff2) format("woff2"); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+200C-200F, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: Tajawal; font-weight: 700; src: url(tajawal-iraqi-700.woff2) format("woff2"); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+200C-200F, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: Tajawal; font-weight: 800; src: url(tajawal-iraqi-800.woff2) format("woff2"); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+200C-200F, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: Tajawal; font-weight: 500; src: url(tajawal-latin-500.woff2) format("woff2"); font-display: swap; unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F, U+2212; }
+@font-face { font-family: Tajawal; font-weight: 700; src: url(tajawal-latin-700.woff2) format("woff2"); font-display: swap; unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F, U+2212; }
+@font-face { font-family: Tajawal; font-weight: 800; src: url(tajawal-latin-800.woff2) format("woff2"); font-display: swap; unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F, U+2212; }

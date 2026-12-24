@@ -1,0 +1,41 @@
+/* The playful look: flat bright shapes with a darker belly, on cream. Change the colours for a new game. */
+:root {
+  --cream: #FFF8EC; --ink: #2D2A32; --coral: #FF6B6B; --yellow: #FFD93D; --teal: #2EC4B6; --violet: #7B61FF; --pink: #FF8FC7;
+  --sand: #F7EBD5; --line: #E9DCC3; --dim: #6A6374;
+  --belly: inset 0 -7px 0 rgba(45, 42, 50, .17);
+  --show: Lalezar, Tajawal, system-ui, sans-serif;
+  --spring: cubic-bezier(.3, 1.5, .5, 1);
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; font: 500 17px/1.5 Tajawal, system-ui, sans-serif; color: var(--ink); background: var(--cream);
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none;
+}
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 4px solid var(--violet); outline-offset: 3px; }
+h1 { font: 400 34px/1.15 var(--show); margin: 0; text-wrap: balance; }
+
+/* a button is a sweet: big, round, and it squashes under the thumb */
+.btn {
+  --c: var(--yellow); display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
+  min-height: 58px; padding: 4px 22px 9px; border-radius: 24px; background: var(--c); box-shadow: var(--belly);
+  font: 400 24px/1.1 var(--show); text-align: center; transition: transform .1s, box-shadow .1s, opacity .2s;
+}
+.btn.big { min-height: 70px; font-size: 31px; border-radius: 28px; }
+.btn:active:not(:disabled) { transform: translateY(4px) scale(.975, .95); box-shadow: inset 0 -2px 0 rgba(45, 42, 50, .17); }
+.btn:disabled { background: var(--line); color: #857C8E; }
+.btn.coral { --c: var(--coral); } .btn.teal { --c: var(--teal); } .btn.pink { --c: var(--pink); }
+.btn.plain { --c: var(--sand); box-shadow: inset 0 -6px 0 rgba(45, 42, 50, .09); font-size: 21px; min-height: 52px; }
+.chip { background: var(--sand); border-radius: 999px; padding: 6px 13px 7px; font: 700 16px/1.15 Tajawal, sans-serif; white-space: nowrap; }
+
+/* faces, and what throw.js puts above the page */
+.face { display: block; width: 100%; height: auto; overflow: visible; }
+.head { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; transition: transform .16s var(--spring); }
+.head:active { transform: scale(.93); }
+.layer { position: fixed; inset: 0; z-index: 61; overflow: hidden; pointer-events: none; }
+.flying { position: absolute; left: 0; top: 0; will-change: transform; } .flying svg { display: block; width: 100%; height: auto; }
+.cap { position: absolute; z-index: 1; font: 400 21px/1.1 var(--show); white-space: nowrap; background: var(--ink); color: var(--cream); border-radius: 14px; padding: 7px 13px 4px; box-shadow: 0 0 0 3px var(--cream); }
+.spark { position: absolute; left: -5px; top: -5px; border-radius: 50%; }
+
+/* off, not merely short: a transition of a hundredth of a second makes scripts measure the old size */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

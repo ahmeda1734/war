@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- Everything of this skill in one page. From the skills folder: python3 -m http.server 8123, then
+     http://localhost:8123/drawing-playful-cartoon-games/demo.html ; ?sheet shows every part and mood instead. -->
+<html lang="ar" dir="rtl">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>وجوه ونعالات</title>
+<link rel="stylesheet" href="../writing-iraqi-comedy/fonts/fonts.css"><link rel="stylesheet" href="scripts/playful.css">
+<style>
+  main { max-width: 480px; margin: auto; padding: 18px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .crowd { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; } .crowd b { font: 400 19px/1.2 var(--show); }
+  .hand { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } .hand svg { width: 52px; } .hand [aria-pressed=true] { --c: var(--yellow); }
+  .sheet { display: flex; flex-wrap: wrap; gap: 6px; } .sheet .face { width: 74px; }
+</style>
+<main></main><div class="layer" aria-hidden="true"></div>
+<script type="module">
+import { PARTS, draw, nextPart, randomFace } from './scripts/faces.js';
+import { hitLine } from './scripts/hits.js';
+import { strike, wash } from './scripts/hurt.js';
+import { THINGS, slapstick } from './scripts/throw.js';
+const { play } = await import('../making-funny-sounds-in-code/scripts/sounds.js').catch(() => ({ play() {} }));
+
+const main = document.querySelector('main'), face = (code, mood = '', marks = '') => `<svg class="face" viewBox="-2 -14 124 136">${draw(code, mood, '', marks)}</svg>`;
+if (location.search === '?sheet') {
+  const all = PARTS.flatMap((n, i) => Array.from({ length: n }, (_, k) => [...'0000'].map((x, j) => (j === i ? k.toString(36) : j ? (i === 3 ? '0' : x) : '1')).join('')));
+  const moods = ['', 'dizzy', 'angry', 'love', 'shock', 'cool', 'sweat'], marks = ['h', 's', 'ss', 'e', 'ee', 'n', 'd', 'm', 'mm', 'g', 'gg', 't', 'tt', 'ttt', 'tttt', 'c', 'l', 'r', 'rr', 'p', 'hsentt'];
+  main.style.maxWidth = '1000px';
+  main.innerHTML = `<h1>الأجزاء</h1><div class="sheet">${all.map(c => face(c)).join('')}</div><h1>التعابير</h1><div class="sheet">${moods.map(m => face('1532', m) + face('2042', m)).join('')}</div><h1>الضربات</h1><div class="sheet">${marks.map(m => face('5532', '', m)).join('')}</div>`;
+} else {
+  const names = [['علي', 'm'], ['زينب', 'f'], ['حسين', 'm'], ['نور', 'f'], ['Omar', 'm'], ['سارة', 'f']];
+  const people = names.map(([name, g], i) => ({ id: `p${i}`, name, g, face: ['153a', '9006', '4642', '1107', '7364', '2042'][i], marks: '', mood: '' }));
+  let what = 'slipper';
+  main.innerHTML = `<h1>اختار شي واشمره على واحد</h1><div class="crowd">${people.map(p => `<button class="head" id="${p.id}"><span style="width:100%">${face(p.face)}</span><b><bdi>${p.name}</bdi></b></button>`).join('')}</div>
+    <div class="hand">${Object.entries(THINGS).map(([k, t]) => `<button class="btn plain" data-t="${k}" aria-label="${t.name}" aria-pressed="${k === what}">${t.svg}</button>`).join('')}</div>
+    <button class="btn big" id="wash">جولة جديدة</button><button class="btn teal" id="new">وجوه جديدة</button>`;
+  const who = id => people.find(p => p.id === id), el = id => document.getElementById(id);
+  const paint = p => { el(p.id).firstElementChild.innerHTML = face(p.face, p.mood, p.marks); };
+  const table = slapstick({
+    layer: document.querySelector('.layer'), faceOf: id => el(id)?.firstElementChild, look: id => who(id),
+    show: (id, marks, mood) => { Object.assign(who(id), { marks, mood }); paint(who(id)); },
+    say: e => hitLine(who(e.to), e), play,
+  });
+  // the part a server plays in a real game: it owns the marks and tells every phone the same thing
+  const server = Object.fromEntries(people.map(p => [p.id, '']));
+  const toss = (from, to, what) => {
+    const { marks, did } = strike(who(to).face, server[to], what);
+    server[to] = marks;
+    table.throwThing({ from, to, what, did, now: marks });
+  };
+  main.addEventListener('click', e => {
+    const t = e.target.closest('[data-t]'), h = e.target.closest('.head');
+    if (t) { what = t.dataset.t; main.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', b === t)); play('tap'); }
+    if (h) toss(people.filter(p => p.id !== h.id)[Math.floor(Math.random() * 5)].id, h.id, what);
+    if (e.target.id === 'wash') people.forEach(p => { server[p.id] = p.marks = wash(server[p.id]); paint(p); });
+    if (e.target.id === 'new') people.forEach(p => { p.face = randomFace(); server[p.id] = p.marks = ''; paint(p); });
+  });
+  Object.assign(window, { people, server, table });
+}
+</script>
+</html>
