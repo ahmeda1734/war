@@ -218,4 +218,4 @@ export function play(name, arg) {
   try { SOUNDS[name]?.(arg); } catch { /* a phone out of audio voices stays quiet */ }
 }
 /** A light tap in the hand, where the phone supports it. */
-export const buzz = ms => { if (!S.mute) try { navigator.vibrate?.(ms); } catch { /* not allowed */ } };
+export const buzz = ms => { if (!S.mute && navigator.userActivation?.hasBeenActive !== false) try { navigator.vibrate?.(ms); } catch { /* not allowed */ } };
