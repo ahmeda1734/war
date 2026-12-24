@@ -4,7 +4,8 @@ An online party game for 3 to 12 phones (2 for a trial): one player does not kno
 bluffs. «الفاصل» is somebody whose line is cut, so the signal bars are the game's mascots: four are
 connected, the pink one has its plug out. Everything on screen is Iraqi Arabic, right to left, made for
 phones held upright. The game exists to make a group of adult friends laugh; when a choice is open, take
-the funnier one.
+the funnier one. Live at https://alfasil-3u6y.onrender.com; a push to `main` that changes anything here but
+notes, tests or tools restarts it and ends the rounds being played.
 
 ## Commands
 

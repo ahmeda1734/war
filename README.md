@@ -7,7 +7,7 @@
 | المجلد | شنو بيه |
 |---|---|
 | [rayat](rayat) | لعبة رايات: https://rayat-3u6y.onrender.com |
-| [alfasil](alfasil) | الفاصل: لعبة ضحك وتحقيق للربع، من ٣ لـ١٢ لاعب، كلمن من موبايله |
+| [alfasil](alfasil) | لعبة الفاصل، ضحك وتحقيق للربع من ٣ لـ١٢ لاعب، كلمن من موبايله: https://alfasil-3u6y.onrender.com |
 | [.claude/skills](.claude/skills) | السكلات، تنقرأ وحدها بكل محادثة على هذا المستودع |
 
 </div>
