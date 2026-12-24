@@ -28,6 +28,10 @@ Phones freeze the page and drop the line whenever another app is opened, so this
 - Balance: `npx esbuild test/arena.ts --bundle --platform=node --format=esm --outfile=.shots/arena.mjs && node .shots/arena.mjs`
 - Add `?debug` to the address to get `window.rayat` in a built client.
 
+## Going live
+
+A push to `main` alone has not started a deploy on Render so far. After the push, look for a new deploy, start one by hand if there is none, and compare the names of the files the page serves with the ones in `dist/client/assets`. A deploy ends running battles.
+
 ## Art
 
 `tools/bake` holds models written in code; `node tools/bake/bake.mjs world` (or `icons|worker|foot|horse|siege`) renders them into `public/art`. All groups together take over three minutes, so bake only what changed. Preview: `node tools/bake/bake.mjs preview out.png '[["b","hall"],["n","tree0"]]' 4`.
