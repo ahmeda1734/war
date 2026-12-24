@@ -28,9 +28,9 @@ services:
         value: "22"
 
   - type: web
-    name: taghtiya
+    name: alfasil
     runtime: node
-    rootDir: taghtiya
+    rootDir: alfasil
     plan: free
     region: frankfurt
     buildCommand: npm ci --omit=dev --no-audit --no-fund
@@ -39,11 +39,11 @@ services:
     autoDeployTrigger: commit
     buildFilter:
       paths:
-        - taghtiya/**
+        - alfasil/**
       ignoredPaths:
         - "**/*.md"
-        - taghtiya/test/**
-        - taghtiya/tools/**
+        - alfasil/test/**
+        - alfasil/tools/**
     envVars:
       - key: NODE_VERSION
         value: "22"
