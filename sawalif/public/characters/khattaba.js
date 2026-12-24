@@ -32,7 +32,7 @@ function* match(t, a) {
 
 export default {
   id: 'khattaba', name: 'الخطّابة', kind: 'cards', tint: ['#FF6B9A', '#E0447A'],
-  moves: [{ id: 'match', line: 'تبدّل ورق ويه واحد', ask: 'من منو تاخذ ورقة؟', say: 'وآخذ ورقة من {to}', you: 'وآخذ ورقة منك', no: 'وورقي مو للخطبة', harm: true, stop: 'aim', aim: () => true, run: match }],
+  moves: [{ id: 'match', line: 'تبدّل[|ين] ورق ويه واحد', ask: 'من منو تاخذ[|ين] ورقة؟', say: 'وآخذ ورقة من {to}', you: 'وآخذ ورقة من[ك|چ]', no: 'وورقي مو للخطبة', harm: true, stop: 'aim', aim: () => true, run: match }],
   stops: ['steal', 'match'],
   rule: 'تاخذ ورقة من لاعب هو يختارها، وورقة من الدكّة. تبدّل وحدة من ورقها إذا تريد، وترجّع وحدة لصاحبها ووحدة للدكّة. وتمنع البوگ، وتمنع خطّابة غيرها.',
   look: {

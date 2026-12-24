@@ -3,7 +3,7 @@ import { CHOICES, LIMITS } from '../shared/beats.js';
 import { count, num } from '../shared/say.js';
 import { act, inviteUrl } from './net.js';
 import { play } from './sfx.js';
-import { COLORS, S, isHost, meId, set, toast, who } from './store.js';
+import { COLORS, S, isHost, meId, set, toast, who, you } from './store.js';
 import { aim } from './throw.js';
 import { TopBar } from './top.js';
 import { Btn, Icon, IconBtn, Mug, Seg, Toggle, html, useState } from './ui.js';
@@ -18,7 +18,7 @@ export async function share() {
   } else copyLink();
 }
 export async function copyLink() {
-  try { await navigator.clipboard.writeText(inviteUrl()); toast('انتسخ الرابط. دزه للربع.'); } catch { toast(inviteUrl(), 6000); }
+  try { await navigator.clipboard.writeText(inviteUrl()); toast(you('انتسخ الرابط. دز[ّه|يه] للربع.')); } catch { toast(inviteUrl(), 6000); }
 }
 export const Crown = () => html`<svg class="crown" viewBox="22 -26 76 44" aria-hidden="true"><path d="M34 14 28-14 45-2 60-20 75-2 92-14 86 14Q60 6 34 14Z" fill="#FFC93C" stroke="#8A6112" stroke-width="4" stroke-linejoin="round" /></svg>`;
 
@@ -26,7 +26,7 @@ export const Crown = () => html`<svg class="crown" viewBox="22 -26 76 44" aria-h
 function Head({ id, sel, onClick }) {
   const p = who(id), me = id === meId();
   const tap = onClick ?? (me ? () => { play('tap'); set({ sheet: 'me' }); } : () => aim(id));
-  return html`<button type="button" class=${`folk ${me ? 'me' : ''} ${sel ? 'sel' : ''}`} aria-label=${me ? 'غيّر وجهك واسمك' : p.name} onClick=${tap}>
+  return html`<button type="button" class=${`folk ${me ? 'me' : ''} ${sel ? 'sel' : ''}`} aria-label=${me ? you('غيّر[|ي] وجه[ك|چ] واسم[ك|چ]') : p.name} onClick=${tap}>
     <span class="fc"><${Mug} id=${id} />${id === S.room.host && html`<${Crown} />`}${me && !onClick && html`<i class="pen"><${Icon} n="edit" /></i>`}</span><span class="nm"><bdi>${p.name}</bdi></span></button>`;
 }
 
@@ -37,7 +37,7 @@ function Houses() {
   const r = S.room, host = isHost(), [one, pick] = useState(null);
   const tap = id => { play('tap'); if (!one) pick(id); else { if (one !== id) act('places', { a: one, b: id }); pick(null); } };
   return html`<div class="houses">${r.houses.map((h, i) => html`<div key=${i} class="home-of" style=${`--c:${COLORS[i]}`}>${h.map(id => html`<${Head} key=${id} id=${id} sel=${one === id} onClick=${host ? () => tap(id) : undefined} />`)}</div>`)}</div>
-    ${host && html`<div class="mix"><span>${one ? 'هسه دوس على اللي يبدّل وياه.' : 'دوس على اثنين حتى يبدّلون البيوت.'}</span><${Btn} c="plain" onClick=${() => { pick(null); return act('mix'); }}><${Icon} n="dice" /> بالقرعة<//></div>`}`;
+    ${host && html`<div class="mix"><span>${you(one ? 'هسه دوس[|ي] على اللي يبدّل وياه.' : 'دوس[|ي] على اثنين حتى يبدّلون البيوت.')}</span><${Btn} c="plain" onClick=${() => { pick(null); return act('mix'); }}><${Icon} n="dice" /> بالقرعة<//></div>`}`;
 }
 
 function HostSettings() {
@@ -46,7 +46,7 @@ function HostSettings() {
       <${Seg} label="وقت الدور" value=${s.turn} items=${CHOICES.turn.map(x => [x, secs(x)])} onPick=${turn => change({ turn })} />
       <${Seg} label="وقت «چذّاب!»" value=${s.doubt} items=${CHOICES.doubt.map(x => [x, `${num(x)} ${x < 11 ? 'ثواني' : 'ثانية'}`])} onPick=${doubt => change({ doubt })} />
       <${Toggle} on=${s.salfa} onClick=${salfa => change({ salfa })} hint="تدّعي شخصية؟ لازم تحچي سالفة بيها كلمة غريبة.">السالفة<//>
-      ${s.salfa && html`<${Btn} c="plain" onClick=${() => set({ sheet: 'words' })}><${Icon} n="plus" /> كلمات من عندك${S.room.extra ? ` (${num(S.room.extra)})` : ''}<//>`}
+      ${s.salfa && html`<${Btn} c="plain" onClick=${() => set({ sheet: 'words' })}><${Icon} n="plus" /> ${you('كلمات من عند[ك|چ]')}${S.room.extra ? ` (${num(S.room.extra)})` : ''}<//>`}
     </section>
     <section class="box"><h2>تريدوها أصعب؟</h2>
       <${Toggle} on=${s.swap} onClick=${swap => change({ swap })} hint="كل طرة تجي شخصيات غير: أبو المولدة، المضارب، أبو الواسطة، الخطّابة.">الشخصيات تتبدل<//>
@@ -69,7 +69,7 @@ export function Lobby() {
         <${IconBtn} n="copy" label="انسخ الرابط" cls="solid" onClick=${copyLink} /><${IconBtn} n="qr" label="باركود" cls="solid" onClick=${() => set({ sheet: 'qr' })} /></div></div>
       <div class="gathering"><div class="crowd-head"><b>${count(n, 'جار واحد', 'جارين', 'جيران', 'جار')}</b><span>${HEADS[n]}</span>${isHost() && html`<button type="button" class="undo" onClick=${() => { play('tap'); document.querySelector('.lobby .box')?.scrollIntoView({ behavior: 'smooth' }); }}>الإعدادات</button>`}</div>
       ${many ? html`<${Houses} />` : html`<div class="crowd" style=${`--k:${n < 4 ? 3 : n === 4 ? 4 : 3}`}>${r.people.map(p => html`<${Head} key=${p.id} id=${p.id} />`)}</div>`}
-      ${n > 1 && !many && html`<p class="tip">دوس على وجه أي واحد واشمر عليه نعال.</p>`}
+      ${n > 1 && !many && html`<p class="tip">${you('دوس[|ي] على وجه أي واحد واشمر[|ي] عليه نعال.')}</p>`}
       ${isHost() ? html`<${HostSettings} />` : html`<${GuestSettings} />`}</div>
     </div>
     <div class="dock">${isHost()

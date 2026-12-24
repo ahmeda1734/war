@@ -5,7 +5,7 @@ import { confetti } from './fx.js';
 import { TITLES, WON, claimOf, grudges, joke, line } from './lines.js';
 import { act } from './net.js';
 import { play } from './sfx.js';
-import { S, elapsed, here, house, isHost, meId, seatOf, who } from './store.js';
+import { S, elapsed, here, house, isHost, meId, seatOf, who, you } from './store.js';
 import { aim } from './throw.js';
 import { TopBar } from './top.js';
 import { Btn, Bust, Mug, html, useEffect } from './ui.js';
@@ -33,8 +33,8 @@ function Scandals() {
 function Notebook() {
   const mine = Object.keys(S.room.grudges ?? {}).map(id => [id, grudges(id)]).filter(([, l]) => l.length).sort((a, b) => b[1].length - a[1].length);
   if (!mine.length) return null;
-  return html`<section class="box note"><h2>دفتر الثارات</h2><p class="sub">بس إنت تشوفه.</p><ul class="lies">${mine.map(([id, l]) => html`<li key=${id}><${Mug} id=${id} bare mood="smug" /><p><b><bdi>${who(id).name}</bdi></b> ${l.join('، ')}.</p>
-    ${here(id) && html`<button type="button" class="undo" onClick=${() => aim(id)}>خذ ثارك</button>`}</li>`)}</ul></section>`;
+  return html`<section class="box note"><h2>دفتر الثارات</h2><p class="sub">${you('بس إنت[ تشوفه|ي تشوفينه].')}</p><ul class="lies">${mine.map(([id, l]) => html`<li key=${id}><${Mug} id=${id} bare mood="smug" /><p><b><bdi>${who(id).name}</bdi></b> ${l.join('، ')}.</p>
+    ${here(id) && html`<button type="button" class="undo" onClick=${() => aim(id)}>${you('خذ[|ي] ثار[ك|چ]')}</button>`}</li>`)}</ul></section>`;
 }
 
 export function Over() {
@@ -43,7 +43,7 @@ export function Over() {
   return html`<main class="screen over"><${TopBar}><b class="where">خلصت الطرة</b><//>
     <div class="scroll">
       ${s && html`<div class="champ"><span class=${`champs n${folk.length}`}>${folk.map(id => html`<button type="button" key=${id} aria-label=${who(id).name} onClick=${() => aim(id)}><${Mug} id=${id} mood="laugh" crown /></button>`)}</span>
-        <h1>${mine ? (folk.length > 1 ? 'فزتوا!' : bend('فزت[|ي]!', who(meId()).g)) : line('[h:فاز|فازت] {h}!', { h })}</h1><p>${line(bend(joke(WON, S.room.round), folk.length > 1 ? 'm' : h.g))}</p></div>`}
+        <h1>${mine ? (folk.length > 1 ? 'فزتوا!' : you('فزت[|ي]!')) : line('[h:فاز|فازت] {h}!', { h })}</h1><p>${line(bend(joke(WON, S.room.round), folk.length > 1 ? 'm' : h.g))}</p></div>`}
       <div class="tales"><${Titles} /><${Scandals} /><${Notebook} /></div>
     </div>
     <div class="dock ${host ? 'again' : ''}">${host ? html`<${Btn} c="yellow" cls="big" sound="start" onClick=${() => act('start')}>وحدة بعد<//><${Btn} c="plain" onClick=${() => act('lobby')}>الإعدادات<//>`

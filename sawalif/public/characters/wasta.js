@@ -11,7 +11,7 @@ function favour(t, a) {
 
 export default {
   id: 'wasta', name: 'أبو الواسطة', kind: 'money', tint: ['#2EC4B6', '#1FA397'],
-  moves: [{ id: 'favour', line: '٣، ودينار لغيرك', ask: 'لمنو تنطي الدينار؟', say: 'وآخذ ٣، دينار منهن لـ{to}', you: 'وآخذ ٣، دينار منهن إلك', aim: () => true, run: favour }],
+  moves: [{ id: 'favour', line: '٣، ودينار لغير[ك|چ]', ask: 'لمنو تنط[ي|ين] الدينار؟', say: 'وآخذ ٣، دينار منهن لـ{to}', you: 'وآخذ ٣، دينار منهن إل[ك|چ]', aim: () => true, run: favour }],
   stops: ['debt'],
   rule: 'ياخذ ٣ دنانير وينطي دينار منهن للاعب يختاره. ويمنع التديّن.',
   look: {

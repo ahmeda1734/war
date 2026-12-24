@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ALL, BASE, CHAR, newCast } from '../public/characters/index.js';
 import * as L from '../public/js/lines.js';
-import { S, house, who } from '../public/js/store.js';
+import { S, house, who, you } from '../public/js/store.js';
 import { LIMITS, timesFor } from '../public/shared/beats.js';
+import { PLAIN, SIDES } from '../public/shared/moves.js';
 import { bend, clean, code, count, fill, latin, num, same, walk } from '../public/shared/say.js';
 import { Table } from '../server/table.js';
 import { WORDS } from '../server/words.js';
@@ -75,6 +76,20 @@ test('every line of the log, every claim and every grudge reads well, for him an
   }
   for (const k of ['act', 'late', 'earn', 'steal', 'doubt', 'true', 'lie', 'back', 'block', 'stopped', 'burn', 'out', 'left', 'cross', 'drag', 'box', 'kept', 'fly', 'swap', 'spy', 'collect', 'lost', 'favour', 'match', 'rumour']) assert.ok(kinds.has(k), `${k} never came up`);
   assert.ok(claims.size >= 14, `${claims.size} different claims`);
+});
+
+test('the game speaks to whoever holds the phone as the face they chose, in a room and at the door', () => {
+  for (const [face, want] of [[HIM, 'دير بالك!'], [HER, 'ديري بالچ!']]) {
+    S.room = null;
+    S.me = { name: 'أمل', face };
+    assert.equal(you('دير[|ي] بال[ك|چ]!'), want);
+    S.me = null;
+    S.room = { code: '1234', me: 'a', people: [{ id: 'a', name: 'أمل', face }, { id: 'b', name: 'نور', face: HER }] };
+    assert.equal(you('دير[|ي] بال[ك|چ]!'), want);
+    const said = [...Object.values(L.NO), ...[...PLAIN, ...SIDES, ...ALL.flatMap(c => c.moves)].flatMap(m => [m.line, m.ask, m.you])].filter(Boolean);
+    for (const s of said) whole(you(s).replace('{n}', 'دينار').replace('{to}', 'نور'), s);
+    for (const s of said) if (face === HER) assert.doesNotMatch(you(s), /(?:من|فلوس|غير|طرف|عند|إل)ك(?![\u0621-\u064a])/, `${s}: still speaks to him`);
+  }
 });
 
 test('grudges, throws, titles and the jokes of every moment', () => {

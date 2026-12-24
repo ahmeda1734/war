@@ -1,6 +1,7 @@
 // One small box of state for the whole page. `set` tells the page to draw again.
 import { useLayoutEffect, useState } from '../vendor/preact.js';
 import { BY_ID } from '../art/faces.js';
+import { bend } from '../shared/say.js';
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 export const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: play without memory */ } };
@@ -60,9 +61,10 @@ export const isHost = () => !!S.room && S.room.host === S.room.me;
 export const here = id => !!S.room?.people.some(p => p.id === id);
 /** What the others threw at this face so far (shared/hurt.js). */
 export const marksOf = id => S.hurt[id] ?? who(id).hurt ?? '';
-/** he/she wording for somebody we talk about, and for the person holding this phone */
+/** he/she wording for somebody we talk about */
 export const G = (id, m, f) => (who(id).g === 'f' ? f : m);
-export const Y = (m, f) => ((BY_ID[S.room ? who(S.room.me).face : S.me?.face]?.g ?? 'm') === 'f' ? f : m);
+/** «دير[|ي] بال[ك|چ]!» said to whoever holds this phone: the face they chose decides, also at the front door */
+export const you = s => bend(s, BY_ID[S.room ? who(S.room.me).face : S.me?.face]?.g ?? 'm');
 
 /* ---------- houses ---------- */
 

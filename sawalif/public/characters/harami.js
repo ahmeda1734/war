@@ -4,7 +4,7 @@ import { fist } from '../art/props.js';
 
 export default {
   id: 'harami', name: 'الحرامي', kind: 'money', tint: ['#A08BFF', '#7B61FF'],
-  moves: [{ id: 'steal', line: 'تبوگ دينارين', ask: 'من منو تبوگ؟', say: 'وأبوگ من {to}', you: 'وأبوگ منك', no: 'وما تبوگ مني', harm: true, stop: 'aim', aim: (t, s) => s.coins > 0, run: (t, a) => t.steal(a, 2) }],
+  moves: [{ id: 'steal', line: 'تبوگ[|ين] دينارين', ask: 'من منو تبوگ[|ين]؟', say: 'وأبوگ من {to}', you: 'وأبوگ من[ك|چ]', no: 'وما تبوگ مني', harm: true, stop: 'aim', aim: (t, s) => s.coins > 0, run: (t, a) => t.steal(a, 2) }],
   stops: ['steal'],
   rule: 'يبوگ دينارين من لاعب، أو دينار إذا ما عنده غيره. ويمنع البوگ.',
   look: {

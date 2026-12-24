@@ -3,7 +3,7 @@
 import { CHAR } from '../characters/index.js';
 import { PLAIN, SIDES, SIDE_NAMES } from '../shared/moves.js';
 import { bend, count, dinars, fill, times, walk } from '../shared/say.js';
-import { S, house, meId, who } from './store.js';
+import { S, house, meId, who, you } from './store.js';
 
 const me = () => who(meId());
 export const line = (s, people = {}, values = {}) => fill(s, { me: me(), ...people }, values);
@@ -22,7 +22,7 @@ export function claimOf(claim, act) {
   const m = MOVES.get(act?.move), i = claim.not ? `آني مو ${CHAR[claim.char].name}` : `${claim.block && act?.move === 'collect' ? 'آني هم' : 'آني'} ${CHAR[claim.char].name}`;
   if (claim.block) return [i, m?.no ?? ''];
   const to = act?.to && house(act.to), mine = act?.to && act.to === S.t?.me?.seat;
-  return [i, m ? line(mine ? m.you ?? m.say : m.say, { to }) : ''];
+  return [i, m ? line(mine ? you(m.you ?? m.say) : m.say, { to }) : ''];
 }
 
 /* ---------- the log ---------- */
@@ -97,7 +97,7 @@ export function logLine(e) {
 export const THINKS = ['[p:دا يفكر|دا تفكر] شلون [p:يچذب|تچذب]…', '[p:يعد فلوسه|تعد فلوسها] مرة لخ…', '[p:دا يتذكر|دا تتذكر] منو [p:باگه|باگها]…', '[p:خشمه بدا يحكه|خشمها بدا يحكها]…', '[p:يباوع|تباوع] عليكم واحد واحد…', '[p:دا يسأل|دا تسأل] الحايط…', 'السكوت علامة چذبة.'];
 export const HEAR = ['اسمعوا السالفة، وركزوا على الخشم.', 'إذا [p:بلع ريگه|بلعت ريگها]، اكمشوا.', 'هاي السالفة تنضم للتاريخ.'];
 export const SWEAT = ['لا ترمش[|ين]!', 'تنفس[|ي] طبيعي…', 'لا تحك[|ين] خشم[ك|چ]!', 'سوّي نفس[ك|چ] عادي.'];
-export const PASSED = ['عبّرتها. الله يستر.', 'صدّگت[|ي]؟ طيب گلب[ك|چ].', 'عبّرتها، وراح تندم[|ين].', 'مرّت هاي، نشوف الجاية.'];
+export const PASSED = ['عبّرت[|ي]ها. الله يستر.', 'صدّگت[|ي]؟ طيب گلب[ك|چ].', 'عبّرت[|ي]ها، وراح تندم[|ين].', 'مرّت هاي، نشوف الجاية.'];
 export const TRUTH = ['طلع الصدگ!', 'والله صدگ!', 'شفتوا؟ صدگ!'];
 export const LIES = ['چذبة بالعافية!', 'چذبة وبعيون وگحة!', 'والخشم يشهد!'];
 export const SHOUT = 'چذّاب!';
@@ -106,10 +106,10 @@ export const BURNT = {
   scandal: ['الفضيحة وصلت لآخر الدربونة.', 'الجيران كلهم سمعوا.', 'حتى الچايچي عرف.'],
   hit: ['طگة عراقية أصلية.', 'سمعها الشارع كله.', 'هاي الطگة إلها تاريخ.'],
   lie: ['حبل الچذب قصير، والخشم طويل.', 'مو كل مرة تسلم الجرة.', 'الخشم فضح القصة.'],
-  wrong: ['شكّيت غلط؟ ادفع.', 'سوء الظن غالي.', 'الظن السيء إله ثمن.'],
+  wrong: ['[s:شكّيت|شكّيتي] غلط؟ [s:ادفع|ادفعي].', 'سوء الظن غالي.', 'الظن السيء إله ثمن.'],
 };
 export const NO = {
-  must: 'عندك ١٠ دنانير أو أكثر: لازم فضيحة!', poor: 'فلوسك ما تكفي، تحتاج {n}.', when: 'ما بيها فايدة هسه.', nobody: 'ماكو أحد تسويها بيه هسه.',
+  must: 'عند[ك|چ] ١٠ دنانير أو أكثر: لازم فضيحة!', poor: 'فلوس[ك|چ] ما تكفي، تحتاج[|ين] {n}.', when: 'ما بيها فايدة هسه.', nobody: 'ماكو أحد تسوي[|ن]ها بيه هسه.',
 };
 export const DOTS = ['دا نخلط الورق…', 'لا أحد يباوع بورق غيره!'];
 

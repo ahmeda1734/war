@@ -1,14 +1,14 @@
 // Everything that slides up from the bottom.
 import { ALL, BASE, CHAR } from '../characters/index.js';
 import { LIMITS } from '../shared/beats.js';
-import { count, num } from '../shared/say.js';
+import { bend, count, num } from '../shared/say.js';
 import { qrcode } from '../vendor/qrcode.js';
 import { FacePick, NameField } from './home.js';
 import { RUMOUR_LINES, line, logLine, moveOf, rumour } from './lines.js';
 import { Crown, secs } from './lobby.js';
 import { act, inviteUrl, leave, press } from './net.js';
 import { play } from './sfx.js';
-import { S, Y, colorOf, house, isHost, meId, mySeat, save, set, toast, who } from './store.js';
+import { S, colorOf, house, isHost, meId, mySeat, save, set, toast, who, you } from './store.js';
 import { Btn, Bust, Card, Icon, Mug, Sheet, Sure, html, toggleMute, useEffect, useRef, useState } from './ui.js';
 
 const close = () => set({ sheet: null });
@@ -24,14 +24,14 @@ function Twice({ label, ask, cls = '', onSure, children }) {
 function Menu() {
   const r = S.room, host = isHost(), playing = r.stage !== 'lobby';
   return html`<${Sheet} title=${`الغرفة ${num(r.code)}`}>
-    <ul class="people">${r.people.map(p => html`<li key=${p.id}><${Mug} id=${p.id} bare level=${Math.min(1, p.nose)} /><b><bdi>${p.name}</bdi>${p.id === r.host ? html`<small>المضيف</small>` : ''}${!p.on ? html`<small>مطفّي</small>` : ''}</b>
-      ${host && p.id !== r.me && html`<${Twice} label=${`سلّم الغرفة لـ${p.name}`} ask=${line('دوس مرة لخ حتى [p:يصير|تصير] {p} المضيف.', { p: who(p.id) })} onSure=${() => act('crown', { id: p.id })}><${Crown} /><//>
-        <${Twice} label=${`اطرد ${p.name}`} ask=${line('دوس مرة لخ حتى تطرد {p}.', { p: who(p.id) })} onSure=${() => act('kick', { id: p.id })}><${Icon} n="out" /><//>`}</li>`)}</ul>
+    <ul class="people">${r.people.map(p => html`<li key=${p.id}><${Mug} id=${p.id} bare level=${Math.min(1, p.nose)} /><b><bdi>${p.name}</bdi>${p.id === r.host ? html`<small>${bend('المضيف[|ة]', who(p.id).g)}</small>` : ''}${!p.on ? html`<small>مطفّي</small>` : ''}</b>
+      ${host && p.id !== r.me && html`<${Twice} label=${`سلّم الغرفة لـ${p.name}`} ask=${line(you('دوس[|ي] مرة لخ حتى [p:يصير|تصير] {p} [p:المضيف|المضيفة].'), { p: who(p.id) })} onSure=${() => act('crown', { id: p.id })}><${Crown} /><//>
+        <${Twice} label=${`اطرد ${p.name}`} ask=${line(you('دوس[|ي] مرة لخ حتى تطرد[|ين] {p}.'), { p: who(p.id) })} onSure=${() => act('kick', { id: p.id })}><${Icon} n="out" /><//>`}</li>`)}</ul>
     <div class="stack">
       ${host && r.stage === 'play' && WAITS.includes(S.t?.phase.name) && html`<${Btn} c="teal" onClick=${() => { close(); act('skip'); }}>تخطّى، لا ننتظر أحد<//>`}
       <${Btn} c="plain" onClick=${() => set({ sheet: 'rules' })}>شلون نلعب؟<//>
       ${playing && html`<${Btn} c="plain" onClick=${() => set({ sheet: 'log' })}>شنو صار لحد هسه؟<//>`}
-      ${playing && html`<${Btn} c="plain" onClick=${() => set({ sheet: 'me' })}>وجهك واسمك<//>`}
+      ${playing && html`<${Btn} c="plain" onClick=${() => set({ sheet: 'me' })}>${you('وجه[ك|چ] واسم[ك|چ]')}<//>`}
       <${Btn} c="plain" onClick=${toggleMute}>${S.mute ? 'شغّل الأصوات' : 'اكتم الأصوات'}<//>
       ${playing && html`<${Btn} c="plain" onClick=${() => set({ sheet: 'qr' })}>ادخل واحد جديد<//>`}
       ${host && playing && html`<${Sure} onClick=${() => { close(); act('lobby'); }}>خلّص الطرة وارجع للإعدادات<//>`}
@@ -83,22 +83,22 @@ const Neighbours = ({ ids, at, onPick }) => html`<div class="crowd" style=${`--k
 const live = () => S.t.seats.filter(s => !s.out && s.cards).map(s => s.id);
 function Spy() {
   const [to, go] = useState(null), seen = S.t.me?.seen[0], got = to && seen?.to === to && !S.t.me.peeks;
-  if (got) return html`<${Sheet} title="شفت ورقة!"><div class="one-card"><${Card} c=${seen.char} /><div><b class="big-p">${line('{h} [h:عنده|عدها] {c}', { h: house(to) }, { c: CHAR[seen.char].name })}</b><p class="sub">${Y('إنت وحدك تدري. تسكت لو تذب إشاعة؟', 'إنتي وحدچ تدرين. تسكتين لو تذبين إشاعة؟')}</p></div></div>
-    ${S.t.me.rumours > 0 && html`<${Btn} c="pink" onClick=${() => set({ sheet: 'rumour' })}>ذب إشاعة<//>`}<//>`;
-  if (!S.t.me?.peeks) return html`<${Sheet} title="تلصص"><p>${Y('تلصصت هاللفة. ارجع', 'تلصصتي هاللفة. ارجعي')} للشباك باللفة الجاية.</p><//>`;
-  return html`<${Sheet} title="على منو تتلصص؟"><p class="sub">تشوف ورقة وحدة بالقرعة، ومحد يعرف منو تلصص.</p><${Neighbours} ids=${live()} at=${to} onPick=${id => { go(id); press('spy', { to: id }); }} /><//>`;
+  if (got) return html`<${Sheet} title="شفت ورقة!"><div class="one-card"><${Card} c=${seen.char} /><div><b class="big-p">${line('{h} [h:عنده|عدها] {c}', { h: house(to) }, { c: CHAR[seen.char].name })}</b><p class="sub">${you('إنت[|ي] وحد[ك|چ] تدر[ي|ين]. تسكت[|ين] لو تذب[|ين] إشاعة؟')}</p></div></div>
+    ${S.t.me.rumours > 0 && html`<${Btn} c="pink" onClick=${() => set({ sheet: 'rumour' })}>${you('ذب[|ي] إشاعة')}<//>`}<//>`;
+  if (!S.t.me?.peeks) return html`<${Sheet} title=${you('تلصص[|ي]')}><p>${you('تلصصت[|ي] هاللفة. ارجع[|ي] للشباك باللفة الجاية.')}</p><//>`;
+  return html`<${Sheet} title=${you('على منو تتلصص[|ين]؟')}><p class="sub">${you('تشوف[|ين] ورقة وحدة بالقرعة، ومحد يعرف منو تلصص.')}</p><${Neighbours} ids=${live()} at=${to} onPick=${id => { go(id); press('spy', { to: id }); }} /><//>`;
 }
 function Rumour() {
   const [to, setTo] = useState(live()[0]), [c, setC] = useState(S.t.cast[0]), [text, write] = useState(''), [at, turn] = useState(Math.floor(Math.random() * RUMOUR_LINES.length));
-  if (!S.t.me?.rumours) return html`<${Sheet} title="ذب إشاعة"><p>إشاعة وحدة بكل لفة. الجاية باللفة الجاية.</p><//>`;
+  if (!S.t.me?.rumours) return html`<${Sheet} title=${you('ذب[|ي] إشاعة')}><p>إشاعة وحدة بكل لفة. الجاية باللفة الجاية.</p><//>`;
   const say = async m => { const r = await press('rumour', m); if (r.ok) { play('whisper'); close(); } };
-  return html`<${Sheet} title="ذب إشاعة"><p class="sub">تطلع للكل بلا اسم، صدگ لو چذب.</p>
+  return html`<${Sheet} title=${you('ذب[|ي] إشاعة')}><p class="sub">تطلع للكل بلا اسم، صدگ لو چذب.</p>
     <${Neighbours} ids=${live()} at=${to} onPick=${setTo} />
     <div class="chars">${S.t.cast.map(x => html`<button type="button" key=${x} aria-pressed=${x === c} style=${`--c:${CHAR[x].tint[0]}`} onClick=${() => { play('tap'); setC(x); }}>${CHAR[x].name}</button>`)}</div>
     <div class="sentence"><p>${rumour(at, to, c)}</p><button type="button" class="undo" onClick=${() => { play('pop'); turn((at + 1) % RUMOUR_LINES.length); }}>غيرها</button></div>
-    <${Btn} c="pink" onClick=${() => say({ i: at, to, c })}>ذب هاي<//>
-    <label class="field"><span>لو اكتب إشاعة من عندك</span><input type="text" maxlength=${LIMITS.rumour} value=${text} onInput=${e => write(e.target.value)} placeholder="شفت واحد يبيع…" /></label>
-    <${Btn} c="plain" disabled=${!text.trim()} onClick=${() => say({ text })}>ذب اللي كتبتها<//><//>`;
+    <${Btn} c="pink" onClick=${() => say({ i: at, to, c })}>${you('ذب[|ي] هاي')}<//>
+    <label class="field"><span>${you('لو اكتب[|ي] إشاعة من عند[ك|چ]')}</span><input type="text" maxlength=${LIMITS.rumour} value=${text} onInput=${e => write(e.target.value)} placeholder="شفت واحد يبيع…" /></label>
+    <${Btn} c="plain" disabled=${!text.trim()} onClick=${() => say({ text })}>${you('ذب[|ي] اللي كتبت[|ي]ها')}<//><//>`;
 }
 
 /* ---------- two in a house ---------- */
@@ -109,8 +109,8 @@ function Whisper() {
   if (!s || s.folk.length < 2) return null;
   const other = s.folk.find(p => p !== meId()), send = async e => { e?.preventDefault(); if (!text.trim()) return; const say = text; write(''); await act('whisper', { text: say }); };
   return html`<${Sheet} title=${line('همس ويه {o}', { o: who(other) })} cls="tall"><div class="chat">${S.chat.length ? S.chat.map((m, i) => html`<p key=${i} class=${m.p === meId() ? 'mine-say' : ''}><bdi>${m.text}</bdi></p>`) : html`<p class="none">محد يسمعكم. توشوشوا.</p>`}<i ref=${end} /></div>
-    <div class="quick">${['خلينا نچذب', 'لا تشك!', 'گول چذّاب', 'عبّرها', 'عنده الشيخ أكيد'].map(q => html`<button type="button" key=${q} onClick=${() => { play('whisper'); act('whisper', { text: q }); }}>${q}</button>`)}</div>
-    <form class="say-row" onSubmit=${send}><input type="text" maxlength=${LIMITS.whisper} value=${text} onInput=${e => write(e.target.value)} placeholder="اهمس…" aria-label="اهمس" enterkeyhint="send" /><${Btn} c="violet" onClick=${send}>دز<//></form><//>`;
+    <div class="quick">${['خلينا نچذب', 'لا تشك[|ين]!', 'گول[|ي] چذّاب', 'عبّر[|ي]ها', 'عنده الشيخ أكيد'].map(q => bend(q, who(other).g)).map(q => html`<button type="button" key=${q} onClick=${() => { play('whisper'); act('whisper', { text: q }); }}>${q}</button>`)}</div>
+    <form class="say-row" onSubmit=${send}><input type="text" maxlength=${LIMITS.whisper} value=${text} onInput=${e => write(e.target.value)} placeholder=${you('اهمس[|ي]…')} aria-label="همس" enterkeyhint="send" /><${Btn} c="violet" onClick=${send}>${you('دز[|ي]')}<//></form><//>`;
 }
 
 /* ---------- the room ---------- */
@@ -118,11 +118,11 @@ function Whisper() {
 function Me() {
   const p = who(meId()), [d, setD] = useState({ name: p.name, face: p.face }), taken = S.room.people.filter(x => x.id !== meId()).map(x => x.face);
   const done = async () => {
-    if (!d.name.trim()) return toast('اكتب اسمك.');
+    if (!d.name.trim()) return toast(you('اكتب[|ي] اسم[ك|چ].'));
     const r = await act('profile', d);
     if (r.ok) { const me = { name: r.name, face: r.face }; save('sawalif.me', me); set({ me }); close(); }
   };
-  return html`<${Sheet} title="وجهك واسمك"><${FacePick} me=${d} onChange=${setD} taken=${taken} /><${NameField} me=${d} onChange=${setD} onEnter=${done} /><${Btn} c="yellow" cls="big" onClick=${done}>تمام<//><//>`;
+  return html`<${Sheet} title=${you('وجه[ك|چ] واسم[ك|چ]')}><${FacePick} me=${d} onChange=${setD} taken=${taken} /><${NameField} me=${d} onChange=${setD} onEnter=${done} /><${Btn} c="yellow" cls="big" onClick=${done}>تمام<//><//>`;
 }
 function Qr() {
   const q = qrcode(0, 'M');

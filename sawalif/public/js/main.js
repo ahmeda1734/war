@@ -11,7 +11,7 @@ import { Over } from './over.js';
 import { Panel, drain } from './panel.js';
 import { buzz, drum, hush, play, setMute } from './sfx.js';
 import { Sheets } from './sheets.js';
-import { S, Y, colorOf, meId, set, useStore, who } from './store.js';
+import { S, colorOf, meId, set, useStore, who, you } from './store.js';
 import { Street, lit } from './street.js';
 import { Mirror, Tray } from './throw.js';
 import { TopBar } from './top.js';
@@ -43,7 +43,7 @@ function Waking() {
 function Lost() {
   const n = useEvery(3000);
   return html`<div class="lost" role="alert"><div class="mascot" dangerouslySetInnerHTML=${raw(head('cry', 5))} />
-    <h1>انگطع الخط!</h1><p class="big-p" key=${n}>${LOST[n % LOST.length]}</p><p class="sub">${S.room ? 'دا نرجّعك لمكانك وبنفس ورقك.' : 'دا نحاول نرجع.'}</p></div>`;
+    <h1>انگطع الخط!</h1><p class="big-p" key=${n}>${LOST[n % LOST.length]}</p><p class="sub">${S.room ? you('دا نرجّع[ك|چ] لمكان[ك|چ] وبنفس ورق[ك|چ].') : 'دا نحاول نرجع.'}</p></div>`;
 }
 
 function App() {
@@ -56,7 +56,7 @@ function App() {
     return () => clearTimeout(h);
   }, [S.link]);
   if (S.link === 'taken') {
-    return html`<main class="screen waking"><div class="mid-fill"><div class="mascot" dangerouslySetInnerHTML=${raw(head('look', 2))} /><h1>مكانك مفتوح بشاشة ثانية</h1><p class="sub">كل لاعب إله شاشة وحدة.</p><${Btn} c="yellow" cls="big" onClick=${takeBack}>${Y('ارجع هنا', 'ارجعي هنا')}<//></div></main>`;
+    return html`<main class="screen waking"><div class="mid-fill"><div class="mascot" dangerouslySetInnerHTML=${raw(head('look', 2))} /><h1>${you('مكان[ك|چ] مفتوح بشاشة ثانية')}</h1><p class="sub">كل لاعب إله شاشة وحدة.</p><${Btn} c="yellow" cls="big" onClick=${takeBack}>${you('ارجع[|ي] هنا')}<//></div></main>`;
   }
   if (S.link !== 'on' && !S.room) return slow ? html`<${Waking} />` : html`<main class="screen" />`;
   const r = S.room, P = S.t?.phase;

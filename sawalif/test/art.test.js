@@ -9,6 +9,7 @@ import { svg } from '../public/art/ink.js';
 import { head, lockup } from '../public/art/logo.js';
 import { many, strike } from '../public/shared/hurt.js';
 import { PLAIN, SIDES } from '../public/shared/moves.js';
+import { bend } from '../public/shared/say.js';
 import { seeded } from './helpers.js';
 
 /** Tags open and close in order, no number got lost on the way, and nothing is loaded from anywhere. */
@@ -62,12 +63,15 @@ test('every character has a picture, a name, a rule and moves that say what they
       assert.ok(!moves.has(m.id), `two moves called ${m.id}`);
       moves.add(m.id);
       assert.ok(m.line && m.say, `${c.id} ${m.id}`);
-      assert.ok(m.line.length <= 20, `${m.id}: «${m.line}» does not fit on a button`);
+      fits(m, 21);
     }
   }
-  // three of these stand side by side, so their buttons are narrower
-  for (const [list, most] of [[PLAIN, 20], [SIDES, 14]]) for (const m of list) assert.ok(m.line && m.line.length <= most, `${m.id}: «${m.line}» does not fit on a button`);
+  // three of the last kind stand side by side, so their buttons are narrower
+  for (const m of PLAIN) fits(m, 21);
+  for (const m of SIDES) fits(m, 16);
 });
+/** The line under the name on a button, for him and for her. */
+const fits = (m, most) => { for (const g of ['m', 'f']) { const s = bend(m.line, g); assert.ok(s.length > 3 && s.length <= most && !/[[\]|]/.test(s), `${m.id}: «${s}» does not fit on a button`); } };
 
 const hit = (whats, { nose: n = 0, seed = 1, from = '' } = {}) => {
   const rng = seeded(seed), did = [];

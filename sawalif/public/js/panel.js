@@ -5,14 +5,13 @@ import { dinars, num } from '../shared/say.js';
 import { BURNT, DOTS, HEAR, NO, PASSED, SWEAT, THINKS, claimOf, grudges, joke, line, logLine, moveOf } from './lines.js';
 import { choose, press } from './net.js';
 import { play } from './sfx.js';
-import { G, S, Y, colorOf, elapsed, house, meId, mySeat, seatOf, set, toast, who } from './store.js';
+import { G, S, colorOf, elapsed, house, meId, mySeat, seatOf, set, toast, who, you } from './store.js';
 import { Throws } from './throw.js';
 import { Btn, Bust, Card, Coin, Fit, Icon, IconBtn, Mug, early, html, raw, useEvery, useMemo, useState } from './ui.js';
 import { flame, icon } from '../art/moves.js';
 
 const has = c => S.t.me?.hand.some(x => x.char === c);
 const mineIs = id => S.t.me?.seat === id;
-const bent = (s, id = meId()) => line(s.replace(/\[(?!\w+:)([^|\]]*)\|/g, '[me:$1|'), { p: id ? who(id) : undefined });
 
 /* ---------- pieces ---------- */
 
@@ -30,13 +29,13 @@ function Claim({ small, word }) {
 }
 
 /** Whoever has nothing to press may at least throw something at whoever keeps everybody waiting. */
-const Hurry = ({ id, text }) => (id && id !== meId() ? html`<div class="hurry"><span>${text ?? 'استعجل[ه|ها]:'.replace(/\[(.*)\|(.*)\]/, who(id).g === 'f' ? '$2' : '$1')}</span><${Throws} to=${id} /></div>` : html`<div class="hurry"><span>${text ?? ''}</span></div>`);
+const Hurry = ({ id, text }) => (id && id !== meId() ? html`<div class="hurry"><span>${text ?? line(you('استعجل[|ي][p:ه|ها]:'), { p: who(id) })}</span><${Throws} to=${id} /></div>` : html`<div class="hurry"><span>${text ?? ''}</span></div>`);
 
 /** From the windows: a look at somebody's card and a rumour, once every lap. */
 function Shutters() {
   const { peeks, rumours } = S.t.me;
-  return html`<div class="pair"><${Btn} c="sky" disabled=${!peeks} onClick=${() => set({ sheet: 'spy' })}><${Icon} n="eye" /> ${peeks ? 'تلصص' : 'اللفة الجاية'}<//>
-    <${Btn} c="pink" disabled=${!rumours} onClick=${() => set({ sheet: 'rumour' })}><${Icon} n="talk" /> ${rumours ? 'ذب إشاعة' : 'اللفة الجاية'}<//></div>`;
+  return html`<div class="pair"><${Btn} c="sky" disabled=${!peeks} onClick=${() => set({ sheet: 'spy' })}><${Icon} n="eye" /> ${peeks ? you('تلصص[|ي]') : 'اللفة الجاية'}<//>
+    <${Btn} c="pink" disabled=${!rumours} onClick=${() => set({ sheet: 'rumour' })}><${Icon} n="talk" /> ${rumours ? you('ذب[|ي] إشاعة') : 'اللفة الجاية'}<//></div>`;
 }
 /** The foot of a moment in which this phone has nothing to answer. */
 const Rest = ({ id, text }) => (S.t.me && mySeat()?.out ? html`<${Shutters} />` : html`<${Hurry} id=${id} text=${text} />`);
@@ -58,13 +57,13 @@ function Move({ m }) {
   const x = moveOf(m.id), c = x.char && CHAR[x.char], plain = PLAIN.includes(x) || SIDES.includes(x);
   const go = () => {
     if (early()) return;
-    if (m.no) { play('boing'); return toast(NO[m.no].replace('{n}', dinars(x.cost ?? 0))); }
+    if (m.no) { play('boing'); return toast(you(NO[m.no]).replace('{n}', dinars(x.cost ?? 0))); }
     play('tap');
     if (m.to) set({ pick: m.id }); else press('move', { move: m.id });
   };
   return html`<button type="button" class=${`mv ${plain ? 'plain' : ''} ${c?.name.length > 9 ? 'long' : ''}`} data-m=${m.id} style=${c && !plain ? `--c:${c.tint[0]}` : undefined} aria-disabled=${!!m.no} onClick=${go}>
     ${plain ? html`<span class="ico" dangerouslySetInnerHTML=${raw(icon(m.id))} />` : html`<${Bust} c=${c.id} />`}${c && html`<${Truth} ok=${has(x.char) !== !!x.not} />`}
-    <span class="tx"><b>${plain ? x.name : c.name}</b><small>${x.line}</small></span></button>`;
+    <span class="tx"><b>${plain ? x.name : c.name}</b><small>${you(x.line)}</small></span></button>`;
 }
 function Actions() {
   const { main, side } = order(S.t.me.moves);
@@ -75,7 +74,7 @@ function Actions() {
 function Pick() {
   const m = S.t.me.moves.find(x => x.id === S.pick), x = moveOf(S.pick);
   if (!m?.to) return null;
-  return html`<div class="pick"><div class="pick-head"><b>${x.ask}</b><button type="button" class="undo" onClick=${() => { play('tap'); set({ pick: null }); }}>غير حركة</button></div>
+  return html`<div class="pick"><div class="pick-head"><b>${you(x.ask)}</b><button type="button" class="undo" onClick=${() => { play('tap'); set({ pick: null }); }}>غير حركة</button></div>
     <div class=${`targets t${m.to.length}`}>${m.to.map(id => {
       const s = seatOf(id), folk = s.people.length ? s.people : s.folk, old = folk.flatMap(grudges)[0];
       return html`<button type="button" key=${id} class="target" style=${`--c:${colorOf(id)}`} onClick=${() => { if (!early()) { play('tap'); choose(id); } }}>
@@ -89,8 +88,8 @@ function Turn() {
   if (mineIs(P.seat)) {
     if (t.me.decider === meId()) return S.pick ? html`<${Pick} />` : html`<${Actions} />`;
     const p = t.me.decider;
-    return html`<${Scene} c=${colorOf(P.seat)} head="دور بيتكم" big=${line('القرار [p:عنده|عدها]: {p}', { p: who(p) })} small="انصح بالهمس، والدور الجاي قرارك إنت." art=${html`<${Mug} id=${p} mood="look" />`} />
-      <div class="hurry"><${Btn} c="violet" onClick=${() => set({ sheet: 'whisper' })}><${Icon} n="talk" /> توشوش وياه<//></div>`;
+    return html`<${Scene} c=${colorOf(P.seat)} head="دور بيتكم" big=${line('القرار [p:عنده|عدها]: {p}', { p: who(p) })} small=${you('انصح[|ي] بالهمس، والدور الجاي قرار[ك إنت|چ إنتي].')} art=${html`<${Mug} id=${p} mood="look" />`} />
+      <div class="hurry"><${Btn} c="violet" onClick=${() => set({ sheet: 'whisper' })}><${Icon} n="talk" /> ${line(you('توشوش[|ي] ويا[p:ه|ها]'), { p: who(p) })}<//></div>`;
   }
   const s = seatOf(P.seat), p = s.people[0] ?? s.folk[0];
   return html`<${Scene} c=${colorOf(P.seat)} head="الدور على" big=${html`<bdi>${house(P.seat).name}</bdi>`} small=${html`<span key=${n}>${line(joke(THINKS, t.turns + n), { p: who(p) })}</span>`} art=${html`<${Mug} id=${p} mood="look" />`} />
@@ -121,9 +120,9 @@ function Doubt() {
   if (can) {
     return html`${claim}<div class="shout">
       <button type="button" class="accuse" onClick=${() => { if (!early()) press('doubt'); }}><i style=${d} /><b>چذّاب!</b></button>
-      <${Btn} c="plain" guard onClick=${() => press('pass')}>عبّرها<//></div>`;
+      <${Btn} c="plain" guard onClick=${() => press('pass')}>${you('عبّر[|ي]ها')}<//></div>`;
   }
-  const say = mine ? bent(joke(SWEAT, S.t.turns)) : P.who.includes(S.t.me?.seat) ? bent(joke(PASSED, S.t.turns)) : '';
+  const say = mine ? you(joke(SWEAT, S.t.turns)) : P.who.includes(S.t.me?.seat) ? you(joke(PASSED, S.t.turns)) : '';
   return html`${claim}${S.t.me && !mySeat()?.out ? html`<div class="calm"><b>${say}</b><${Left} /></div>` : html`<${Rest} />`}`;
 }
 
@@ -131,23 +130,23 @@ function Doubt() {
 
 /** What the one who may stop it reads, and what everybody else reads. */
 const AIMED = {
-  steal: ['[p:يريد يبوگ|تريد تبوگ] منك!', '[p:يريد يبوگ|تريد تبوگ] من {to}'],
-  hit: ['[p:يريد يطگك|تريد تطگك]!', '[p:يريد يطگ|تريد تطگ] {to}'],
-  match: ['[p:يريد|تريد] ورقة منك!', '[p:يريد|تريد] ورقة من {to}'],
+  steal: ['[p:يريد يبوگ|تريد تبوگ] من[ك|چ]!', '[p:يريد يبوگ|تريد تبوگ] من {to}'],
+  hit: ['[p:يريد يطگ|تريد تطگ][ك|چ]!', '[p:يريد يطگ|تريد تطگ] {to}'],
+  match: ['[p:يريد|تريد] ورقة من[ك|چ]!', '[p:يريد|تريد] ورقة من {to}'],
 };
 
 function Block() {
   const P = S.t.phase, a = P.act, m = moveOf(a.move), each = P.name === 'shield', me = S.t.me?.seat;
   const can = P.who.includes(me) && !P.passed?.includes(meId());
   const what = each ? line('{p} [p:يلم|تلم] دينار من كل واحد', { p: who(a.person) })
-    : AIMED[a.move] ? line(`{p} ${AIMED[a.move][a.to === me ? 0 : 1]}`, { p: who(a.person), to: house(a.to) })
+    : AIMED[a.move] ? line(you(`{p} ${AIMED[a.move][a.to === me ? 0 : 1]}`), { p: who(a.person), to: house(a.to) })
       : line('{p} [p:يتديّن|تتديّن] دينارين', { p: who(a.person) });
   const c = m.char ? CHAR[m.char].tint[0] : '#F7EBD5', art = m.char ? html`<${Bust} c=${m.char} />` : html`<${Mug} id=${a.person} mood="look" />`;
   if (can) {
-    return html`<${Scene} cls="slim" c=${c} head=${each ? 'تحمي دينارك؟' : a.to === me ? 'دير بالك!' : 'توگف بوجه[ه|ها]؟'.replace(/\[(.*)\|(.*)\]/, G(a.person, '$1', '$2'))} big=${what} art=${art} />
+    return html`<${Scene} cls="slim" c=${c} head=${each ? you('تحم[ي|ين] دينار[ك|چ]؟') : a.to === me ? you('دير[|ي] بال[ك|چ]!') : line(you('توگف[|ين] بوجه[p:ه|ها]؟'), { p: who(a.person) })} big=${what} art=${art} />
       <div class="stops"><div class="two">${P.chars.map(x => html`<button type="button" key=${x} class="mv" style=${`--c:${CHAR[x].tint[0]}`} onClick=${() => { if (!early()) { play('tap'); press('block', { char: x }); } }}>
           <${Bust} c=${x} /><${Truth} ok=${has(x)} /><span class="tx"><b>${P.chars.length > 1 ? '' : each ? 'آني هم ' : 'آني '}${CHAR[x].name}</b><small>${m.no}</small></span></button>`)}</div>
-        <${Btn} c="plain" guard onClick=${() => press('pass')}>${each ? 'أدفع الدينار' : a.to === me ? 'خلّيها تصير' : 'عبّرها'}<//></div>`;
+        <${Btn} c="plain" guard onClick=${() => press('pass')}>${each ? 'أدفع الدينار' : a.to === me ? 'خلّيها تصير' : you('عبّر[|ي]ها')}<//></div>`;
   }
   const wait = each ? 'ننتظر منو يحمي ديناره…' : !P.aimed ? 'أحد يوگفها؟' : seatOf(P.who[0]).people.length > 1 ? 'القرار يمهم: يوگفوها لو يسكتون؟'
     : line('القرار [to:يمه|يمها]: [to:يوگفها|توگفها] لو [to:يسكت|تسكت]؟', { to: house(P.who[0]) });
@@ -163,25 +162,25 @@ const Waiting = ({ id, big, small, c }) => { const p = seatOf(id).people[0] ?? s
 
 function Lose() {
   const P = S.t.phase, s = house(P.seat);
-  if (mineIs(P.seat)) return html`<${Choice} cls="burny" ask="منو تنحرگ؟" small="الورقة اللي تختارها تنكشف للكل." cards=${S.t.me.hand} onPick=${uid => press('lose', { card: uid })} />`;
-  return html`<${Waiting} id=${P.seat} big=${line('{s} [s:يودّع|تودّع] ورقة', { s })} small=${joke(BURNT[P.why], S.t.turns)} />`;
+  if (mineIs(P.seat)) return html`<${Choice} cls="burny" ask="منو تنحرگ؟" small=${you('الورقة اللي تختار[|ين]ها تنكشف للكل.')} cards=${S.t.me.hand} onPick=${uid => press('lose', { card: uid })} />`;
+  return html`<${Waiting} id=${P.seat} big=${line('{s} [s:يودّع|تودّع] ورقة', { s })} small=${line(joke(BURNT[P.why], S.t.turns), { s })} />`;
 }
 function Burn() {
   const P = S.t.phase, s = house(P.seat), left = seatOf(P.seat).cards;
   return html`<div class="ashes"><div class="fire"><${Card} c=${P.char} cls="burning" />${[0, 1, 2].map(i => html`<i key=${i} dangerouslySetInnerHTML=${raw(flame)} />`)}</div>
-    <${Fit}><b>${line('انحرگت {c}', {}, { c: CHAR[P.char].name })}</b><p>${P.out ? line('{s} [s:طلع|طلعت] من اللعبة، و[s:گعد|گعدت] بالشباك!', { s }) : line(left === 1 ? 'بقت لـ{s} ورقة وحدة.' : '{s} [s:خسر|خسرت] ورقة.', { s })}</p><small>${joke(BURNT[P.why], S.t.turns)}</small><//></div>`;
+    <${Fit}><b>${line('انحرگت {c}', {}, { c: CHAR[P.char].name })}</b><p>${P.out ? line('{s} [s:طلع|طلعت] من اللعبة، و[s:گعد|گعدت] بالشباك!', { s }) : line(left === 1 ? 'بقت لـ{s} ورقة وحدة.' : '{s} [s:خسر|خسرت] ورقة.', { s })}</p><small>${line(joke(BURNT[P.why], S.t.turns), { s })}</small><//></div>`;
 }
 function Show() {
   const P = S.t.phase, a = who(P.act.person);
-  if (mineIs(P.seat)) return html`<${Choice} ask=${line('يا ورقة تراوي لـ{a}؟', { a })} small=${line('بس [a:هو يشوفها|هي تشوفها]، وتختار إنت.', { a })} cards=${S.t.me.hand} onPick=${uid => press('show', { card: uid })} />`;
+  if (mineIs(P.seat)) return html`<${Choice} ask=${line(you('يا ورقة تراو[ي|ين] لـ{a}؟'), { a })} small=${line(you('بس [a:هو يشوفها|هي تشوفها]، وتختار[ إنت|ين إنتي].'), { a })} cards=${S.t.me.hand} onPick=${uid => press('show', { card: uid })} />`;
   return html`<${Waiting} id=${P.seat} big=${line('{s} [s:يختار|تختار] ورقة لـ{a}', { s: house(P.seat), a })} small="بس واحد راح يشوفها." />`;
 }
 function Judge() {
   const P = S.t.phase, to = house(P.to);
   if (!mineIs(P.seat)) return html`<${Waiting} id=${P.seat} c="#62BDFF" big=${line('{p} [p:يباوع|تباوع] بورقة {to}', { p: who(P.act.person), to })} small=${line('[p:يخليها لو يطيّرها|تخليها لو تطيّرها]؟', { p: who(P.act.person) })} />`;
   const c = P.secret.char;
-  return html`<div class="look"><div class="hand" style="--n:1"><${Card} c=${c} /></div><div class="tx"><b>${line('[to:عنده|عدها] {c}!', { to }, { c: CHAR[c].name })}</b><small>لا تگول لأحد.</small>
-    <${Btn} c="sky" guard onClick=${() => press('fly')}>طيّرها!<//><${Btn} c="plain" guard onClick=${() => press('keep')}>${line('خليها [to:عنده|عدها]', { to })}<//></div></div>`;
+  return html`<div class="look"><div class="hand" style="--n:1"><${Card} c=${c} /></div><div class="tx"><b>${line('[to:عنده|عدها] {c}!', { to }, { c: CHAR[c].name })}</b><small>${you('لا تگول[|ين] لأحد.')}</small>
+    <${Btn} c="sky" guard onClick=${() => press('fly')}>${you('طيّر[|ي]ها!')}<//><${Btn} c="plain" guard onClick=${() => press('keep')}>${line('خليها [to:عنده|عدها]', { to })}<//></div></div>`;
 }
 function Swap() {
   const P = S.t.phase;
@@ -191,7 +190,7 @@ function Swap() {
 /** The matchmaker sends one card home and one to the deck; at most one of them may be her own. */
 function Match() {
   const P = S.t.phase, to = house(P.to), [give, setGive] = useState(null);
-  if (!mineIs(P.seat)) return html`<${Waiting} id=${P.seat} c="#FF6B9A" big=${line('{p} [p:دا يخطب|دا تخطب] ورقة من {to}', { p: who(P.act.person), to })} small="وحدة ترجع إله، ووحدة للدكّة." />`;
+  if (!mineIs(P.seat)) return html`<${Waiting} id=${P.seat} c="#FF6B9A" big=${line('{p} [p:دا يخطب|دا تخطب] ورقة من {to}', { p: who(P.act.person), to })} small=${line('وحدة ترجع [to:إله|إلها]، ووحدة للدكّة.', { to })} />`;
   const { got, drew } = P.secret, fresh = [got.uid, drew.uid], all = [...S.t.me.hand, { ...got, tag: line('ورقت[to:ه|ها]', { to }) }, { ...drew, tag: 'الدكّة' }];
   if (!give) return html`<${Choice} cls="four" ask=${line('يا ورقة ترجع لـ{to}؟', { to })} cards=${all} onPick=${setGive} />`;
   const rest = all.filter(c => c.uid !== give && (fresh.includes(give) || fresh.includes(c.uid)));
@@ -210,7 +209,7 @@ function News() {
 function Deal() {
   const h = S.t.me?.hand;
   if (!h) return html`<${Scene} big="دا يتوزع الورق…" small=${joke(DOTS, S.room.round)} /><${Rest} />`;
-  return html`<div class="choice deal"><div class="ask"><b>هذني ورقاتك</b><span>${h.every(c => c.char === h[0].char) ? 'ثنينهن نفس الشي. الله وياك.' : 'لا تراويهن لأحد.'}</span></div><div class="hand" style="--n:2">${h.map((c, i) => html`<span class="dealt" style=${`--i:${i}`} key=${c.uid}><${Card} c=${c.char} /></span>`)}</div></div>`;
+  return html`<div class="choice deal"><div class="ask"><b>${you('هذني ورقات[ك|چ]')}</b><span>${you(h.every(c => c.char === h[0].char) ? 'ثنينهن نفس الشي. الله ويا[ك|چ].' : 'لا تراوي[|ن]هن لأحد.')}</span></div><div class="hand" style="--n:2">${h.map((c, i) => html`<span class="dealt" style=${`--i:${i}`} key=${c.uid}><${Card} c=${c.char} /></span>`)}</div></div>`;
 }
 
 const PHASES = { deal: Deal, turn: Turn, salfa: Story, doubt: Doubt, block: Block, shield: Block, lose: Lose, burn: Burn, show: Show, judge: Judge, swap: Swap, match: Match, done: News, left: News, flip: News };
@@ -218,13 +217,13 @@ const PHASES = { deal: Deal, turn: Turn, salfa: Story, doubt: Doubt, block: Bloc
 /** My cards and my dinars, always in the same place. */
 function Mine() {
   const s = mySeat(), t = S.t;
-  if (!s) return html`<div class="mine watch"><span>${Y('إنت تتفرج هالطرة، وتلعب', 'إنتي تتفرجين هالطرة، وتلعبين')} بالجاية.</span></div>`;
+  if (!s) return html`<div class="mine watch"><span>${you('إنت[|ي] تتفرج[|ين] هالطرة، وتلعب[|ين] بالجاية.')}</span></div>`;
   const chat = s.people.length > 1, seen = t.me.seen[0];
   return html`<div class=${`mine ${chat ? 'duo' : ''} ${s.out ? 'gone' : ''}`}>
     ${t.me.hand.map(c => html`<button type="button" key=${c.uid} class="my" style=${`--c:${CHAR[c.char].tint[0]}`} onClick=${() => { play('tap'); set({ sheet: `char:${c.char}` }); }}><${Bust} c=${c.char} /><b>${CHAR[c.char].name}</b></button>`)}
     ${s.burned.map((c, i) => html`<span key=${`b${i}`} class="my burnt" role="img" aria-label=${`انحرگت: ${CHAR[c].name}`}><${Bust} c=${c} /><i dangerouslySetInnerHTML=${raw(flame)} /></span>`)}
     ${chat ? html`<${IconBtn} n="talk" label="الهمس" cls=${`solid ${S.unread ? 'unread' : ''}`} onClick=${() => set({ sheet: 'whisper', unread: false })} />` : ''}
-    ${s.out ? html`<span class="seen">${seen ? line('آخر شي شفته: {to} [to:عنده|عدها] {c}.', { to: house(seen.to) }, { c: CHAR[seen.char].name }) : 'طلعت، بس الشباك مفتوح.'}</span>`
+    ${s.out ? html`<span class="seen">${seen ? line(you('آخر شي شفت[|ي]ه: {to} [to:عنده|عدها] {c}.'), { to: house(seen.to) }, { c: CHAR[seen.char].name }) : you('طلعت[|ي]، بس الشباك مفتوح.')}</span>`
       : html`<span class="purse" aria-label=${dinars(s.coins)}><b key=${s.coins}>${num(s.coins)}</b><${Coin} /></span>`}
   </div>`;
 }

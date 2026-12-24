@@ -62,10 +62,12 @@ press in `PRESSES` (`server/index.js`). `test/words.test.js` and `test/art.test.
 ## Writing
 
 - Iraqi dialect with گ چ پ, short lines. Digits through `num()`, counted words through `count()`.
-- The chosen face has a gender (`g`), and lines bend to it: `[p:يگول|تگول]` through `line()`, `Y()` for the owner of the
-  phone. Never guess from a name.
+- The chosen face has a gender (`g`), and lines bend to it: `[p:يگول|تگول]` through `line()` for people in the sentence,
+  `دير[|ي] بال[ك|چ]` through `you()` for whoever holds the phone, also in errors the server sends. The rules sheet speaks
+  to everybody and stays as it is. Never guess from a name.
 - Player names go inside `<bdi>` in HTML and through `fill()` in sentences, or a Latin name scrambles the line.
-- Every move button says in one line what it does (`line`): up to 18 letters, 14 for the three of «طرفين».
+- Every move button says in one line what it does (`line`): up to 18 letters, 14 for the three of «طرفين», two more for
+  her endings; `test/art.test.js` counts.
 
 ## Looks
 

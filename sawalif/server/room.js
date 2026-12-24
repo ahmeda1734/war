@@ -48,7 +48,7 @@ export class Room {
   who(id) { return this.people.get(id); }
   get list() { return this.order.map(id => this.people.get(id)); }
   get awake() { return this.list.filter(p => p.on); }
-  need(id) { const p = this.people.get(id); if (!p) throw Object.assign(new Oops('طلعت من الغرفة.'), { gone: true }); return p; }
+  need(id) { const p = this.people.get(id); if (!p) throw Object.assign(new Oops('طلعت[|ي] من الغرفة.'), { gone: true }); return p; }
   boss(id) { this.need(id); if (id !== this.host) throw new Oops('بس المضيف يگدر يغير هاي.'); }
 
   /** Two neighbours never share a face: whoever comes second gets the next free one. */
@@ -159,7 +159,7 @@ export class Room {
   /** Two people change places in the street, and with it their houses. */
   places(id, a, b) {
     this.boss(id);
-    if (this.stage === 'play') throw new Oops('خلص الطرة أول.');
+    if (this.stage === 'play') throw new Oops('خلّص[|ي] الطرة أول.');
     const i = this.order.indexOf(a), j = this.order.indexOf(b);
     if (i < 0 || j < 0) throw new Oops('ماكو هيچ لاعب.');
     [this.order[i], this.order[j]] = [b, a];
@@ -167,7 +167,7 @@ export class Room {
   }
   mix(id) {
     this.boss(id);
-    if (this.stage === 'play') throw new Oops('خلص الطرة أول.');
+    if (this.stage === 'play') throw new Oops('خلّص[|ي] الطرة أول.');
     for (let i = this.order.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [this.order[i], this.order[j]] = [this.order[j], this.order[i]]; }
     this.io.room();
   }

@@ -69,16 +69,16 @@ export function startServer({ port = 0, host, rng, speed } = {}) {
 
     const on = (event, fn) => s.on(event, (msg, ack) => {
       const say = typeof ack === 'function' ? ack : () => {};
-      if (!talk()) return say({ ok: false, err: 'على كيفك، شوي شوي!' });
+      if (!talk()) return say({ ok: false, err: 'على كيف[ك|چ]، شوي شوي!' });
       try {
         say({ ok: true, ...(fn(msg && typeof msg === 'object' ? msg : {}) ?? {}) });
       } catch (e) {
         if (e instanceof Oops) return say({ ok: false, err: e.message, gone: e.gone });
         console.error(event, e);
-        say({ ok: false, err: 'صار خلل عدنا، جرّب بعد.' });
+        say({ ok: false, err: 'صار خلل عدنا، جرّب[|ي] بعد.' });
       }
     });
-    const knock = () => { if (!door()) throw new Oops('هواي محاولات، ارتاح نص دقيقة وجرّب.'); };
+    const knock = () => { if (!door()) throw new Oops('هواي محاولات، ارتاح[|ي] نص دقيقة وجرّب[|ي].'); };
     const out = () => {
       const { h, id } = s.data;
       s.data.h = s.data.id = null;
@@ -98,7 +98,7 @@ export function startServer({ port = 0, host, rng, speed } = {}) {
     on('leave', () => { const old = out(); if (old) rooms.leave(old.h, old.id); });
     on('act', m => {
       const { h, id } = s.data;
-      if (!h || !h.room.who(id)) throw Object.assign(new Oops('طلعت من الغرفة.'), { gone: true });
+      if (!h || !h.room.who(id)) throw Object.assign(new Oops('طلعت[|ي] من الغرفة.'), { gone: true });
       h.room.touch();
       if (m.t === 'throw') { if (arm()) h.room.toss(id, m); return {}; }
       if (PRESSES.has(m.t)) return h.room.play(id, m);

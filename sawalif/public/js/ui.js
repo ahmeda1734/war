@@ -6,7 +6,7 @@ import { hang, marks } from '../art/hurt.js';
 import { CHAR } from '../characters/index.js';
 import { GUARD } from '../shared/beats.js';
 import { play, setMute } from './sfx.js';
-import { S, elapsed, marksOf, save, set, toast, who } from './store.js';
+import { S, elapsed, marksOf, save, set, toast, who, you } from './store.js';
 
 export { html, useEffect, useLayoutEffect, useMemo, useRef, useState };
 export const raw = s => ({ __html: s });
@@ -74,10 +74,10 @@ export function Btn({ c = 'yellow', cls = '', children, onClick, disabled, sound
   return html`<button type="button" class=${`btn ${c} ${cls}`} disabled=${disabled} aria-busy=${busy} onClick=${press} ...${rest}>${children}</button>`;
 }
 /** Asks once more before something that cannot be taken back. */
-export function Sure({ children, ask = 'متأكد؟ دوس مرة لخ', onClick, c = 'plain', cls }) {
+export function Sure({ children, ask = 'متأكد[|ة]؟ دوس[|ي] مرة لخ', onClick, c = 'plain', cls }) {
   const [armed, arm] = useState(false);
   useEffect(() => { if (armed) { const h = setTimeout(() => arm(false), 3000); return () => clearTimeout(h); } }, [armed]);
-  return html`<${Btn} c=${armed ? 'coral' : c} cls=${cls} onClick=${() => (armed ? onClick() : arm(true))}>${armed ? ask : children}<//>`;
+  return html`<${Btn} c=${armed ? 'coral' : c} cls=${cls} onClick=${() => (armed ? onClick() : arm(true))}>${armed ? you(ask) : children}<//>`;
 }
 
 const ICONS = {
@@ -99,7 +99,7 @@ export function toggleMute() {
   setMute(mute);
   if (mute) return;
   play('join', 4);
-  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) toast('إذا ما تسمع شي، طفّي وضع الصامت مال الآيفون.', 4200);
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) toast(you('إذا ما تسمع[|ين] شي، طفّي وضع الصامت مال الآيفون.'), 4200);
 }
 export const MuteBtn = ({ cls }) => html`<${IconBtn} n=${S.mute ? 'mute' : 'sound'} cls=${cls} label=${S.mute ? 'شغّل الصوت' : 'اكتم الصوت'} onClick=${toggleMute} />`;
 

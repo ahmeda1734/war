@@ -24,7 +24,7 @@ export class Rooms {
       const c = String(randomInt(1000, 10000));
       if (!this.all.has(c)) return c;
     }
-    throw new Oops('السيرفر متروس غرف، جرّب بعد شوية.');
+    throw new Oops('السيرفر متروس غرف، جرّب[|ي] بعد شوية.');
   }
   find(raw) {
     const h = this.all.get(readCode(raw));
@@ -34,7 +34,7 @@ export class Rooms {
 
   create(who, { set, words } = {}) {
     if (this.all.size >= MAX_ROOMS) this.sweep();
-    if (this.all.size >= MAX_ROOMS) throw new Oops('السيرفر متروس غرف، جرّب بعد شوية.');
+    if (this.all.size >= MAX_ROOMS) throw new Oops('السيرفر متروس غرف، جرّب[|ي] بعد شوية.');
     const code = this.freeCode();
     // h holds the line to the phones; the room itself knows nothing about sockets
     const h = { code, seats: new Map(), socks: new Map(), dirty: null, seen: Date.now() };
@@ -77,7 +77,7 @@ export class Rooms {
   /** Puts a socket on a seat. A seat opened twice belongs to the newest screen. */
   attach(raw, key, sock) {
     const h = this.find(raw), id = h.seats.get(String(key));
-    if (!h.room.who(id)) throw gone('ما لگينا مكانك، ادخل من جديد.');
+    if (!h.room.who(id)) throw gone('ما لگينا مكان[ك|چ]، ادخل[|ي] من جديد.');
     const old = h.socks.get(id);
     h.socks.set(id, sock);
     h.seen = Date.now();

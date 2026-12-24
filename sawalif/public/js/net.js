@@ -1,7 +1,7 @@
 // The line to the server: walking in, coming back to the same seat, and noticing when the line is dead.
 import { io } from '../vendor/socket.io.js';
-import { latin, num } from '../shared/say.js';
-import { S, read, save, set, toast } from './store.js';
+import { fill, latin, num } from '../shared/say.js';
+import { S, read, save, set, toast, who, you } from './store.js';
 
 const V = document.documentElement.dataset.v;
 export const sock = io({
@@ -34,7 +34,7 @@ export const inviteUrl = () => `${location.origin}/r/${S.room?.code ?? ''}`;
 export function call(event, msg = {}, ms = 9000) {
   if (!sock.connected) return Promise.resolve({ ok: false, err: 'النت مقطوع، دا نرجّعه…' });
   return new Promise(done => {
-    sock.timeout(ms).emit(event, msg, (late, r) => done(late ? { ok: false, err: 'السيرفر ما رد، جرّب بعد.' } : r));
+    sock.timeout(ms).emit(event, msg, (late, r) => done(late ? { ok: false, err: you('السيرفر ما رد، جرّب[|ي] بعد.') } : r?.err ? { ...r, err: you(r.err) } : r));
   });
 }
 /** Something the player pressed in the room. Problems are said out loud. */
@@ -49,7 +49,7 @@ export async function act(t, more = {}) {
 /** An answer at the table. It carries the number of the moment, so a late press cannot answer the next question. */
 export async function press(t, more = {}) {
   const r = await act(t, { ...more, n: S.t?.phase.n });
-  if (r.late === 'late') toast(t === 'doubt' ? 'واحد غيرك سبقك!' : 'فاتك الوقت.');
+  if (r.late === 'late') toast(you(t === 'doubt' ? 'واحد غير[ك|چ] سبق[ك|چ]!' : 'فات[ك|چ] الوقت.'));
   return r;
 }
 
@@ -158,7 +158,7 @@ sock.on('table', t => {
 sock.on('out', ({ why }) => {
   if (why === 'taken') return set({ link: 'taken' });
   if (seat) forget(seat.key);
-  goHome(why === 'kicked' ? 'المضيف طردك من الغرفة 😅' : 'الغرفة انسدّت، لأن محد لعب بيها من زمان.');
+  goHome(why === 'kicked' ? fill(you('[h:المضيف طرد|المضيفة طردت][ك|چ] من الغرفة 😅'), { h: who(S.room?.host) }) : 'الغرفة انسدّت، لأن محد لعب بيها من زمان.');
 });
 /** The seat was opened on another screen; take it back here. */
 export async function takeBack() {
