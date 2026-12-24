@@ -15,7 +15,7 @@ export function shade(hex) {
   // dark things keep the ink; whites get a soft sand line; skin gets a calm brown instead of a hot orange
   const skin = deg > 8 && deg < 42 && l > 0.5 && d > 0.12;
   const out = l < 0.3 ? '#1F1C24' : d < 0.14 && l > 0.8 ? '#C9B9A2'
-    : skin ? hsl(deg - 4, Math.min(0.5, sat * 0.62), Math.max(0.3, l - 0.3)) : hsl(deg - 6, Math.min(1, sat * 0.92 + 0.06), Math.max(0.2, l - 0.24));
+    : skin ? hsl(deg - 4, Math.min(0.5, sat * 0.62), Math.max(0.3, l - 0.3)) : hsl(deg - 6, Math.min(0.66, sat * 0.8 + 0.06), Math.max(0.2, l - 0.27));
   memo.set(hex, out);
   return out;
 }

@@ -354,7 +354,7 @@ export class Room {
     v.t = Math.round(((this.froze || this.clock.now()) - this.began) / (this.clock.speed ?? 1));
     v.log = { from, list: this.table.log.slice(from) };
     this.sent[id] = this.table.log.length;
-    if (whole) { const s = this.table.seatOf(id); if (s && this.chat[s.id]) v.chat = this.chat[s.id]; }
+    if (whole) { const s = this.table.seatOf(id); v.whole = true; if (s && this.chat[s.id]) v.chat = this.chat[s.id]; }
     if (this.stage === 'over') v.titles = this.titles();
     return v;
   }

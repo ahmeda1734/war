@@ -40,7 +40,7 @@ export class Table {
     for (const c of cast) for (const m of CHAR[c].moves) this.moves.set(m.id, { ...m, char: c });
     if (sides) for (const m of SIDES) this.moves.set(m.id, m);
     this.seats = seats.map(({ id, people }, i) => ({
-      id, people: [...people], coins: 2, hand: [], burned: [], side: sides ? i % 2 : null,
+      id, people: [...people], folk: [...people], coins: 2, hand: [], burned: [], side: sides ? i % 2 : null,
       out: 0, gone: false, turns: 0, peeks: 0, rumours: 0, seen: [],
     }));
     for (const p of this.seats.flatMap(s => s.people)) this.stats[p] = { lies: 0, doubts: 0, hurt: 0 };
@@ -454,7 +454,7 @@ export class Table {
     const t = {
       phase: v, turn: this.seats[this.at].id, turns: this.turns, lap: this.lap, deck: this.deck.length, cast: this.cast,
       seats: this.seats.map(s => ({
-        id: s.id, people: s.people, coins: s.coins, cards: s.hand.length, burned: s.burned, out: s.out,
+        id: s.id, people: s.people, folk: s.folk, coins: s.coins, cards: s.hand.length, burned: s.burned, out: s.out,
         ...(this.sides ? { side: s.side } : {}),
       })),
     };

@@ -1,5 +1,6 @@
 // The neighbours. Everybody picks one; the grammar of every line follows the picture (g: 'm' or 'f').
 // A mood changes eyes, brows and mouth. A nose grows with every lie that was caught, and stays long.
+// `top` is how high hair, hat or scarf reach in the middle: that is where a slipper comes to rest.
 import { C, CHEEK, E, F, G, INK, L, MOUTH, P, R, TONGUE, WHITE, id as fresh, svg } from './ink.js';
 
 export const HEAD = {
@@ -22,14 +23,14 @@ const neck = c => P('M47 88V100Q60 112 73 100V88Z', c);
 
 export const FACES = [
   {
-    id: 'effendi', name: 'الأفندي', g: 'm', skin: SKIN.wheat, head: HEAD.egg, voice: 0.92,
+    id: 'effendi', name: 'الأفندي', g: 'm', top: 3, skin: SKIN.wheat, head: HEAD.egg, voice: 0.92,
     body: chest('#4B5C86', P('M47 97 60 116 73 97 66 93H54Z', WHITE, 3) + P('M57 106H63L66 126H54Z', '#E8304F', 3) + L('M47 97 40 108 52 126M73 97 80 108 68 126', 3)),
     front: P('M27 44C24 22 40 4 72 5C90 6 97 24 94 42C80 31 44 31 27 44Z', BLACK) + L('M34 33C48 21 74 16 92 24', 3, '#6F6579'),
     lip: P('M60 79C54 74 46 76 40 82C48 83 55 84 60 82C65 84 72 83 80 82C74 76 66 74 60 79Z', BLACK, 2),
     brow: [4.5, BLACK], mouth: [90, 9],
   },
   {
-    id: 'hajji', name: 'الحجي', g: 'm', skin: SKIN.tan, head: HEAD.square, voice: 0.72,
+    id: 'hajji', name: 'الحجي', g: 'm', top: 6, skin: SKIN.tan, head: HEAD.square, voice: 0.72,
     body: chest('#F5EBD6', L('M60 100V126', 3) + C(60, 112, 1.6, INK, 0)),
     back: P('M22 50C10 74 10 100 6 122H114C110 100 110 74 98 50Z', '#E6DCCB'),
     beard: P('M27 72C27 100 42 114 60 114C78 114 93 100 93 72C88 82 80 80 74 78C66 74 54 74 46 78C40 80 32 82 27 72Z', SILVER, 3.2),
@@ -39,52 +40,52 @@ export const FACES = [
     brow: [6.5, GREY], mouth: [89, 9], eye: { r: 7.6 },
   },
   {
-    id: 'baker', name: 'أبو الصمون', g: 'm', skin: SKIN.fair, head: HEAD.wide, voice: 1.02,
+    id: 'baker', name: 'أبو الصمون', g: 'm', top: 4, skin: SKIN.fair, head: HEAD.wide, voice: 1.02,
     body: chest('#F3EDE2', L('M36 101 42 126M84 101 78 126', 3) + F('M42 126 40 112H80L78 126Z', '#fff')),
     front: P('M28 40C22 18 38 4 60 6C82 4 98 18 92 40Q60 28 28 40Z', '#fff') + L('M40 12 43 30M52 8 54 28M66 8 66 28M80 12 77 30', 2.4, '#D9CFE2') + L('M27 41Q60 28 93 41', 4.2),
     extra: E(86, 73, 7, 4.5, '#fff', 0, 'opacity=".9" transform="rotate(-20 86 73)"') + E(37, 82, 5, 3, '#fff', 0, 'opacity=".9"') + E(66, 48, 4, 2.4, '#fff', 0, 'opacity=".9"'),
     lip: L('M44 82Q52 75 60 80Q68 75 76 82', 5, BROWN), brow: [4.5, BROWN], mouth: [90, 10], cheeks: 1, nose: [10, 8.5],
   },
   {
-    id: 'kid', name: 'الزعطوط', g: 'm', skin: SKIN.wheat, head: HEAD.wide, voice: 1.75,
+    id: 'kid', name: 'الزعطوط', g: 'm', top: 6, skin: SKIN.wheat, head: HEAD.wide, voice: 1.75,
     body: chest('#14A05A', P('M46 98 60 111 74 98 66 95H54Z', '#fff', 3) + L('M20 112 36 126M100 112 84 126', 4.5, '#fff')),
     front: P('M24 56C16 36 22 28 30 26L27 13L42 19L47 6L58 16L70 4L75 18L91 12L90 26C99 32 103 42 96 56C90 44 84 42 78 44L70 36L62 45L52 36L44 45L36 40C32 42 28 48 24 56Z', BLACK),
     brow: [4, BLACK], mouth: [87, 13], gap: 1, cheeks: 1, eye: { r: 10.5 }, nose: [7, 6], extra: C(84, 80, 1.5, '#C07A4C', 0) + C(90, 77, 1.5, '#C07A4C', 0) + C(35, 80, 1.5, '#C07A4C', 0) + C(29, 77, 1.5, '#C07A4C', 0),
   },
   {
-    id: 'barber', name: 'الحلاق', g: 'm', skin: SKIN.fair, head: HEAD.egg, voice: 0.86,
+    id: 'barber', name: 'الحلاق', g: 'm', top: -1, skin: SKIN.fair, head: HEAD.egg, voice: 0.86,
     body: chest('#BFE4EE', L('M60 104V126', 3) + P('M22 108H40V126H22Z', '#fff', 3) + L('M27 104V112M31 104V112M35 104V112', 2.6, '#E8304F')),
     front: P('M27 54C20 34 26 22 36 20C34 4 62 -6 84 4C104 10 102 30 92 36C94 42 94 48 92 54C90 44 86 38 78 36C62 40 46 36 36 36C31 40 28 46 27 54Z', HENNA) + L('M44 26C54 12 70 8 86 14M42 18C48 10 58 6 66 6', 3, '#E58A55'),
     lip: P('M60 80C52 72 42 76 38 82C34 87 27 85 28 78C20 86 28 95 38 92C48 90 54 87 60 84C66 87 72 90 82 92C92 95 100 86 92 78C93 85 86 87 82 82C78 76 68 72 60 80Z', HENNA, 2.6),
     brow: [4.5, HENNA], mouth: [92, 8],
   },
   {
-    id: 'driver', name: 'أبو التكسي', g: 'm', skin: SKIN.brown, head: HEAD.square, voice: 0.68,
+    id: 'driver', name: 'أبو التكسي', g: 'm', top: 8, skin: SKIN.brown, head: HEAD.square, voice: 0.68,
     body: chest('#F6B52E', L('M60 102V126', 3) + P('M44 98 52 112 60 103 68 112 76 98 66 94H54Z', '#fff', 3)),
     beard: F('M28 72C28 92 42 103 60 103C78 103 92 92 92 72C86 84 80 78 72 76H48C40 78 34 84 28 72Z', '#7A4B2D', 'opacity=".55"'),
     front: P('M24 44C22 22 40 10 62 10C86 10 98 24 96 42Q60 30 24 44Z', '#F4F0E6') + P('M22 44C14 46 6 50 6 55C20 58 44 48 64 42C50 36 34 38 22 44Z', '#D9D2C4') + [30, 44, 58, 72, 86].map((x, i) => R(x - 4, 30 - (i === 0 || i === 4 ? 0 : 5) - (i === 2 ? 1 : 0), 8, 6, 0.5, INK, 0)).join(''),
     brow: [8, BLACK, 1], mouth: [88, 12], eye: { r: 8 }, nose: [10.5, 9.5],
   },
   {
-    id: 'pajama', name: 'أبو البيجامة', g: 'm', skin: SKIN.fair, head: HEAD.pear, voice: 0.78,
+    id: 'pajama', name: 'أبو البيجامة', g: 'm', top: 7, skin: SKIN.fair, head: HEAD.pear, voice: 0.78,
     body: chest('#8FC7EA', [24, 38, 82, 96].map(x => L(`M${x} 102V126`, 3.4, '#fff')).join('') + P('M44 98 58 110 60 126 62 110 76 98 66 94H54Z', '#fff', 3)),
     front: L('M56 24C52 12 60 6 68 8M62 24C64 14 72 12 78 16M50 26C44 18 46 12 50 10', 3) + F('M40 40C44 32 52 30 56 31', 'none') + E(47, 36, 7, 3.4, '#fff', 0, 'opacity=".55" transform="rotate(-28 47 36)"'),
     lip: L('M46 83C52 79 57 80 60 82C63 80 68 79 74 83', 4.4, GREY), brow: [4.2, GREY], mouth: [91, 9], lid: 0.5, eye: { y: 55 }, nose: [10, 9],
   },
   {
-    id: 'student', name: 'الطالب', g: 'm', skin: SKIN.wheat, head: HEAD.chin, voice: 1.3,
+    id: 'student', name: 'الطالب', g: 'm', top: 8, skin: SKIN.wheat, head: HEAD.chin, voice: 1.3,
     body: chest('#7C4FD0', L('M34 101 36 126M86 101 84 126', 6, '#F6B52E') + P('M47 97 60 112 73 97 66 93H54Z', '#fff', 3)),
     front: P('M22 62C14 28 34 10 60 10C86 10 106 28 98 62C96 52 95 46 92 42H28C25 46 24 52 22 62Z', BROWN) + L('M40 20C36 28 35 34 35 41M58 15V41M78 20C82 28 83 34 83 41', 2.6, '#8F5C40'),
     brow: [3.6, BROWN], mouth: [87, 11], glasses: 'round', braces: 1, eye: { r: 8.5, y: 58 }, nose: [6.5, 6],
   },
   {
-    id: 'champ', name: 'أبو الحديد', g: 'm', skin: SKIN.brown, head: HEAD.square, voice: 0.62,
+    id: 'champ', name: 'أبو الحديد', g: 'm', top: 12, skin: SKIN.brown, head: HEAD.square, voice: 0.62,
     body: P('M-6 126C-6 102 22 94 34 78H86C98 94 126 102 126 126Z', SKIN.brown[0]) + P('M34 126C34 112 40 104 44 98M86 126C86 112 80 104 76 98', '#E8304F') + F('M36 128C36 112 41 105 45 100Q60 116 75 100C79 105 84 112 84 128Z', '#E8304F') + L('M44 98Q60 117 76 98', 3.4) + L('M18 104Q24 110 22 118M102 104Q96 110 98 118', 3),
     front: P('M27 42C28 26 40 14 60 14C80 14 92 26 93 42L92 46C76 38 44 38 28 46Z', BLACK) + P('M25 42C44 31 76 31 95 42L95 51C76 41 44 41 25 51Z', '#19B3A6'),
     brow: [7, BLACK], mouth: [89, 12], eye: { r: 6.6 }, nose: [9.5, 8],
   },
   {
-    id: 'bibi', name: 'البيبي', g: 'f', skin: SKIN.fair, head: HEAD.pear, voice: 1.12, noEars: 1,
+    id: 'bibi', name: 'البيبي', g: 'f', top: 2, skin: SKIN.fair, head: HEAD.pear, voice: 1.12, noEars: 1,
     body: chest('#33264F', '', 4),
     back: P('M18 62C2 86 4 108 0 126H120C116 108 118 86 102 62Z', '#33264F'),
     front: P('M12 74C4 32 30 4 60 4C90 4 116 32 108 74L112 110C102 112 95 104 94 94C98 60 84 38 60 38C36 38 22 60 26 94C25 104 18 112 8 110Z', '#FFFDF7') + L('M20 60C24 34 40 22 60 22C80 22 96 34 100 60', 2.6, '#D9CFE2') + L('M14 84C16 92 15 98 13 104M106 84C104 92 105 98 107 104', 2.6, '#D9CFE2'),
@@ -92,14 +93,14 @@ export const FACES = [
     brow: [3.4, GREY], mouth: [89, 9], glasses: 'low', eye: { r: 7.4, y: 57 }, nose: [8, 7.5], cheeks: 1,
   },
   {
-    id: 'teacher', name: 'الست', g: 'f', skin: SKIN.wheat, head: HEAD.egg, voice: 1.4, noEars: 1, lash: 1, lips: '#D6345A',
+    id: 'teacher', name: 'الست', g: 'f', top: 6, skin: SKIN.wheat, head: HEAD.egg, voice: 1.4, noEars: 1, lash: 1, lips: '#D6345A',
     body: chest('#B4377E', '', 2),
     back: P('M24 44C10 70 14 100 14 126H106C106 100 110 70 96 44Z', '#128C86'),
     front: P('M18 70C10 30 32 8 60 8C88 8 110 30 102 70C104 90 98 112 60 122C22 112 16 90 18 70ZM60 34C40 34 31 48 32 66C33 88 46 104 60 104C74 104 87 88 88 66C89 48 80 34 60 34Z', '#19B3A6', 3.6) + L('M26 48C34 26 50 20 66 20M24 96C38 112 58 114 74 110', 3, '#0E7A75'),
     brow: [4.4, BLACK], mouth: [87, 9], browUp: 1,
   },
   {
-    id: 'curly', name: 'أم الكشة', g: 'f', skin: SKIN.tan, head: HEAD.chin, voice: 1.5, lash: 1, noEars: 1,
+    id: 'curly', name: 'أم الكشة', g: 'f', top: -5, skin: SKIN.tan, head: HEAD.chin, voice: 1.5, lash: 1, noEars: 1,
     body: chest('#FF8B3D', L('M34 108C44 118 76 118 86 108', 3.4, '#FFD05C')),
     back: P('M60 -2C74 -10 92 -4 95 9C110 8 120 24 113 37C125 44 126 62 115 69C122 82 113 97 99 96C92 104 80 104 74 98H46C40 104 28 104 21 96C7 97 -2 82 5 69C-6 62 -5 44 7 37C0 24 10 8 25 9C28 -4 46 -10 60 -2Z', BROWN),
     front: P('M24 60C16 50 20 38 30 38C28 26 42 20 49 27C54 16 70 16 74 26C84 20 96 28 92 39C101 40 104 52 96 60C94 50 88 46 82 48C76 42 68 42 64 47C58 41 48 42 44 48C36 45 27 49 24 60Z', BROWN, 3.2) + L('M14 50C10 46 12 38 18 38M104 30C110 34 108 42 104 44M22 82C16 82 14 76 18 72', 2.8, '#98644A'),
@@ -107,7 +108,7 @@ export const FACES = [
     brow: [4.6, BLACK], mouth: [87, 11], nose: [7, 6.5],
   },
   {
-    id: 'rollers', name: 'أم الروالات', g: 'f', skin: SKIN.fair, head: HEAD.wide, voice: 1.24, lash: 1,
+    id: 'rollers', name: 'أم الروالات', g: 'f', top: -1, skin: SKIN.fair, head: HEAD.wide, voice: 1.24, lash: 1,
     body: chest('#5BC48A', P('M42 98 60 120 78 98 70 94H50Z', SKIN.fair[0], 3) + L('M42 98 60 122 78 98', 6, '#fff') + L('M42 98 60 122 78 98', 2)),
     back: P('M18 60C10 40 24 20 60 20S110 40 102 60Z', HENNA),
     front: P('M22 58C18 34 36 24 60 24S102 34 98 58C88 42 76 38 60 38S32 42 22 58Z', HENNA)
@@ -115,21 +116,21 @@ export const FACES = [
     brow: [3.8, HENNA], mouth: [88, 10], cheeks: 1, nose: [8, 7],
   },
   {
-    id: 'girl', name: 'البنية', g: 'f', skin: SKIN.wheat, head: HEAD.wide, voice: 1.9, lash: 1,
+    id: 'girl', name: 'البنية', g: 'f', top: 14, skin: SKIN.wheat, head: HEAD.wide, voice: 1.9, lash: 1,
     body: chest('#FF6F9F', P('M40 99C46 110 56 112 60 106C64 112 74 110 80 99 70 94 50 94 40 99Z', '#fff', 3)),
     back: both(P('M22 48C8 40 -6 50 -2 68C0 82 12 88 16 78C20 68 18 58 22 48Z', BLACK)),
     front: P('M20 62C14 34 34 16 60 16S106 34 100 62C96 46 86 38 62 34L60 30L58 34C34 38 24 46 20 62Z', BLACK) + both(G(P('M0 0C-6-8-15-8-15 0S-6 8 0 0C6-8 15-8 15 0S6 8 0 0Z', '#E8304F', 3) + C(0, 0, 3.6, '#E8304F', 2.6), 19, 47, 0.95, -36)),
     brow: [3.6, BLACK], mouth: [87, 12], gap: 1, cheeks: 1, eye: { r: 10.5 }, nose: [6.5, 5.5],
   },
   {
-    id: 'doctor', name: 'الدكتورة', g: 'f', skin: SKIN.tan, head: HEAD.egg, voice: 1.34, lash: 1, noEars: 1, lips: '#A8324A',
+    id: 'doctor', name: 'الدكتورة', g: 'f', top: 8, skin: SKIN.tan, head: HEAD.egg, voice: 1.34, lash: 1, noEars: 1, lips: '#A8324A',
     body: chest('#fff', P('M47 97 60 114 73 97 66 93H54Z', '#19B3A6', 3) + L('M46 98C38 112 46 122 60 120M74 98C80 108 80 114 78 118', 3.8, '#4B5C86') + C(78, 119, 5, '#B9B2BF', 3)),
     back: P('M60 10C96 10 104 40 101 66C100 82 100 90 98 96H22C20 90 20 82 19 66C16 40 24 10 60 10Z', BLACK),
     front: P('M26 66C20 34 36 16 60 16S100 34 94 66C92 50 86 40 74 35C64 46 40 46 31 48C28 54 27 60 26 66Z', BLACK, 3.2) + L('M44 22C38 28 34 34 33 40', 2.8, '#6F6579'),
     brow: [4.2, BLACK], mouth: [87, 10], glasses: 'cat', eye: { r: 8.2, y: 57 }, nose: [7, 6.5],
   },
   {
-    id: 'tailor', name: 'الخياطة', g: 'f', skin: SKIN.brown, head: HEAD.chin, voice: 1.18, lash: 1,
+    id: 'tailor', name: 'الخياطة', g: 'f', top: -7, skin: SKIN.brown, head: HEAD.chin, voice: 1.18, lash: 1,
     body: chest('#3C7DD9', L('M38 99C36 112 40 120 42 126M82 99C84 112 80 120 78 126', 7, '#FFD05C') + L('M35 108H40M35 116H41M85 108H80M85 116H79', 2.2)),
     back: C(60, 7, 14, BLACK) + L('M50 4Q60 14 70 5', 2.6, '#6F6579') + L('M44-6 74 18', 3.4, '#E8304F') + C(43, -7, 3.4, '#FFD05C', 2.6),
     front: P('M24 60C16 32 34 16 60 16S104 32 96 60C94 44 84 34 60 34S26 44 24 60Z', BLACK, 3.4) + L('M60 17V33M44 20 48 35M76 20 72 35', 2.4, '#6F6579'),
@@ -208,7 +209,7 @@ const GLASSES = {
 
 /* ---------- the nose ---------- */
 
-const NOSE_Y = 72;
+export const NOSE_Y = 72;
 export const NOSE_MAX = 7;
 /** How far the tip reaches from the middle of the face, in units of the 120-wide box. */
 export const reach = level => (level ? 20 + 17 * Math.min(level, NOSE_MAX) : 9);

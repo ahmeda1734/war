@@ -4,7 +4,7 @@ import { fist } from '../art/props.js';
 
 export default {
   id: 'harbaka', name: 'الحربكه', kind: 'always', tint: ['#FF7F5C', '#E65F3B'],
-  moves: [{ id: 'hit', line: 'تدفع ٣ وتحرگ ورقة واحد', cost: 3, harm: true, stop: 'aim', aim: () => true, *run(t, a) { yield* t.burn(a.to, 'hit', a); } }],
+  moves: [{ id: 'hit', line: 'بـ٣، وتحرگ ورقة', ask: 'منو تطگ؟', say: 'وأطگ {to}', you: 'وأطگك', no: 'وما تطگني', cost: 3, harm: true, stop: 'aim', aim: () => true, *run(t, a) { yield* t.burn(a.to, 'hit', a); } }],
   stops: [],
   rule: 'يدفع ٣ ويطگ لاعب، فتنحرگ منه ورقة. تمنعه الحجية.',
   look: {

@@ -4,7 +4,7 @@ import { fist } from '../art/props.js';
 
 export default {
   id: 'shaykh', name: 'الشيخ', kind: 'money', tint: ['#FFD93D', '#EDB51C'],
-  moves: [{ id: 'tax', line: 'تاخذ ٣ دنانير', run: (t, a) => t.earn(a, 3) }],
+  moves: [{ id: 'tax', line: 'تاخذ ٣ دنانير', say: 'وآخذ ٣ دنانير', run: (t, a) => t.earn(a, 3) }],
   stops: ['debt'],
   rule: 'ياخذ ٣ دنانير من البنك. ويمنع التديّن.',
   look: {

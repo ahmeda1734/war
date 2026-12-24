@@ -28,8 +28,8 @@ function* swap(t, a) {
 export default {
   id: 'mtayrchi', name: 'المطيرجي', kind: 'cards', tint: ['#62BDFF', '#3A9AE4'],
   moves: [
-    { id: 'peek', title: 'يتلصص', line: 'تشوف ورقة واحد، وتگدر تطيّرها', harm: true, aim: () => true, run: peek },
-    { id: 'swap', title: 'يبدّل', line: 'تسحب ورقة وتبدّل إذا تريد', run: swap },
+    { id: 'peek', line: 'تتلصص على ورقة', ask: 'على منو تتلصص؟', say: 'وأتلصص على {to}', you: 'وأتلصص عليك', harm: true, aim: () => true, run: peek },
+    { id: 'swap', line: 'تبدّل ورقة', say: 'وأبدّل ورقة', run: swap },
   ],
   stops: ['steal'],
   rule: 'يشوف ورقة لاعب ويخليها أو يطيّرها. لو يسحب ورقة من الدكّة ويبدلها بورقة من عنده إذا يريد. ويمنع البوگ.',
