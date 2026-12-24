@@ -1,0 +1,4 @@
+@font-face { font-family: Marhey; font-weight: 300 700; src: url(marhey-arabic.woff2) format("woff2"); font-display: block; unicode-range: U+0600-06FF, U+0750-077F, U+200C-200F, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: Marhey; font-weight: 300 700; src: url(marhey-latin.woff2) format("woff2"); font-display: block; unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F, U+2212; }
+@font-face { font-family: Baloo; font-weight: 400 800; src: url(baloo-arabic.woff2) format("woff2"); font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+200C-200F, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: Baloo; font-weight: 400 800; src: url(baloo-latin.woff2) format("woff2"); font-display: swap; unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F, U+2212; }
