@@ -310,10 +310,10 @@ button.my:active { transform: translateY(3px) scale(.97); }
 
 /* the shout */
 .shout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 100px; gap: var(--gap); }
-.accuse { position: relative; overflow: hidden; border-radius: 28px; background: var(--coral); box-shadow: inset 0 -9px 0 rgba(45, 42, 50, .2); font: 700 clamp(38px, 12vw, 50px)/1.2 var(--show); color: #fff; text-shadow: 0 3px 0 rgba(107, 39, 55, .45); transition: transform .08s; animation: throb 1s infinite; }
+.accuse { position: relative; overflow: hidden; border-radius: 28px; background: var(--coral); box-shadow: inset 0 -9px 0 rgba(45, 42, 50, .2); font: 700 clamp(38px, 12vw, 50px)/1 var(--show); color: #fff; text-shadow: 0 3px 0 rgba(107, 39, 55, .45); transition: transform .08s; animation: throb 1s infinite; }
 .accuse:active { transform: scale(.95); }
 .accuse i { position: absolute; inset: 0; background: rgba(107, 39, 55, .3); transform-origin: 0 50%; animation: drain var(--ms) var(--late) linear reverse both; }
-.accuse b { position: relative; display: block; padding-bottom: 12px; }
+.accuse b { position: relative; display: block; padding-bottom: 10px; }
 .shout .btn { height: 100%; font-size: 20px; padding-inline: 8px; }
 .calm { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--sand); border-radius: 28px; text-align: center; padding: 8px 16px; }
 .calm b { font: 700 22px/1.3 var(--show); text-wrap: balance; } .left { color: var(--dim); font-weight: 600; min-height: 1.45em; }
@@ -377,7 +377,7 @@ button.my:active { transform: translateY(3px) scale(.97); }
 .titles { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 9px; margin-top: 16px; }
 .title { background: var(--c); border-radius: 26px; box-shadow: var(--belly); padding: 12px 8px 16px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; text-align: center; }
 .title.liar { --c: var(--coral); } .title.doubter { --c: var(--sky); } .title.poor { --c: var(--pink); }
-.title-faces { display: flex; justify-content: center; } .title-faces .pic { width: 66px; } .title-faces.n2 .pic { width: 52px; } .title-faces.n3 .pic, .title-faces.n4 .pic { width: 38px; }
+.title-faces { display: flex; justify-content: center; align-items: flex-end; width: 100%; } .title-faces .pic { width: 66px; } .title-faces.n2 .pic { width: 47%; max-width: 58px; } .title-faces.n3 .pic { width: 37%; max-width: 50px; margin-inline: -2%; } .title-faces.n4 .pic { width: 31%; max-width: 44px; margin-inline: -3%; }
 .title > b { font: 700 18px/1.4 var(--show); } .title .who { font-weight: 700; font-size: 15px; line-height: 1.25; max-width: 100%; overflow-wrap: anywhere; } .title small { font-size: 14px; line-height: 1.25; margin-top: 2px; }
 .lies { display: grid; gap: 4px; }
 .lies li { display: flex; align-items: flex-start; gap: 11px; padding: 9px 0; } .lies li + li { border-top: 3px dotted var(--line); }
@@ -478,7 +478,6 @@ button.my:active { transform: translateY(3px) scale(.97); }
   .play { --row: clamp(38px, 7.7dvh, 47px); --gap: 6px; --mine: 50px; }
   .ticker { min-height: 36px; font-size: 14px; } .street { margin-top: 3px; }
   .house { --f: min(calc(var(--h) - 53px), calc(var(--w) - 32px)); height: min(var(--h), calc(var(--f) + 64px)); padding: 5px 5px 8px; border-radius: 21px; gap: 0; } .house.two { --f: min(calc(var(--h) - 53px), calc((var(--w) - 14px) / 2)); }
-  .floors .house { --f: min(calc(var(--h) - 52px), calc(var(--w) - 32px)); padding-block: 5px 7px; } .many .house { --f: min(calc(var(--h) - 52px), calc(var(--w) - 8px)); } .landing { height: 26px; }
   .house > .nm { font-size: 14px; line-height: 1.35; } .has { height: 19px; } .money { font-size: 16px; } .mini { width: 12px; height: 17px; } .mini.burnt { width: 17px; }
   .clock { height: 7px; margin: 8px 2px 7px; } .mine { margin-bottom: 7px; } .my b { font-size: 15px; } .purse { font-size: 26px; min-width: 66px; }
   .now { gap: 7px; } .scene { padding: 5px 16px 11px; border-radius: 24px; } .scene .say { font-size: 22px; line-height: 1.25; } .scene p { font-size: 16px; line-height: 1.22; } .scene .art { width: min(34%, 112px); margin-bottom: -11px; } .scene.slim .art { width: 80px; } .scene.slim .say { font-size: 19px; }
@@ -486,6 +485,9 @@ button.my:active { transform: translateY(3px) scale(.97); }
   .calm b { font-size: 20px; } .hurry { min-height: 48px; } .throws button { height: 48px; } .stops .btn { min-height: 42px; } .stops .mv .bust, .stops .mv:only-child .bust { width: 50px; }
   .mv b { font-size: 16px; } .mv small { font-size: 13px; line-height: 1.1; } .mv { border-radius: 16px; padding-bottom: 4px; } .mv .ico { width: 29px; margin-inline: 2px; }
   .sided .mv b { font-size: 15px; line-height: 1.12; } .sided .mv small { font-size: 12px; line-height: 1.05; }
+  /* five rows of moves and a landing: everything else gives a little, so that the faces stay faces */
+  .sided { --rows: 4.75; --mine: 45px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); } .sided .top { height: 40px; } .sided .street { margin-top: 1px; gap: 5px; } .sided .landing { height: 23px; } .sided .clock { margin: 6px 2px; } .sided .mine { margin-bottom: 6px; } .sided .moves { --gap: 5px; }
+  .floors .house { --h: calc((100cqh - 33px) / 2); --f: min(calc(var(--h) - 45px), calc(var(--w) - 32px)); padding-block: 4px 7px; } .many .house { --f: min(calc(var(--h) - 45px), calc(var(--w) - 8px)); } .sided .house > .nm { font-size: 13.500px; line-height: 1.25; } .sided .has { height: 17px; }
   .choice { gap: 5px; } .ask b { font-size: 20px; } .pick-head b { font-size: 20px; } .target b { font-size: 15px; } .target small { font-size: 13px; }
   .dock { gap: 8px; padding-top: 8px; } .pitch { font-size: 16px; } .name { height: 50px; } .home-in { padding-top: 22px; }
   .tiles.code i { height: 62px; width: 60px; font-size: 38px; } .share-row { margin-top: 12px; } .crowd-head { margin-top: 14px; }

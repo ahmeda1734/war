@@ -10,15 +10,13 @@ import { aim } from './throw.js';
 import { TopBar } from './top.js';
 import { Btn, Bust, Mug, html, useEffect } from './ui.js';
 
-const one = (s, g) => bend(s, g);
-
 function Titles() {
   const all = Object.entries(S.t.titles ?? {}).filter(([, x]) => x);
   if (!all.length) return null;
   return html`<section class="titles">${all.map(([k, x]) => {
-    const T = TITLES[k], g = x.who.length === 1 ? who(x.who[0]).g : 'm';
+    const T = TITLES[k], g = who(x.who[0]).g, [name, line] = x.who.length > 1 ? T.many : [bend(T.name, g), bend(T.line, g)];
     return html`<div key=${k} class=${`title ${k}`}><span class=${`title-faces n${Math.min(4, x.who.length)}`}>${x.who.slice(0, 4).map(id => html`<${Mug} key=${id} id=${id} bare mood=${{ liar: 'smug', doubter: 'angry', poor: 'cry' }[k]} />`)}</span>
-      <b>${one(T.name, g)}</b><span class="who"><bdi>${x.who.slice(0, 4).map(id => who(id).name).join('، ')}</bdi></span><small>${one(T.line, g).replace('{n}', T.n(x.n))}</small></div>`;
+      <b>${name}</b><span class="who"><bdi>${x.who.slice(0, 4).map(id => who(id).name).join('، ')}</bdi></span><small>${line.replace('{n}', T.n(x.n))}</small></div>`;
   })}</section>`;
 }
 

@@ -216,12 +216,13 @@ export class Table {
         return a ? { answer: a } : undefined;
       },
       late: () => {
+        if (seat.gone) return null; // walked out in the middle of the turn: nobody goes to work for them
         const p = this.decider(seat), all = this.options(seat).find(o => o.id === 'scandal').to;
         this.note('late', { s: seat.id, p });
-        return this.choose(seat, p, must && !seat.gone ? { move: 'scandal', to: this.pick(all) } : { move: 'work' }, true);
+        return this.choose(seat, p, must ? { move: 'scandal', to: this.pick(all) } : { move: 'work' }, true);
       },
     };
-    yield* this.play(a);
+    if (a) yield* this.play(a);
   }
 
   /** Every move of this round with what stands in its way: the phones only light up what is allowed. */

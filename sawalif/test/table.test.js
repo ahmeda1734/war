@@ -275,6 +275,15 @@ test('somebody who moves away burns their cards at the end of the turn', () => {
   assert.equal(total(t), 15);
 });
 
+test('whoever walks out in the middle of the own turn does not go to work first', () => {
+  const t = rig(abc), n = t.log.length;
+  t.leave('a');
+  assert.equal(t.phase.name, 'left');
+  assert.deepEqual(t.log.slice(n).map(e => e.k).filter(k => k !== 'out'), ['left']);
+  t.late();
+  assert.equal(t.phase.seat, 'b');
+});
+
 test('the last house with a card wins, and only then the lies come out', () => {
   const t = rig({ a: [K, S], b: [H] }, { coins: { a: 7 } });
   t.go('a', 'move', { move: 'scandal', to: 'b' });
