@@ -64,13 +64,13 @@ export function Lobby() {
   return html`<main class="screen lobby">
     <${TopBar}><b class="where">الغرفة</b><//>
     <div class="scroll">
-      <div class="tiles code" role="img" aria-label=${`رمز الغرفة ${num(r.code)}`} dir="ltr">${[...r.code].map((d, i) => html`<i key=${i}>${num(d)}</i>`)}</div>
+      <div class="way-in"><div class="tiles code" role="img" aria-label=${`رمز الغرفة ${num(r.code)}`} dir="ltr">${[...r.code].map((d, i) => html`<i key=${i}>${num(d)}</i>`)}</div>
       <div class="share-row"><${Btn} c="teal" onClick=${share}><${Icon} n="share" /> دز الرابط للربع<//>
-        <${IconBtn} n="copy" label="انسخ الرابط" cls="solid" onClick=${copyLink} /><${IconBtn} n="qr" label="باركود" cls="solid" onClick=${() => set({ sheet: 'qr' })} /></div>
-      <div class="crowd-head"><b>${count(n, 'جار واحد', 'جارين', 'جيران', 'جار')}</b><span>${HEADS[n]}</span>${isHost() && html`<button type="button" class="undo" onClick=${() => { play('tap'); document.querySelector('.lobby .box')?.scrollIntoView({ behavior: 'smooth' }); }}>الإعدادات</button>`}</div>
+        <${IconBtn} n="copy" label="انسخ الرابط" cls="solid" onClick=${copyLink} /><${IconBtn} n="qr" label="باركود" cls="solid" onClick=${() => set({ sheet: 'qr' })} /></div></div>
+      <div class="gathering"><div class="crowd-head"><b>${count(n, 'جار واحد', 'جارين', 'جيران', 'جار')}</b><span>${HEADS[n]}</span>${isHost() && html`<button type="button" class="undo" onClick=${() => { play('tap'); document.querySelector('.lobby .box')?.scrollIntoView({ behavior: 'smooth' }); }}>الإعدادات</button>`}</div>
       ${many ? html`<${Houses} />` : html`<div class="crowd" style=${`--k:${n < 4 ? 3 : n === 4 ? 4 : 3}`}>${r.people.map(p => html`<${Head} key=${p.id} id=${p.id} />`)}</div>`}
       ${n > 1 && !many && html`<p class="tip">دوس على وجه أي واحد واشمر عليه نعال.</p>`}
-      ${isHost() ? html`<${HostSettings} />` : html`<${GuestSettings} />`}
+      ${isHost() ? html`<${HostSettings} />` : html`<${GuestSettings} />`}</div>
     </div>
     <div class="dock">${isHost()
       ? html`<${Btn} c="yellow" cls="big" sound="start" disabled=${on < 2} onClick=${() => act('start')}>${on < 2 ? 'ننتظر واحد بعد…' : on === 2 ? 'يلا نجرّب' : 'يلا نبدي'}<//>`

@@ -32,11 +32,16 @@ export const faceOf = id => {
 const centre = b => [b.left + b.width / 2, b.top + b.height / 2];
 /** Where this phone's own face shows up when somebody throws at it. Mirror() in throw.js uses the same box. */
 const myBox = () => { const width = Math.min(innerWidth * 0.5, innerHeight * 0.32, 230); return { left: (innerWidth - width) / 2, top: innerHeight * 0.4 - width / 2, width, height: width }; };
-/** A close-up of my own face, but never over a turning card or my own thumbs, and not for longer than people can bear. */
+/** A card is turning, or it is me who has to press something: nothing may cover the screen now. */
+export function asked() {
+  const P = S.t?.phase, me = S.t?.me?.seat;
+  return !!P && (P.name === 'flip' || (!!me && (P.seat === me || (P.who?.includes(me) && !P.passed?.includes(meId())))));
+}
+/** A close-up of my own face, but not for longer than people can bear. */
 let since = 0, until = 0;
 function closeUp() {
-  const t = performance.now(), P = S.t?.phase;
-  if (P && (P.name === 'flip' || P.seat === S.t.me?.seat || (P.who?.includes(S.t.me?.seat) && !P.passed?.includes(meId())))) return false;
+  const t = performance.now();
+  if (asked()) return false;
   if ((faceOf(meId())?.getBoundingClientRect().width ?? 0) > myBox().width * 0.7 && !S.hit) return false;
   if (S.hit) return t - since < 4500;
   if (t < until) return false;
@@ -111,7 +116,8 @@ const move = (face, frames, options) => { for (const s of face?.children ?? []) 
 const duck = face => move(face, [{ transform: 'none' }, { transform: 'translateY(24%) scale(1.12,.62)', offset: 0.3 }, { transform: 'translateY(24%) scale(1.12,.62)', offset: 0.6 }, { transform: 'translateY(-6%) scale(.97,1.06)', offset: 0.85 }, { transform: 'none' }], { duration: 620, easing: 'ease-out' });
 
 /** It has arrived: the face changes, and everybody hears about it. */
-function hit(e, side, mine) {
+function hit(e, side, close) {
+  const mine = close && !!S.hit; // the close-up may have been put away while the thing was in the air
   const p = who(e.to), T = THINGS[e.what], L = LANDS[e.did] ?? {}, before = marksOf(e.to);
   land(e.to, e.now);
   const face = faceOf(e.to);

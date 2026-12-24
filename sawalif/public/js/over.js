@@ -46,7 +46,7 @@ export function Over() {
     <div class="scroll">
       ${s && html`<div class="champ"><span class=${`champs n${folk.length}`}>${folk.map(id => html`<button type="button" key=${id} aria-label=${who(id).name} onClick=${() => aim(id)}><${Mug} id=${id} mood="laugh" crown /></button>`)}</span>
         <h1>${mine ? (folk.length > 1 ? 'فزتوا!' : bend('فزت[|ي]!', who(meId()).g)) : line('[h:فاز|فازت] {h}!', { h })}</h1><p>${line(bend(joke(WON, S.room.round), folk.length > 1 ? 'm' : h.g))}</p></div>`}
-      <${Titles} /><${Scandals} /><${Notebook} />
+      <div class="tales"><${Titles} /><${Scandals} /><${Notebook} /></div>
     </div>
     <div class="dock ${host ? 'again' : ''}">${host ? html`<${Btn} c="yellow" cls="big" sound="start" onClick=${() => act('start')}>وحدة بعد<//><${Btn} c="plain" onClick=${() => act('lobby')}>الإعدادات<//>`
       : html`<p class="waiting">ننتظر <bdi>${who(S.room.host).name}</bdi> ${who(S.room.host).g === 'f' ? 'تگول' : 'يگول'} «وحدة بعد»…</p>`}</div></main>`;

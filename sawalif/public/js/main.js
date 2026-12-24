@@ -2,7 +2,7 @@
 import { render } from '../vendor/preact.js';
 import { head, lockup } from '../art/logo.js';
 import { Flip } from './flip.js';
-import { dinars, putAway, throwThing } from './fx.js';
+import { asked, dinars, putAway, throwThing } from './fx.js';
 import { Home } from './home.js';
 import { LOST, WAKING, logLine } from './lines.js';
 import { Lobby } from './lobby.js';
@@ -76,8 +76,9 @@ heard.add((t, old, fresh) => {
   hush();
   const news = S.log.slice(t.log.from), sheets = ['menu', 'rules', 'log', 'whisper', 'spy', 'rumour', 'me', 'qr'];
   if (S.sheet && !sheets.includes(S.sheet)) set({ sheet: null });
+  if (asked()) putAway();
   if (P.name === 'flip') set({ aim: null });
-  if ((mine || (P.who?.includes(me) && P.aimed)) && ['turn', 'lose', 'show', 'judge', 'swap', 'match', 'block'].includes(P.name)) { putAway(); set({ sheet: null, aim: null }); }
+  if ((mine || (P.who?.includes(me) && P.aimed)) && ['turn', 'lose', 'show', 'judge', 'swap', 'match', 'block'].includes(P.name)) set({ sheet: null, aim: null });
   requestAnimationFrame(() => dinars(P.flow));
   if (news.some(e => e.k === 'rumour')) play('whisper');
   if (P.name === 'doubt') return void drum(P.ms, t.t);

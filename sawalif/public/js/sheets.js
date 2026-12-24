@@ -159,4 +159,3 @@ export function Sheets() {
     default: return null;
   }
 }
-export { moveOf, secs };

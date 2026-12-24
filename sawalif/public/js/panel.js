@@ -41,6 +41,9 @@ function Shutters() {
 /** The foot of a moment in which this phone has nothing to answer. */
 const Rest = ({ id, text }) => (S.t.me && mySeat()?.out ? html`<${Shutters} />` : html`<${Hurry} id=${id} text=${text} />`);
 
+/** The sticker on a claim: is it true for my cards? Only this phone shows it. */
+const Truth = ({ ok }) => html`<i class=${ok ? 'yes' : 'lie'}>${ok ? 'صدگ' : 'چذبة'}</i>`;
+
 /* ---------- my turn ---------- */
 
 /** Money in the first rows, burning in the third, cards in the last, the sides below. */
@@ -59,10 +62,9 @@ function Move({ m }) {
     play('tap');
     if (m.to) set({ pick: m.id }); else press('move', { move: m.id });
   };
-  const true_ = c && (x.not ? !has(x.char) : has(x.char));
-  return html`<button type="button" class=${`mv ${plain ? 'plain' : ''}`} data-m=${m.id} style=${c && !plain ? `--c:${c.tint[0]}` : undefined} aria-disabled=${!!m.no} onClick=${go}>
-    ${plain ? html`<span class="ico" dangerouslySetInnerHTML=${raw(icon(m.id))} />` : html`<${Bust} c=${c.id} />`}
-    <span class="tx"><b>${plain ? x.name : c.name}${c && html`<i class=${true_ ? 'yes' : 'lie'}>${true_ ? 'صدگ' : 'چذبة'}</i>`}</b><small>${x.line}</small></span></button>`;
+  return html`<button type="button" class=${`mv ${plain ? 'plain' : ''} ${c?.name.length > 9 ? 'long' : ''}`} data-m=${m.id} style=${c && !plain ? `--c:${c.tint[0]}` : undefined} aria-disabled=${!!m.no} onClick=${go}>
+    ${plain ? html`<span class="ico" dangerouslySetInnerHTML=${raw(icon(m.id))} />` : html`<${Bust} c=${c.id} />`}${c && html`<${Truth} ok=${has(x.char) !== !!x.not} />`}
+    <span class="tx"><b>${plain ? x.name : c.name}</b><small>${x.line}</small></span></button>`;
 }
 function Actions() {
   const { main, side } = order(S.t.me.moves);
@@ -144,7 +146,7 @@ function Block() {
   if (can) {
     return html`<${Scene} cls="slim" c=${c} head=${each ? 'تحمي دينارك؟' : a.to === me ? 'دير بالك!' : 'توگف بوجه[ه|ها]؟'.replace(/\[(.*)\|(.*)\]/, G(a.person, '$1', '$2'))} big=${what} art=${art} />
       <div class="stops"><div class="two">${P.chars.map(x => html`<button type="button" key=${x} class="mv" style=${`--c:${CHAR[x].tint[0]}`} onClick=${() => { if (!early()) { play('tap'); press('block', { char: x }); } }}>
-          <${Bust} c=${x} /><span class="tx"><b><span>${P.chars.length > 1 ? '' : each ? 'آني هم ' : 'آني '}${CHAR[x].name}</span><i class=${has(x) ? 'yes' : 'lie'}>${has(x) ? 'صدگ' : 'چذبة'}</i></b><small>${m.no}</small></span></button>`)}</div>
+          <${Bust} c=${x} /><${Truth} ok=${has(x)} /><span class="tx"><b>${P.chars.length > 1 ? '' : each ? 'آني هم ' : 'آني '}${CHAR[x].name}</b><small>${m.no}</small></span></button>`)}</div>
         <${Btn} c="plain" guard onClick=${() => press('pass')}>${each ? 'أدفع الدينار' : a.to === me ? 'خلّيها تصير' : 'عبّرها'}<//></div>`;
   }
   const wait = each ? 'ننتظر منو يحمي ديناره…' : P.aimed ? line('القرار يم {to}: [to:يوگفها|توگفها] لو [to:يسكت|تسكت]؟', { to: house(P.who[0]) }) : 'أحد يوگفها؟';
@@ -189,7 +191,7 @@ function Swap() {
 function Match() {
   const P = S.t.phase, to = house(P.to), [give, setGive] = useState(null);
   if (!mineIs(P.seat)) return html`<${Waiting} id=${P.seat} c="#FF6B9A" big=${line('{p} [p:دا يخطب|دا تخطب] ورقة من {to}', { p: who(P.act.person), to })} small="وحدة ترجع إله، ووحدة للدكّة." />`;
-  const { got, drew } = P.secret, fresh = [got.uid, drew.uid], all = [...S.t.me.hand, { ...got, tag: line('من {to}', { to }) }, { ...drew, tag: 'من الدكّة' }];
+  const { got, drew } = P.secret, fresh = [got.uid, drew.uid], all = [...S.t.me.hand, { ...got, tag: line('ورقت[to:ه|ها]', { to }) }, { ...drew, tag: 'الدكّة' }];
   if (!give) return html`<${Choice} cls="four" ask=${line('يا ورقة ترجع لـ{to}؟', { to })} cards=${all} onPick=${setGive} />`;
   const rest = all.filter(c => c.uid !== give && (fresh.includes(give) || fresh.includes(c.uid)));
   return html`<${Choice} cls="four" ask="ويا ورقة للدكّة؟" small=${html`<button type="button" class="undo" onClick=${() => { play('tap'); setGive(null); }}>لا، غيّرت رأيي</button>`} cards=${rest} onPick=${uid => press('match', { give, deck: uid })} />`;
@@ -217,7 +219,7 @@ function Mine() {
   const s = mySeat(), t = S.t;
   if (!s) return html`<div class="mine watch"><span>${Y('إنت تتفرج هالطرة، وتلعب', 'إنتي تتفرجين هالطرة، وتلعبين')} بالجاية.</span></div>`;
   const chat = s.people.length > 1, seen = t.me.seen[0];
-  return html`<div class="mine">
+  return html`<div class=${`mine ${chat ? 'duo' : ''} ${s.out ? 'gone' : ''}`}>
     ${t.me.hand.map(c => html`<button type="button" key=${c.uid} class="my" style=${`--c:${CHAR[c.char].tint[0]}`} onClick=${() => { play('tap'); set({ sheet: `char:${c.char}` }); }}><${Bust} c=${c.char} /><b>${CHAR[c.char].name}</b></button>`)}
     ${s.burned.map((c, i) => html`<span key=${`b${i}`} class="my burnt" role="img" aria-label=${`انحرگت: ${CHAR[c].name}`}><${Bust} c=${c} /><i dangerouslySetInnerHTML=${raw(flame)} /></span>`)}
     ${chat ? html`<${IconBtn} n="talk" label="الهمس" cls=${`solid ${S.unread ? 'unread' : ''}`} onClick=${() => set({ sheet: 'whisper', unread: false })} />` : ''}

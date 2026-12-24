@@ -32,11 +32,12 @@ export const Minis = ({ s }) => html`<span class="minis">${Array.from({ length: 
 
 function House({ s, flip, can }) {
   const mine = s.people.includes(meId()), on = lit() === s.id, folk = s.people.length ? s.people : s.folk, two = folk.length > 1;
-  const pick = () => { play('tap'); choose(s.id); };
-  return html`<div class=${`house ${on && !can ? 'on' : ''} ${s.out ? 'out' : ''} ${mine ? 'me' : ''} ${two ? 'two' : ''} ${can ?? ''}`} style=${`--c:${colorOf(s.id)}`} data-s=${s.id} onClick=${can === 'can' ? pick : undefined}>
-    <div class="win">${s.out ? html`<${Peeper} />` : folk.map(id => html`<button type="button" key=${id} class="mug" aria-label=${can === 'can' ? `اختار ${who(id).name}` : who(id).name} onClick=${can ? undefined : () => aim(id)}>
+  // a lone neighbour can be tapped anywhere on the house: a face is a small thing on a small phone
+  const tap = can === 'can' ? () => { play('tap'); choose(s.id); } : !can && !two && !s.out ? () => aim(folk[0]) : undefined;
+  return html`<div class=${`house ${on && !can ? 'on' : ''} ${s.out ? 'out' : ''} ${mine ? 'me' : ''} ${two ? 'two' : ''} ${can ?? ''}`} style=${`--c:${colorOf(s.id)}`} data-s=${s.id} onClick=${tap}>
+    <div class="win">${s.out ? html`<${Peeper} />` : folk.map(id => html`<button type="button" key=${id} class="mug" aria-label=${can === 'can' ? `اختار ${who(id).name}` : who(id).name} onClick=${two && !can ? () => aim(id) : undefined}>
       <${Mug} id=${id} mood=${moodOf(s, id)} flip=${flip} /></button>`)}</div>
-    <b class="nm">${two ? folk.map(id => html`<bdi key=${id}>${who(id).name}</bdi>`) : html`<bdi>${house(s.id).name}</bdi>`}</b>
+    <b class="nm">${two ? folk.map(id => html`<bdi key=${id} class=${`${id === meId() ? 'myself' : ''} ${who(id).name.length > 6 ? 'lengthy' : ''}`}>${who(id).name}</bdi>`) : html`<bdi>${house(s.id).name}</bdi>`}</b>
     <span class="has"><span class="money" key=${s.coins}>${num(s.coins)}<${Coin} /></span><${Minis} s=${s} /></span>
   </div>`;
 }
@@ -52,9 +53,9 @@ function Floors({ can }) {
 }
 
 export function Street() {
-  const t = S.t, n = t.seats.length, cols = n < 4 ? n : n === 4 ? 2 : 3, may = S.pick && t.me.moves?.find(m => m.id === S.pick)?.to;
+  const t = S.t, n = t.seats.length, cols = n === 2 || n === 4 ? 2 : 3, may = S.pick && t.me.moves?.find(m => m.id === S.pick)?.to;
   const can = s => (may ? (may.includes(s.id) ? 'can' : 'cannot') : undefined);
   if (t.box !== undefined) return html`<${Floors} can=${can} />`;
-  return html`<section class=${`street c${cols}`} style=${`--k:${cols};--r:${Math.ceil(n / cols)}`} aria-label="المحلة">${t.seats.map((s, i) => html`<${House} key=${s.id} s=${s}
-    flip=${i % cols === cols - 1 || i === n - 1} can=${can(s)} />`)}</section>`;
+  return html`<section class=${`street n${n}`} aria-label="المحلة">${t.seats.map((s, i) => html`<${House} key=${s.id} s=${s}
+    flip=${i % cols === cols - 1 || i === n - 1 || (n === 3 && i === 1)} can=${can(s)} />`)}</section>`;
 }
