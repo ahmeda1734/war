@@ -20,9 +20,9 @@ export const PLAIN = [
 export const RICH = 10;
 
 export const SIDES = [
-  { id: 'cross', name: 'أعبر', line: 'تدفع دينار وتغير طرفك', cost: 1, box: true, run: (t, a) => t.turnCoat(a, a.by) },
-  { id: 'drag', name: 'أجرّك', line: 'تدفع دينارين وتغير طرف غيرك', ask: 'منو تجرّ لغير طرف؟', cost: 2, box: true, aim: () => true, run: (t, a) => t.turnCoat(a, a.to) },
+  { id: 'cross', name: 'أعبر', line: 'تغيّر طرفك بـ١', cost: 1, box: true, run: (t, a) => t.turnCoat(a, a.by) },
+  { id: 'drag', name: 'أجرّك', line: 'تنقل غيرك بـ٢', ask: 'منو تجرّ لغير طرف؟', cost: 2, box: true, aim: () => true, run: (t, a) => t.turnCoat(a, a.to) },
   // the one claim about who you are not
-  { id: 'box', name: 'خمط الصندوق', line: 'تاخذ كل اللي بيه، إذا ما عندك الشيخ', say: 'وأخمط الصندوق', char: 'shaykh', not: true, when: t => t.box > 0, run: (t, a) => t.emptyBox(a) },
+  { id: 'box', name: 'خمط الصندوق', line: 'آني مو الشيخ', say: 'وأخمط الصندوق', char: 'shaykh', not: true, when: t => t.box > 0, run: (t, a) => t.emptyBox(a) },
 ];
 export const SIDE_NAMES = ['أهل فوگ', 'أهل جوه'];

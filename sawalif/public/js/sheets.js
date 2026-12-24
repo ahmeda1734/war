@@ -79,7 +79,7 @@ function Log() {
 
 /* ---------- at the windows ---------- */
 
-const Neighbours = ({ ids, at, onPick }) => html`<div class="crowd" style=${`--k:${ids.length === 4 ? 4 : 3}`}>${ids.map(id => { const s = S.t.seats.find(x => x.id === id), folk = s.people.length ? s.people : s.folk; return html`<button type="button" key=${id} class=${`folk tile ${at === id ? 'sel' : ''}`} style=${`--c:${colorOf(id)}`} onClick=${() => { play('tap'); onPick(id); }}><span class="fc duo">${folk.map(p => html`<${Mug} key=${p} id=${p} bare level=${Math.min(1, who(p).nose)} />`)}</span><span class="nm">${folk.map(p => who(p).name).join(' و')}</span></button>`; })}</div>`;
+const Neighbours = ({ ids, at, onPick }) => html`<div class="crowd" style=${`--k:${ids.length === 4 ? 4 : 3}`}>${ids.map(id => { const s = S.t.seats.find(x => x.id === id), folk = s.people.length ? s.people : s.folk; return html`<button type="button" key=${id} class=${`folk tile ${at === id ? 'sel' : ''}`} style=${`--c:${colorOf(id)}`} onClick=${() => { play('tap'); onPick(id); }}><span class="fc duo">${folk.map(p => html`<${Mug} key=${p} id=${p} bare level=${Math.min(1, who(p).nose)} />`)}</span><span class="nm">${folk.map(p => html`<bdi key=${p}>${who(p).name}</bdi>`)}</span></button>`; })}</div>`;
 const live = () => S.t.seats.filter(s => !s.out && s.cards).map(s => s.id);
 function Spy() {
   const [to, go] = useState(null), seen = S.t.me?.seen[0], got = to && seen?.to === to && !S.t.me.peeks;
