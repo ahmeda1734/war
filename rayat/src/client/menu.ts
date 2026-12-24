@@ -11,7 +11,7 @@ import { DEEDS, keep, profile, rank, savedGame, today, type Outcome } from './st
 import { $, clock, h, img, isTouch, setText, noteButton } from './ui.ts';
 import { local } from './storage.ts';
 
-export interface Host { sfx: Sfx; solo(seed: number, seats: Seat[], daily?: string, speed?: number): void; resume(s: Save): void; online(code?: string): Promise<Net | string>; leaveRoom(): void }
+export interface Host { sfx: Sfx; solo(seed: number, seats: Seat[], daily?: string, speed?: number): void; resume(s: Save): void; online(code?: string): Promise<Net | string>; leaveRoom(): void; /** the friends' room this device was in a moment ago */ back(): string | null }
 const OWN = Object.fromEntries(FACTION_IDS.map((f) => [f, UNIT_TYPES.find((t) => UNITS[t].people === f)!])) as Record<FactionId, UnitType>;
 const MODE: Record<TeamMode, string> = { ffa: 'الكل ضد الكل', teams: 'فريقين', coop: 'كلنا ضد الآلي' };
 
@@ -23,6 +23,7 @@ export class Menu {
   setup = { foes: 1, lvl: 1 as 1 | 2 | 3, mode: 'ffa' as TeamMode, speed: 1 };
   private net: Net | null = null;
   private last = '';
+  private note = '';
   constructor(private g: Host) { try { Object.assign(this.setup, JSON.parse(local.getItem('rayat.setup') ?? '{}')); } catch { /* first visit */ } }
   hide() { this.root.classList.add('hide'); this.root.replaceChildren(); this.last = ''; }
   private page(cls: string, ...kids: Parameters<typeof h>[3][]) { this.root.className = `menu ${cls}`; this.root.replaceChildren(...(kids.filter(Boolean) as Node[])); this.root.scrollTop = 0; }
@@ -31,9 +32,10 @@ export class Menu {
 
   // ------------------------------------------------------------------ title
   title() {
-    this.net = null; const r = rank(profile.xp), s = savedGame(SIM_VERSION), t = today(), done = profile.daily === t;
+    this.net = null; const r = rank(profile.xp), s = savedGame(SIM_VERSION), t = today(), done = profile.daily === t, room = SOLO ? null : this.g.back();
     this.page('title', noteButton('float wood', this.g.sfx), h('div', 'logo', null, h('h1', '', null, 'رايات'), h('p', '', null, 'ابنِ مملكتك، وارفع رايتك')),
       h('div', 'stack', null,
+        room ? h('button', 'big wood glow', { onclick: this.tap(() => this.friends(room, '', true)) }, img(icon('i/shields', 1)), h('span', '', null, 'ارجع لأصدقائك', h('small', '', null, 'مكانك محفوظ بغرفة ', h('span', 'ltr', null, room)))) : null,
         s ? h('button', 'big wood glow', { onclick: this.tap(() => this.g.resume(s)) }, img(icon('i/scroll')), h('span', '', null, 'كمّل معركتك', h('small', '', null, `الدقيقة ${clock(s.tick)} ضد ${s.seats.length - 1}`))) : null,
         h('button', 'big wood', { onclick: this.tap(() => this.solo()) }, img(icon('i/sword')), h('span', '', null, 'العب وحدك', h('small', '', null, 'ضد الكمبيوتر، من سهل لحد صعب'))),
         SOLO ? null : h('button', 'big wood', { onclick: this.tap(() => this.friends()) }, img(icon('i/shields', 1)), h('span', '', null, 'العب ويا أصدقاءك', h('small', '', null, 'دز رابط واحد، لحد 8 لاعبين'))),
@@ -52,7 +54,7 @@ export class Menu {
     const o = this.setup, re = () => { local.setItem('rayat.setup', JSON.stringify(o)); const y = this.root.querySelector('.scroll')?.scrollTop ?? 0; this.solo(); this.root.querySelector('.scroll')!.scrollTop = y; };
     if (o.foes === 1) o.mode = 'ffa';
     this.page('form', h('div', 'panel parch', null, h('header', '', null, this.back(() => this.title()), h('h2', '', null, 'العب وحدك')), h('div', 'scroll', null,
-      h('label', '', null, 'قوة الخصم'), this.seg([[1, 'سهل'], [2, 'متوسط'], [3, 'صعب']], o.lvl, (v) => { o.lvl = v as 1; re(); }), h('p', 'dim', null, ['', 'هجومه متأخر، زين حتى تتعلم', 'يهجم من الدقيقة 6 تقريباً ويسيطر على المنارات', 'سريع وما يرحم. يبني أسوار ويجيب حصار'][o.lvl]!),
+      h('label', '', null, 'قوة الخصم'), this.seg([[1, 'سهل'], [2, 'متوسط'], [3, 'صعب']], o.lvl, (v) => { o.lvl = v as 1; re(); }), h('p', 'dim', null, ['', 'أول هجوم من الدقيقة 12، زين حتى تتعلم', 'يهجم من الدقيقة 10 تقريباً، كل مرة قبيلة وحدة', 'يهجم من الدقيقة 6 وما يرحم، ويمكن قبيلتين سوه'][o.lvl]!),
       h('label', '', null, 'عدد الخصوم'), this.seg([1, 2, 3, 5, 7].map((n) => [n, String(n)] as [number, string]), o.foes, (v) => { o.foes = v; re(); }),
       o.foes > 1 ? [h('label', '', null, 'النظام'), this.seg([['ffa', 'الكل ضد الكل'], ['teams', 'فريقين'], ['coop', 'أنا ضدهم كلهم']] as [TeamMode, string][], o.mode, (v) => { o.mode = v; re(); })] : null,
       h('label', '', null, 'السرعة'), this.seg([[1, 'عادية'], [1.5, 'سريعة']], o.speed, (v) => { o.speed = v; re(); }),
@@ -72,20 +74,24 @@ export class Menu {
   }
 
   // ------------------------------------------------------------------ friends
-  friends(code = '', err = '') {
+  /** `now`: straight in, without waiting for a tap */
+  friends(code = '', err = '', now = false) {
     const inp = h('input', 'code', { value: code, maxlength: 5, placeholder: 'ABCDE', autocapitalize: 'characters', autocomplete: 'off', dir: 'ltr', enterkeyhint: 'go' }), msg = h('p', 'err', null, err);
     const run = async (c?: string) => { const b = this.root.querySelectorAll<HTMLButtonElement>('button'); b.forEach((q) => { q.disabled = true; }); setText(msg, 'جاي نتصل...'); msg.className = 'dim'; const r = await this.g.online(c); if (typeof r === 'string') { b.forEach((q) => { q.disabled = false; }); msg.className = 'err'; setText(msg, r); this.g.sfx.play('no'); } else this.room(r); };
     this.page('form', h('div', 'panel parch small', null, h('header', '', null, this.back(() => this.title()), h('h2', '', null, code ? 'أصدقاءك ينتظروك' : 'العب ويا أصدقاءك')), h('div', 'scroll', null, h('label', '', null, 'اسمك'), this.name(), msg,
       code ? null : h('button', 'go in', { onclick: () => { this.g.sfx.play('tap'); void run(); } }, 'سوّي غرفة جديدة'), h('label', '', null, code ? 'رمز الغرفة' : 'أو ادخل برمز غرفة'), h('div', 'row', null, inp, h('button', 'go in', { onclick: () => { this.g.sfx.play('tap'); if (inp.value.trim().length === 5) void run(inp.value.trim()); else setText(msg, 'الرمز 5 حروف'); } }, 'ادخل')))));
+    if (now) void run(code);
   }
-  room(n: Net) { this.net = n; n.onLobby = (l) => { if (this.net === n && !l.started) this.lobby(l); }; if (n.lobby && !n.lobby.started) this.lobby(n.lobby); }
+  room(n: Net, note = '') { this.net = n; this.note = note; n.onLobby = (l) => { if (this.net === n && !l.started) this.lobby(l); }; if (n.lobby && !n.lobby.started) this.lobby(n.lobby); }
+  /** what the room's screen says about the line to the server */
+  link(s: string) { const e = this.root.querySelector('.line'); if (e) { setText(e, s || this.note); e.classList.toggle('hide', !s && !this.note); } }
   private lobby(l: Lobby) {
     const n = this.net!, boss = l.you === l.host, me = l.seats[l.you], url = `${location.origin}${location.pathname}?r=${l.code}`, y = this.root.querySelector('.scroll')?.scrollTop ?? 0, first = this.last !== 'lobby';
     if ((document.activeElement as HTMLElement | null)?.classList.contains('name') && !first) { this.seatsList(l, boss); return; }
     this.last = 'lobby';
     const share = async () => { this.g.sfx.play('tap'); try { if (navigator.share && isTouch) { await navigator.share({ title: 'رايات', text: 'تعال نلعب رايات', url }); return; } await navigator.clipboard.writeText(url); setText(cp, 'انسخ الرابط ✓'); setTimeout(() => setText(cp, 'دز الرابط'), 1600); } catch { const i = this.root.querySelector<HTMLInputElement>('.url'); i?.select(); } };
     const cp = h('button', 'go in', { onclick: () => void share() }, 'دز الرابط'), teams = new Set(l.seats.map((s) => s.team)).size, wait = l.seats.filter((s, i) => !s.ai && !s.ready && i !== l.host).length;
-    this.page('form', h('div', 'panel parch', null, h('header', '', null, this.back(() => { this.g.leaveRoom(); this.title(); }), h('h2', '', null, 'غرفة ', h('span', 'ltr', null, l.code)), h('span', 'count', null, `${l.seats.length}/8`)), h('div', 'scroll', null,
+    this.page('form', h('div', 'panel parch', null, h('header', '', null, this.back(() => { this.g.leaveRoom(); this.title(); }), h('h2', '', null, 'غرفة ', h('span', 'ltr', null, l.code)), h('span', 'count', null, `${l.seats.length}/8`)), h('p', `err line ${this.note ? '' : 'hide'}`, null, this.note), h('div', 'scroll', null,
       h('div', 'row share', null, h('input', 'url', { readonly: true, dir: 'ltr', value: url, onclick: (e: Event) => (e.target as HTMLInputElement).select() }), cp),
       h('div', 'seats', { id: 'seats' }),
       boss ? h('div', 'row bots', null, h('button', '', { disabled: l.seats.length >= 8, onclick: this.tap(() => n.tell({ m: 'bot', op: 'add' })) }, '+ لاعب آلي')) : null,

@@ -55,9 +55,10 @@ export class Sfx {
   readonly music = new Music();
   vol = S;
   constructor() {
-    const wake = () => { this.start(); if (this.c && this.c.state !== 'running') void this.c.resume(); };
+    // a phone may refuse to sleep or wake the sound; the game goes on without it
+    const wake = () => { this.start(); if (this.c && this.c.state !== 'running') this.c.resume().catch(() => {}); };
     for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
-    document.addEventListener('visibilitychange', () => { if (!this.c) return; if (document.hidden) void this.c.suspend(); else void this.c.resume(); });
+    document.addEventListener('visibilitychange', () => { if (!this.c) return; (document.hidden ? this.c.suspend() : this.c.resume()).catch(() => {}); });
   }
   private start() {
     if (this.c) return;

@@ -29,7 +29,7 @@ export interface Shot { x: number; y: number; tx: number; ty: number; tg: number
 export interface UStat { hp: number; atk: number; range: number; rate: number; armor: number; pierce: number; speed: number; sight: number; cost: Cost; time: number }
 export interface Player extends Seat {
   id: number; res: [number, number, number, number]; age: number; pop: number; cap: number; mods: Mods; techs: TechId[]; decrees: DecreeId[]; pend: DecreeId[][];
-  alive: boolean; stat: Record<UnitType, UStat>; acc: [number, number, number, number]; brain: Brain | null; attacked: number; ax: number; ay: number; rate: [number, number, number, number]; gained: [number, number, number, number];
+  alive: boolean; stat: Record<UnitType, UStat>; acc: [number, number, number, number]; brain: Brain | null; /** second of the last computer raid on him */ raided: number; attacked: number; ax: number; ay: number; rate: [number, number, number, number]; gained: [number, number, number, number];
   score: { gathered: number; kills: number; lost: number; razed: number; trained: number; beacons: number }; curve: number[];
 }
 export type Command =
@@ -51,7 +51,8 @@ export type Command =
   | { k: 'mk'; b: number; r: Res; y: 0 | 1 }
   | { k: 'gg' }
   /** server only: a bot of level `l` holds the seat, 0 gives it back */
-  | { k: 'sb'; l: 0 | 1 | 2 | 3 };
+  /** a computer takes the seat, or (0) gives it back. `g`: it only looks after it */
+  | { k: 'sb'; l: 0 | 1 | 2 | 3; g?: 1 };
 export type SimEvent = { e: string; x: number; y: number; o: number; t?: string; n?: number; id?: number };
 
 const DIAG = 0.41421;
@@ -95,8 +96,11 @@ export class Sim {
   holdTeam = -1; holdTicks = 0;
   /** tiles whose node ran out this tick, for the renderer */
   cleared: number[] = [];
-  private nextId = 1;
-  private queue: Unit[] = [];
+  nextId = 1;
+  /** units waiting for a path, in turn */
+  queue: Unit[] = [];
+  /** what every node held at the start */
+  full: Int16Array;
   private gw: number;
   private head: Int32Array;
   private nextU: Int32Array = new Int32Array(256);
@@ -108,6 +112,7 @@ export class Sim {
     this.rng = new Rng(cfg.seed ^ 0x77);
     this.map = generateMap(cfg.seed, cfg.seats.length);
     const n = (this.n = this.map.n);
+    this.full = this.map.resAmt.slice();
     this.block = new Uint8Array(n * n);
     this.bld = new Int32Array(n * n);
     for (let i = 0; i < n * n; i++) if (this.map.terrain[i] === T_WATER || this.map.resType[i]) this.block[i] = 1;
@@ -121,7 +126,7 @@ export class Sim {
       const f = FACTIONS[s.faction];
       const p: Player = {
         ...s, id: i, res: [START_RES[0], START_RES[1], START_RES[2], START_RES[3]], age: 1, pop: 0, cap: 0, mods: {}, techs: [], decrees: [], pend: [], alive: true,
-        stat: {} as Record<UnitType, UStat>, acc: [0, 0, 0, 0], brain: s.ai ? newBrain(s.ai) : null, attacked: -9999, ax: 0, ay: 0, rate: [0, 0, 0, 0], gained: [0, 0, 0, 0],
+        stat: {} as Record<UnitType, UStat>, acc: [0, 0, 0, 0], brain: s.ai ? newBrain(s.ai) : null, raided: -9999, attacked: -9999, ax: 0, ay: 0, rate: [0, 0, 0, 0], gained: [0, 0, 0, 0],
         score: { gathered: 0, kills: 0, lost: 0, razed: 0, trained: 0, beacons: 0 }, curve: [],
       };
       this.players.push(p);
@@ -419,7 +424,7 @@ export class Sim {
         break;
       }
       case 'gg': this.defeat(p); break;
-      case 'sb': p.brain = c.l === 1 || c.l === 2 || c.l === 3 ? newBrain(c.l) : null; break;
+      case 'sb': p.brain = c.l === 1 || c.l === 2 || c.l === 3 ? newBrain(c.l, !!c.g) : null; break;
     }
   }
   qCost(p: Player, q: QItem): Cost { return q.k === 'u' ? p.stat[q.id].cost : q.k === 't' ? TECHS[q.id].cost : this.ageCost(p, q.id); }

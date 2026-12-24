@@ -6,16 +6,22 @@ import type { Command, Seat } from '../sim/sim.ts';
 export const ROOM = 'war';
 export const TURN_MS = 100;
 /** Raise it whenever the simulation changes: old saves and open tabs must not mix with new code. */
-export const SIM_VERSION = 5;
+export const SIM_VERSION = 6;
 export const COLORS = ['#2f63c0', '#b8322c', '#dba520', '#2f8f5b', '#7f4fb0', '#d86f22', '#c9588f', '#2b9aa6'];
 
 export interface LobbySeat { name: string; team: number; faction: FactionId; color: number; ai: 0 | 1 | 2 | 3; ready: boolean; on: boolean }
 export type TeamMode = 'ffa' | 'teams' | 'coop';
 export interface Lobby { code: string; seats: LobbySeat[]; host: number; you: number; mode: TeamMode; started: boolean; speed: number }
 
+/** Close codes of our own. Everything else means the line broke, and the browser comes back by itself. */
+export const KICKED = 4101, MOVED = 4102;
+/** What a browser says when it joins. `old`: the key this device had in this room, from a window that is closed. `have`: seed of the battle it holds and the turn it needs next. */
+export interface Hello { v: number; name: string; faction: string; key: string; page: string; old?: string; have?: [number, number] }
+
 /** one turn: its number and the orders inside, or only the number when nobody did anything */
 export type Turn = [number] | [number, [number, Command][]];
-export interface Go { seed: number; seats: Seat[]; you: number; turn: number; log: Turn[]; speed: number; paused: boolean }
+/** `log` lists the turns with orders from `from` up to `turn`; whoever asked with a battle in hand has the earlier ones. `redo`: throw that battle away, it went wrong. */
+export interface Go { seed: number; seats: Seat[]; you: number; turn: number; from: number; log: Turn[]; speed: number; paused: boolean; redo?: boolean }
 
 export type ToServer =
   | { m: 'me'; name?: string; faction?: FactionId; color?: number; team?: number; ready?: boolean }

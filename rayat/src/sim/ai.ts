@@ -8,6 +8,7 @@ export interface Brain {
   wave: number; // soldiers wanted before the next attack
   attacking: boolean;
   target: number;
+  victim: number; // whose land the army is in
   nextOrder: number;
   nextBuild: number;
   taste: number; // -1 until rolled: which army this opponent likes
@@ -16,16 +17,17 @@ export interface Brain {
   walled: number;
   rest: number; // no attack before this second
   lost: number; // ticks spent beaten, before giving up
+  guard: boolean; // looks after an absent player: builds and defends, attacks nobody, leaves the decrees to him
 }
-export function newBrain(lvl: 1 | 2 | 3): Brain {
-  return { lvl, wave: lvl === 1 ? 5 : lvl === 2 ? 11 : 14, attacking: false, target: 0, nextOrder: 0, nextBuild: 0, taste: -1, scout: 0, raids: 0, walled: 0, rest: 0, lost: 0 };
+export function newBrain(lvl: 1 | 2 | 3, guard = false): Brain {
+  return { lvl, wave: lvl === 1 ? 5 : lvl === 2 ? 11 : 14, attacking: false, target: 0, victim: -1, nextOrder: 0, nextBuild: 0, taste: -1, scout: 0, raids: 0, walled: guard ? 1 : 0, rest: 0, lost: 0, guard };
 }
 
-/** first: second of the first attack, pause: rest between attacks, beacon: when beacons start to matter, gather: percent of what a load is worth */
+/** first: second of the first attack, pause: rest between attacks, gang: tribes that may be at one player's gate together, breath: seconds of peace he gets before the next one sets out, beacon: when beacons start to matter, gather: percent of what a load is worth */
 export const LV = {
-  1: { workers: 18, army: 14, farms: 7, first: 720, pause: 180, beacon: 600, gather: 55, prod: 1, ageWorkers: [0, 15, 18, 99] },
-  2: { workers: 32, army: 36, farms: 14, first: 600, pause: 110, beacon: 360, gather: 75, prod: 2, ageWorkers: [0, 15, 23, 32] },
-  3: { workers: 50, army: 70, farms: 20, first: 330, pause: 30, beacon: 150, gather: 100, prod: 3, ageWorkers: [0, 15, 25, 36] },
+  1: { workers: 18, army: 14, farms: 7, first: 720, pause: 180, gang: 1, breath: 75, beacon: 600, gather: 55, prod: 1, ageWorkers: [0, 15, 18, 99] },
+  2: { workers: 32, army: 36, farms: 14, first: 600, pause: 110, gang: 1, breath: 45, beacon: 360, gather: 75, prod: 2, ageWorkers: [0, 15, 23, 32] },
+  3: { workers: 50, army: 70, farms: 20, first: 330, pause: 30, gang: 2, breath: 15, beacon: 150, gather: 100, prod: 3, ageWorkers: [0, 15, 25, 36] },
 } as const;
 
 /** 0 infantry, 1 archers, 2 riders */
@@ -39,7 +41,7 @@ export function aiThink(sim: Sim, p: Player) {
   for (const u of sim.units) if (u.o === pid && !u.dead) (u.t === 'worker' ? work : army).push(u);
   for (const b of sim.buildings) if (b.o === pid && !b.dead) blds.push(b);
   const hall = blds.find((b) => b.t === 'hall' && b.done) ?? blds.find((b) => b.t === 'castle');
-  if (!hall) return;
+  if (!hall) { br.attacking = false; return; }
   const hx = hall.x + 2, hy = hall.y + 2;
   const cnt = (t: BuildingType, done = false) => { let c = 0; for (const b of blds) if (b.t === t && (!done || b.done)) c++; return c; };
   const go = (c: Parameters<Sim['command']>[1]) => sim.command(pid, c);
@@ -53,7 +55,7 @@ export function aiThink(sim: Sim, p: Player) {
     if (br.lost > 900) { go({ k: 'gg' }); return; }
   }
 
-  if (p.pend.length) {
+  if (p.pend.length && !br.guard) {
     // prefer decrees that suit the army
     const set = p.pend[0]!;
     let bi = 0, bs = -1;
@@ -110,7 +112,7 @@ export function aiThink(sim: Sim, p: Player) {
     return false;
   };
   for (const u of idle.slice(0, 4)) send(u);
-  if (!idle.length && sim.tick % 40 < 8 && W > 8) {
+  if (!idle.length && sim.tick % 40 < 8 && W > 8 && !br.guard) {
     const r = need();
     let over = -1, od = 1.5;
     for (let q = 0; q < 4; q++) { const d = by[q]! - want[q]! * W; if (d > od) { od = d; over = q; } }
@@ -225,7 +227,7 @@ export function aiThink(sim: Sim, p: Player) {
       go({ k: 'tr', b: b.id, t: pick });
     }
   }
-  if (sim.tick % 80 < 8) for (const b of blds) if (TRAINS[b.t] && b.t !== 'hall' && b.done) { const m = towardsCentre(sim, hx, hy, 9); b.rx = m.x; b.ry = m.y; b.rt = -1; }
+  if (sim.tick % 80 < 8 && !br.guard) for (const b of blds) if (TRAINS[b.t] && b.t !== 'hall' && b.done) { const m = towardsCentre(sim, hx, hy, 9); b.rx = m.x; b.ry = m.y; b.rt = -1; }
 
   if (sim.tick < br.nextOrder) return;
   br.nextOrder = sim.tick + 24;
@@ -238,7 +240,7 @@ export function aiThink(sim: Sim, p: Player) {
   }
   // the first rider scouts chests and beacons
   const sc = army.find((u) => u.id === br.scout) ?? army.find((u) => u.t === 'rider');
-  if (sc && !br.attacking) {
+  if (sc && !br.attacking && !br.guard) {
     br.scout = sc.id;
     if (sc.st === S.Idle) {
       let tx = -1, ty = -1, bd = 1e9;
@@ -247,7 +249,7 @@ export function aiThink(sim: Sim, p: Player) {
     }
   }
   const main = army.filter((u) => u !== sc || br.attacking);
-  if (!br.attacking && sec > L.beacon && main.length >= 4) {
+  if (!br.attacking && !br.guard && sec > L.beacon && main.length >= 4) {
     // take the nearest beacon that is not ours
     let bb: Building | null = null, bd = 1e9;
     for (const b of sim.buildings) if (b.t === 'beacon' && !(b.wk && sim.players[b.wk - 1]!.team === p.team)) { const d = dist2(b.x, b.y, hx, hy); if (d < bd) { bd = d; bb = b; } }
@@ -256,19 +258,24 @@ export function aiThink(sim: Sim, p: Player) {
       if (party.length >= 3 && !main.some((u) => u.st === S.AMove && dist2(u.tx, u.ty, bb!.x, bb!.y) < 40)) go({ k: 'mv', u: party.map((u) => u.id), x: bb.x + 1, y: bb.y + 3, a: 1 });
     }
   }
-  if (!br.attacking && sec > L.first && sec > br.rest && main.length >= br.wave) {
-    const t = pickTarget(sim, p, hx, hy);
-    if (t) { br.attacking = true; br.target = t.id; br.raids++; }
+  // tribes take turns instead of all standing at one gate: whoever finds it taken goes for somebody else, or waits
+  const open = (q: Player): boolean => { let n = 0; for (const o of sim.players) if (o !== p && o.alive && o.brain?.attacking && o.brain.victim === q.id) n++; return n < L.gang && (n > 0 || sec > q.raided + L.breath); };
+  if (!br.attacking && !br.guard && sec > L.first && sec > br.rest && main.length >= br.wave) {
+    const t = pickTarget(sim, p, hx, hy, open);
+    if (t) { br.attacking = true; br.target = t.id; br.victim = t.o; br.raids++; }
   }
   if (br.attacking) {
     if (main.length < Math.max(3, br.wave * 0.3)) {
-      br.attacking = false; br.rest = sec + L.pause; br.wave = Math.min(L.army - 4, br.wave + (br.lvl === 1 ? 2 : br.lvl * 3));
+      // the more tribes share a victim, the longer until it is this one's turn again
+      let mates = 0, foes = 0; for (const q of sim.players) if (q.alive) { if (q.team !== p.team) foes++; else if (q.brain && !q.brain.guard) mates++; }
+      br.attacking = false; br.rest = sec + L.pause * Math.max(1, mates / Math.max(1, foes)); br.wave = Math.min(L.army - 4, br.wave + (br.lvl === 1 ? 2 : br.lvl * 3));
       const m = towardsCentre(sim, hx, hy, 8);
       go({ k: 'mv', u: main.map((u) => u.id), x: m.x, y: m.y });
       return;
     }
     let t = sim.ents.get(br.target);
-    if (!t || t.k !== 1) { const q = pickTarget(sim, p, main[0]!.x, main[0]!.y); if (!q) { br.attacking = false; return; } br.target = q.id; t = q; }
+    if (!t || t.k !== 1) { const { x, y } = main[0]!, q = pickTarget(sim, p, x, y, (o) => o.id === br.victim) ?? pickTarget(sim, p, x, y, open); if (!q) { br.attacking = false; return; } br.target = q.id; br.victim = q.o; t = q; }
+    sim.players[br.victim]!.raided = sec;
     const ids = main.filter((u) => u.st === S.Idle || (u.st === S.AMove && (sim.tick + u.id) % 120 < 24)).map((u) => u.id);
     if (ids.length) go({ k: 'mv', u: ids, x: t.x + (t as Building).w / 2, y: t.y + (t as Building).w + 0.7, a: 1 });
   } else if (free.length > 3 && sim.tick % 240 < 24) {
@@ -300,10 +307,11 @@ function bulwark(sim: Sim, p: Player, hx: number, hy: number, work: Unit[], go: 
   }
   return false;
 }
-function pickTarget(sim: Sim, p: Player, x: number, y: number): Building | null {
+function pickTarget(sim: Sim, p: Player, x: number, y: number, ok: (q: Player) => boolean): Building | null {
+  const free = sim.players.map((q) => q.team !== p.team && ok(q));
   let best: Building | null = null, bs = 1e9;
   for (const b of sim.buildings) {
-    if (b.o < 0 || b.dead || sim.players[b.o]!.team === p.team || b.t === 'farm' || BUILDINGS[b.t].wall) continue;
+    if (b.o < 0 || b.dead || !free[b.o] || b.t === 'farm' || BUILDINGS[b.t].wall) continue;
     const s = Math.sqrt(dist2(b.x, b.y, x, y)) + (b.t === 'hall' ? -8 : b.t === 'castle' ? 6 : b.t === 'house' ? 4 : 0);
     if (s < bs) { bs = s; best = b; }
   }

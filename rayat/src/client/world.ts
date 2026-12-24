@@ -39,6 +39,8 @@ export class World extends Phaser.Scene {
   onFrame: (dt: number) => void = () => {};
   onReady: () => void = () => {};
   onProgress: (v: number) => void = () => {};
+  /** missed turns are played out of sight: how many are left */
+  onSkip: (left: number) => void = () => {};
   shake = 0;
   heat = 0;
   private id = 0;
@@ -107,7 +109,7 @@ export class World extends Phaser.Scene {
     this.uv.clear(); this.bv.clear(); this.live.clear(); this.halos.clear(); this.shotImg.clear(); this.chestImg.clear(); this.cells.clear(); this.byTile.clear(); this.flagImg = null;
     this.ghosts = []; this.marks = []; this.corpses = []; this.floats = []; this.pings = []; this.range = '';
     for (const f of this.fixed) f.destroy(); this.fixed = []; for (const e of Object.values(this.em)) e.killAll();
-    this.under.clear(); this.over.clear(); this.plan.clear(); this.ground?.destroy(); this.ground = null; this.match = null; this.play = null; this.goal = null;
+    this.cameras.main.visible = true; this.under.clear(); this.over.clear(); this.plan.clear(); this.ground?.destroy(); this.ground = null; this.match = null; this.play = null; this.goal = null;
   }
   private take(): Img { const i = this.pool.pop() ?? this.add.image(0, 0, 'soft'); return i.setVisible(true).setActive(true); }
   private give(i: Img) { i.setVisible(false).setActive(false).clearTint().setAlpha(1).setScale(1).setRotation(0).setFlipX(false).setTintMode(Phaser.TintModes.MULTIPLY); if (i.isCropped) i.setCrop(); this.pool.push(i); }
@@ -181,10 +183,16 @@ export class World extends Phaser.Scene {
   hearing(x: number, y: number): [number, number] { const dx = (wx(x, y) - this.cx) * this.zoom, dy = (wy(x, y) - this.cy) * this.zoom, d = Math.hypot(dx / (this.cssW * 0.6), dy / (this.cssH * 0.6)); return [Math.max(0, Math.min(1, 1.35 - d)) * Math.min(1, 0.45 + this.zoom * 0.55), dx / this.cssW]; }
 
   // ------------------------------------------------------------------ frame
-  override update(_t: number, dt: number) {
+  private errors = 0;
+  /** An error that gets out of here ends the frame loop for good, so none does. True when every frame of the last seconds failed. */
+  get broken() { return this.errors > 200; }
+  override update(_t: number, dt: number) { try { this.draw(dt); this.errors = 0; } catch (e) { if (!this.errors++) console.error(e); } }
+  private draw(dt: number) {
     const m = this.match; if (!m) { this.onFrame(dt); return; }
     m.update(dt);
     if (this.match !== m) return;
+    if (m.skipping) { this.cameras.main.visible = false; this.onSkip(m.inbox.length); return; }
+    if (m.unseen) { m.unseen = 0; this.cameras.main.visible = true; this.resync(); this.onSkip(0); if (this.match !== m) return; }
     const now = this.time.now, sim = m.sim;
     if (this.goal) { const k = 1 - Math.exp(-dt / 90); this.cx += (this.goal.x - this.cx) * k; this.cy += (this.goal.y - this.cy) * k; if (Math.abs(this.goal.x - this.cx) + Math.abs(this.goal.y - this.cy) < 1) this.goal = null; }
     if (now > this.fogAt) { this.fogAt = now + 160; this.refreshFog(false); }
@@ -200,7 +208,7 @@ export class World extends Phaser.Scene {
     this.onFrame(dt);
   }
   refreshFog(hard: boolean) { const m = this.match; if (!m) return; this.fog.update(m.sim, m.me >= 0 ? m.sim.players[m.me]!.team : -1); if (hard) this.fog.blend(1e6); }
-  /** after old turns were replayed at once */
+  /** after turns were played out of sight */
   resync() { for (const i of [...this.byTile.keys()]) if (!this.match!.sim.map.resType[i]) this.fell(i); this.refreshFog(true); }
 
   private drawUnits(sim: Sim, v: Rect, now: number, dt: number) {

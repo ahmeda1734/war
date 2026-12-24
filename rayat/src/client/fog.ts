@@ -27,6 +27,9 @@ export class Fog {
     const k = Math.min(1, dt / 220);
     for (let i = 0; i < this.shown.length; i++) { const t = this.vis[i] ? 0 : this.seen[i] ? 0.5 : 1, s = this.shown[i]!; const v = Math.abs(t - s) < 0.01 ? t : s + (t - s) * k; this.shown[i] = v; this.px[i * 4] = v * 255; }
   }
+  /** what was explored, one bit a tile, as short text */
+  memory(): string { const b = new Uint8Array(Math.ceil(this.seen.length / 8)); this.seen.forEach((v, i) => { if (v) b[i >> 3]! |= 1 << (i & 7); }); return btoa(String.fromCharCode(...b)); }
+  recall(s?: string) { try { const b = atob(s ?? ''); if (b.length === Math.ceil(this.seen.length / 8)) for (let i = 0; i < this.seen.length; i++) if (b.charCodeAt(i >> 3) & (1 << (i & 7))) this.seen[i] = 1; } catch { /* damaged */ } }
   sees(x: number, y: number): boolean { const n = this.n, i = Math.floor(y) * n + Math.floor(x); return this.vis[i] === 1; }
   knows(x: number, y: number): boolean { const n = this.n, i = Math.floor(y) * n + Math.floor(x); return this.seen[i] === 1; }
 }

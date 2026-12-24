@@ -41,11 +41,12 @@ export class Music {
 
   private load(id: Piece): Promise<AudioBuffer | null> {
     let p = this.bufs.get(id); if (p) return p;
-    p = (async () => {
+    const late = new Promise<never>((_, no) => { setTimeout(() => no(new Error('late')), 25000); }); // a page that slept in the middle may never get an answer
+    p = Promise.race([late, (async () => {
       const r = await fetch(`${base()}music/${id}.mp3?v=${score[id].v}`); if (!r.ok) throw new Error(String(r.status)); const d = await r.arrayBuffer();
       // 32 kHz keeps everything the pieces hold and saves a phone a third of the memory
       try { return await new OfflineAudioContext(2, 1, 32000).decodeAudioData(d.slice(0)); } catch { return await this.c!.decodeAudioData(d); }
-    })().catch(() => { setTimeout(() => this.bufs.delete(id), 15000); return null; });
+    })()]).catch(() => { setTimeout(() => this.bufs.delete(id), 15000); return null; });
     this.bufs.set(id, p); return p;
   }
   private start(id: Piece, b: AudioBuffer, at: number, fade: number): Voice {

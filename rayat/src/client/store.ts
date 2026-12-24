@@ -33,5 +33,5 @@ export function reward(sim: Sim, me: number, o: { online: boolean; humans: numbe
 }
 
 export const saveGame = (s: Save | null) => { try { if (s) local.setItem('rayat.save', JSON.stringify(s)); else local.removeItem('rayat.save'); } catch { /* full */ } };
-export function savedGame(v: number): Save | null { try { const s = JSON.parse(local.getItem('rayat.save') ?? 'null') as Save | null; return s && s.v === v && s.tick > 300 ? s : null; } catch { return null; } }
+export function savedGame(v: number, from = 300): Save | null { try { const s = JSON.parse(local.getItem('rayat.save') ?? 'null') as Save | null; return s && s.v === v && s.snap && s.tick >= from ? s : null; } catch { return null; } }
 export const today = (): string => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
