@@ -35,7 +35,7 @@ function House({ s, flip, can }) {
   // a lone neighbour can be tapped anywhere on the house: a face is a small thing on a small phone
   const tap = can === 'can' ? () => { play('tap'); choose(s.id); } : !can && !two && !s.out ? () => aim(folk[0]) : undefined;
   return html`<div class=${`house ${on && !can ? 'on' : ''} ${s.out ? 'out' : ''} ${mine ? 'me' : ''} ${two ? 'two' : ''} ${can ?? ''}`} style=${`--c:${colorOf(s.id)}`} data-s=${s.id} onClick=${tap}>
-    <div class="win">${s.out ? html`<${Peeper} />` : folk.map(id => html`<button type="button" key=${id} class="mug" aria-label=${can === 'can' ? `اختار ${who(id).name}` : who(id).name} onClick=${two && !can ? () => aim(id) : undefined}>
+    <div class="win">${s.out ? folk.map(id => html`<${Peeper} key=${id} />`) : folk.map(id => html`<button type="button" key=${id} class="mug" aria-label=${can === 'can' ? `اختار ${who(id).name}` : who(id).name} onClick=${two && !can ? () => aim(id) : undefined}>
       <${Mug} id=${id} mood=${moodOf(s, id)} flip=${flip} /></button>`)}</div>
     <b class="nm">${two ? folk.map(id => html`<bdi key=${id} class=${`${id === meId() ? 'myself' : ''} ${who(id).name.length > 6 ? 'lengthy' : ''}`}>${who(id).name}</bdi>`) : html`<bdi>${house(s.id).name}</bdi>`}</b>
     <span class="has"><span class="money" key=${s.coins}>${num(s.coins)}<${Coin} /></span><${Minis} s=${s} /></span>

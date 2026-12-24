@@ -20,11 +20,11 @@ async function draw(name, w, h, make, scale = 1) {
   await page.close();
 }
 
-/** The liar himself, with a nose that nearly leaves the picture. */
+/** The liar himself. The whole nose has to fit, up to its red tip: cut off, it reads as a branch. */
 async function icon() {
   const base = document.querySelector('script[type=module]').src.replace(/js\/main\.js.*/, '');
   const { head } = await import(`${base}art/logo.js`);
-  document.body.innerHTML = `<div style="position:fixed;inset:0;background:#FFD93D;overflow:hidden"><div style="position:absolute;width:86%;left:18%;top:15%">${head('smug', 5)}</div></div>`;
+  document.body.innerHTML = `<div style="position:fixed;inset:0;background:#FFD93D;overflow:hidden"><div style="position:absolute;width:78%;left:30%;bottom:-5%">${head('smug', 4)}</div></div>`;
 }
 
 /** Whoever gets the link sees the sign, and what this street does to liars. */

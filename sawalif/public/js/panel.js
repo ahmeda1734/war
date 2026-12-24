@@ -7,7 +7,7 @@ import { choose, press } from './net.js';
 import { play } from './sfx.js';
 import { G, S, Y, colorOf, elapsed, house, meId, mySeat, seatOf, set, toast, who } from './store.js';
 import { Throws } from './throw.js';
-import { Btn, Bust, Card, Coin, Icon, IconBtn, Mug, early, html, raw, useEvery, useMemo, useState } from './ui.js';
+import { Btn, Bust, Card, Coin, Fit, Icon, IconBtn, Mug, early, html, raw, useEvery, useMemo, useState } from './ui.js';
 import { flame, icon } from '../art/moves.js';
 
 const has = c => S.t.me?.hand.some(x => x.char === c);
@@ -18,7 +18,7 @@ const bent = (s, id = meId()) => line(s.replace(/\[(?!\w+:)([^|\]]*)\|/g, '[me:$
 
 /** A coloured sweet with a picture on one side and big words on the other. */
 const Scene = ({ c = '#F7EBD5', head, big, small, art, cls = '', more }) => html`<div class=${`scene ${cls}`} style=${`--c:${c}`}>
-  <div class="tx">${head && html`<span class="by">${head}</span>`}<b class="say">${big}</b>${small && html`<p>${small}</p>`}</div>
+  <${Fit}>${head && html`<span class="by">${head}</span>`}<b class="say">${big}</b>${small && html`<p>${small}</p>`}<//>
   ${art && html`<div class="art">${art}</div>`}${more}</div>`;
 const By = ({ id, says }) => html`<${Mug} id=${id} bare flip /><span><bdi>${who(id).name}</bdi> ${says}</span>`;
 
@@ -80,7 +80,7 @@ function Pick() {
       const s = seatOf(id), folk = s.people.length ? s.people : s.folk, old = folk.flatMap(grudges)[0];
       return html`<button type="button" key=${id} class="target" style=${`--c:${colorOf(id)}`} onClick=${() => { if (!early()) { play('tap'); choose(id); } }}>
         <span class=${`faces n${folk.length}`}>${folk.map(p => html`<${Mug} key=${p} id=${p} bare level=${Math.min(1, who(p).nose)} />`)}</span>
-        <b><bdi>${folk.map(p => who(p).name).join(' و')}</bdi></b><small>${old ?? html`${num(s.coins)}<${Coin} />`}</small></button>`;
+        <b>${folk.map(p => html`<bdi key=${p}>${who(p).name}</bdi>`)}</b><small>${old ?? html`${num(s.coins)}<${Coin} />`}</small></button>`;
     })}</div></div>`;
 }
 
@@ -149,7 +149,8 @@ function Block() {
           <${Bust} c=${x} /><${Truth} ok=${has(x)} /><span class="tx"><b>${P.chars.length > 1 ? '' : each ? 'آني هم ' : 'آني '}${CHAR[x].name}</b><small>${m.no}</small></span></button>`)}</div>
         <${Btn} c="plain" guard onClick=${() => press('pass')}>${each ? 'أدفع الدينار' : a.to === me ? 'خلّيها تصير' : 'عبّرها'}<//></div>`;
   }
-  const wait = each ? 'ننتظر منو يحمي ديناره…' : P.aimed ? line('القرار يم {to}: [to:يوگفها|توگفها] لو [to:يسكت|تسكت]؟', { to: house(P.who[0]) }) : 'أحد يوگفها؟';
+  const wait = each ? 'ننتظر منو يحمي ديناره…' : !P.aimed ? 'أحد يوگفها؟' : seatOf(P.who[0]).people.length > 1 ? 'القرار يمهم: يوگفوها لو يسكتون؟'
+    : line('القرار [to:يمه|يمها]: [to:يوگفها|توگفها] لو [to:يسكت|تسكت]؟', { to: house(P.who[0]) });
   return html`<${Scene} c=${c} big=${what} small=${wait} art=${art} />${S.t.me && !mySeat()?.out && (P.who.includes(me) || a.by === me) ? html`<div class="calm"><b>${a.by === me ? 'ننتظر…' : P.said?.includes(me) ? 'گلتها. ننتظر الباقين.' : 'سكتنا.'}</b><${Left} /></div>` : html`<${Rest} id=${P.aimed ? seatOf(P.who[0]).people[0] : undefined} />`}`;
 }
 
@@ -168,7 +169,7 @@ function Lose() {
 function Burn() {
   const P = S.t.phase, s = house(P.seat), left = seatOf(P.seat).cards;
   return html`<div class="ashes"><div class="fire"><${Card} c=${P.char} cls="burning" />${[0, 1, 2].map(i => html`<i key=${i} dangerouslySetInnerHTML=${raw(flame)} />`)}</div>
-    <div class="tx"><b>${line('انحرگت {c}', {}, { c: CHAR[P.char].name })}</b><p>${P.out ? line('{s} [s:طلع|طلعت] من اللعبة، و[s:گعد|گعدت] بالشباك!', { s }) : line(left === 1 ? 'بقت لـ{s} ورقة وحدة.' : '{s} [s:خسر|خسرت] ورقة.', { s })}</p><small>${joke(BURNT[P.why], S.t.turns)}</small></div></div>`;
+    <${Fit}><b>${line('انحرگت {c}', {}, { c: CHAR[P.char].name })}</b><p>${P.out ? line('{s} [s:طلع|طلعت] من اللعبة، و[s:گعد|گعدت] بالشباك!', { s }) : line(left === 1 ? 'بقت لـ{s} ورقة وحدة.' : '{s} [s:خسر|خسرت] ورقة.', { s })}</p><small>${joke(BURNT[P.why], S.t.turns)}</small><//></div>`;
 }
 function Show() {
   const P = S.t.phase, a = who(P.act.person);

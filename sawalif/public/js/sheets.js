@@ -9,17 +9,24 @@ import { Crown, secs } from './lobby.js';
 import { act, inviteUrl, leave, press } from './net.js';
 import { play } from './sfx.js';
 import { S, Y, colorOf, house, isHost, meId, mySeat, save, set, toast, who } from './store.js';
-import { Btn, Bust, Card, Icon, IconBtn, Mug, Sheet, Sure, html, toggleMute, useEffect, useRef, useState } from './ui.js';
+import { Btn, Bust, Card, Icon, Mug, Sheet, Sure, html, toggleMute, useEffect, useRef, useState } from './ui.js';
 
 const close = () => set({ sheet: null });
 const WAITS = ['turn', 'salfa', 'doubt', 'block', 'shield', 'lose', 'show', 'judge', 'swap', 'match'];
+
+/** The crown and the door: one slip of the thumb must not throw a friend out, so both ask twice. */
+function Twice({ label, ask, cls = '', onSure, children }) {
+  const [armed, arm] = useState(false);
+  useEffect(() => { if (armed) { const h = setTimeout(() => arm(false), 3000); return () => clearTimeout(h); } }, [armed]);
+  return html`<button type="button" class=${`icon ${cls} ${armed ? 'armed' : ''}`} aria-label=${label} title=${label} onClick=${() => { play('tap'); if (armed) { arm(false); onSure(); } else { arm(true); toast(ask); } }}>${children}</button>`;
+}
 
 function Menu() {
   const r = S.room, host = isHost(), playing = r.stage !== 'lobby';
   return html`<${Sheet} title=${`الغرفة ${num(r.code)}`}>
     <ul class="people">${r.people.map(p => html`<li key=${p.id}><${Mug} id=${p.id} bare level=${Math.min(1, p.nose)} /><b><bdi>${p.name}</bdi>${p.id === r.host ? html`<small>المضيف</small>` : ''}${!p.on ? html`<small>مطفّي</small>` : ''}</b>
-      ${host && p.id !== r.me && html`<button type="button" class="icon" aria-label=${`سلّم الغرفة لـ${p.name}`} onClick=${() => act('crown', { id: p.id })}><${Crown} /></button>
-        <${IconBtn} n="out" label=${`اطرد ${p.name}`} onClick=${() => act('kick', { id: p.id })} />`}</li>`)}</ul>
+      ${host && p.id !== r.me && html`<${Twice} label=${`سلّم الغرفة لـ${p.name}`} ask=${line('دوس مرة لخ حتى [p:يصير|تصير] {p} المضيف.', { p: who(p.id) })} onSure=${() => act('crown', { id: p.id })}><${Crown} /><//>
+        <${Twice} label=${`اطرد ${p.name}`} ask=${line('دوس مرة لخ حتى تطرد {p}.', { p: who(p.id) })} onSure=${() => act('kick', { id: p.id })}><${Icon} n="out" /><//>`}</li>`)}</ul>
     <div class="stack">
       ${host && r.stage === 'play' && WAITS.includes(S.t?.phase.name) && html`<${Btn} c="teal" onClick=${() => { close(); act('skip'); }}>تخطّى، لا ننتظر أحد<//>`}
       <${Btn} c="plain" onClick=${() => set({ sheet: 'rules' })}>شلون نلعب؟<//>
@@ -27,7 +34,7 @@ function Menu() {
       ${playing && html`<${Btn} c="plain" onClick=${() => set({ sheet: 'me' })}>وجهك واسمك<//>`}
       <${Btn} c="plain" onClick=${toggleMute}>${S.mute ? 'شغّل الأصوات' : 'اكتم الأصوات'}<//>
       ${playing && html`<${Btn} c="plain" onClick=${() => set({ sheet: 'qr' })}>ادخل واحد جديد<//>`}
-      ${host && playing && html`<${Sure} onClick=${() => { close(); act('lobby'); }}>نهي الطرة ونرجع للإعدادات<//>`}
+      ${host && playing && html`<${Sure} onClick=${() => { close(); act('lobby'); }}>خلّص الطرة وارجع للإعدادات<//>`}
       <${Sure} onClick=${leave}>طلعني من الغرفة<//>
     </div><//>`;
 }

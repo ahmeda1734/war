@@ -46,6 +46,17 @@ export const Back = ({ cls = '' }) => html`<span class=${`card back ${cls}`} dan
 
 export const Coin = () => html`<svg class="coin" viewBox="-15 -15 30 30" aria-hidden="true"><circle r="13" cy="1.500" fill="#C67F12" /><circle r="12.500" cy="-.500" fill="#FFC93C" /><circle r="8" cy="-.500" fill="none" stroke="#E39A1C" stroke-width="2.600" /><path d="M-3.500-1V2.500H3.500V-3.500" fill="none" stroke="#A8640A" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" /></svg>`;
 
+/** Long names make long sentences: the words shrink until they fit into the box around them. */
+export function Fit({ children }) {
+  const words = useRef(), fit = () => {
+    const e = words.current, s = getComputedStyle(e.parentElement), room = e.parentElement.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom);
+    for (let k = 1; k > 0.6; k -= 0.06) { e.style.setProperty('--fit', k.toFixed(2)); if (e.scrollHeight <= room + 1) break; }
+  };
+  useLayoutEffect(fit);
+  useEffect(() => { addEventListener('resize', fit); return () => removeEventListener('resize', fit); }, []);
+  return html`<div class="tx" ref=${words}>${children}</div>`;
+}
+
 /* ---------- buttons ---------- */
 
 /** True during the first instant of a new moment: a thumb that was on its way to the old button does nothing. */
