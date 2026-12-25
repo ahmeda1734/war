@@ -7,9 +7,11 @@
 import { GANGS, ROLES, SPECIALS } from '../public/js/shared/roles.js';
 import { clean, num, same } from '../public/js/shared/say.js';
 import { isFace, randomFace } from '../public/js/shared/face.js';
+import { stain } from '../public/js/shared/marks.js';
 import { MAX, MIN, PRESETS, RULES, choose, count, deal, defaults, draw, flip, plan } from './deal.js';
 import { dice, shuffle } from './dice.js';
 import { answer, decided, fallen, script } from './night.js';
+import { EACH, PAUSE, anyArm, isArm, roll } from './throws.js';
 
 /** An error whose text the player may read. */
 export class Oops extends Error {}
@@ -23,6 +25,8 @@ const TALK = [30_000, 20 * 60_000]; // the shortest and longest discussion
 const DUMMIES = ['قدر الدولمة', 'بزونة السطح', 'قنينة الغاز', 'ديچ الجيران', 'نعال ضايع', 'المولدة', 'صوندة الحوش', 'باب الطاق', 'مبردة الهوا', 'ستلايت مايل', 'استكان چاي', 'مخدة العنكبوت'];
 
 const bool = v => v === true;
+/** What a new day gives back to everybody (throws.js). */
+const FRESH = { marks: '', thrown: 0, threw: 0 };
 
 export class Game {
   /** `changed()` is called after every change, `kicked(id)` when the host removed somebody; `clock` is { now, set(fn, ms), clear }. */
@@ -50,7 +54,14 @@ export class Game {
     this.timer = null;    // { total, left, end }
     this.before = null;   // how it was before this night, in case the button was a mistake
     this.win = null;
+    this.air = [];        // the last throws: { n, from, to, at, what, did, mark }; `at` is who got it
     for (const s of this.seats.values()) s.card = s.dead = null;
+    this.wash();
+  }
+  /** Clean faces and full hands: every morning, and with every new table. */
+  wash() {
+    this.air = [];
+    for (const s of this.seats.values()) Object.assign(s, FRESH);
   }
 
   get list() { return [...this.seats.values()]; }
@@ -91,7 +102,7 @@ export class Game {
       if (!bot) throw new Oops(`المحلة متروسة: ${num(MAX)} لاعب والحكم.`);
       this.remove(bot.id);
     }
-    this.seats.set(id, { id, ...this.tidy(who), on: true, off: 0, bot: false, card: null, dead: null });
+    this.seats.set(id, { id, ...this.tidy(who), on: true, off: 0, bot: false, card: null, dead: null, ...FRESH });
     this.owner ??= id;
     this.ref ??= id;
     this.touch();
@@ -174,6 +185,28 @@ export class Game {
     this.news.push({ id: s.id, how });
   }
 
+  /* ---------- what flies through the room ---------- */
+
+  hurl(from, to, what) {
+    const i = this.list.indexOf(to), near = [this.list[i - 1], this.list[i + 1]].filter(s => s && s !== from);
+    const { did, mark } = roll(what, near.length, this.rng);
+    const at = did === 'back' ? from : did === 'next' ? near[Math.floor(this.rng() * near.length)] : to;
+    if (mark) at.marks = stain(at.marks, mark);
+    from.thrown++;
+    from.threw = this.clock.now();
+    this.flown = (this.flown ?? 0) + 1;
+    this.air = [...this.air, { n: this.flown, from: from.id, to: to.id, at: at.id, what, did, mark }].slice(-8);
+    // a pretend player does not take that lying down
+    if (to.bot && !from.bot) {
+      this.clock.clear(this.waiting[to.id]);
+      this.waiting[to.id] = this.clock.set(() => {
+        if (!ACTS.throw.at.includes(this.phase) || !this.who(to.id) || !this.who(from.id) || (this.phase === 'day' && to.thrown >= EACH)) return;
+        this.hurl(to, from, anyArm(this.rng));
+        this.changed();
+      }, 900 + this.rng() * 900);
+    }
+  }
+
   /** Milliseconds left to talk. */
   left() {
     const t = this.timer;
@@ -192,9 +225,9 @@ export class Game {
     const all = lead || phase === 'over';
     const open = s => s.card && (all || (s.dead && set.rules.reveal));
     const v = {
-      ...base, set, news: this.news,
+      ...base, set, news: this.news, air: this.air,
       seats: this.list.map(s => ({
-        id: s.id, name: s.name, face: s.face, g: s.g, on: s.on, bot: s.bot, dead: s.dead?.how ?? null,
+        id: s.id, name: s.name, face: s.face, g: s.g, on: s.on, bot: s.bot, dead: s.dead?.how ?? null, marks: s.marks,
         out: this.playing && !s.card && s.id !== ref,        // came in the middle of a game
         card: open(s) ? { role: s.card.role, gang: s.card.gang } : null,
       })),
@@ -202,6 +235,7 @@ export class Game {
       win: this.win,
     };
     if (phase === 'lobby') v.plan = plan(set, this.players.length);
+    if (phase === 'day') v.arms = EACH - me.thrown;
     if (phase === 'day' && this.timer) v.timer = { total: this.timer.total, left: this.left(), run: !!this.timer.end };
     if (me.card && !lead) {
       const { role, gang } = me.card;
@@ -234,6 +268,14 @@ const DAY = ['day'], NIGHT = ['night'], GAME = ['cards', 'day'];
 const ACTS = {
   /* everybody */
   me: { at: ['lobby', 'over'], run(m, me) { Object.assign(me, this.tidy({ ...me, ...pickKeys(m, ['name', 'face', 'g']) }, me.id)); } },
+  throw: { at: ['lobby', 'day', 'over'], run(m, me) {
+    const s = this.aim(m.id);
+    if (s === me) throw new Oops('على نفسك؟ وفّرها لغيرك.');
+    if (!isArm(m.what)) throw new Oops('هاي شنو؟ ما فهمت.');
+    if (this.phase === 'day') { if (me.thrown >= EACH) throw new Oops('خلصن رمياتك. باچر إلك غيرهن.'); }
+    else if (this.clock.now() - me.threw < PAUSE) return;
+    this.hurl(me, s, m.what);
+  } },
   seen: { run(_, me) { if (me.card) { me.card.seen = true; me.card.fresh = false; } } },
 
   /* the host, before the game */
@@ -254,7 +296,7 @@ const ACTS = {
     const names = shuffle(DUMMIES, this.rng), to = Number.isInteger(m.to) && m.to ? Math.max(MIN, Math.min(MAX, m.to)) : 0;
     for (let i = 0; this.players.length < to; i++) {
       const id = `b${i}`;
-      this.seats.set(id, { id, name: names[i], face: randomFace(), g: 'm', on: true, off: 0, bot: true, card: null, dead: null });
+      this.seats.set(id, { id, name: names[i], face: randomFace(), g: 'm', on: true, off: 0, bot: true, card: null, dead: null, ...FRESH });
     }
   } },
   start: { by: HOST, at: ['lobby'], run() {
@@ -300,6 +342,7 @@ const ACTS = {
     for (const id of dead) { const s = this.who(id); if (s && !s.dead) this.kill(s, 'night'); }
     this.last = { doctor: this.night.picks.doctor ?? null };
     this.night = this.before = null;
+    this.wash();
     this.phase = 'day';
   } },
   dead: { by: REF, at: DAY, run(m) {
