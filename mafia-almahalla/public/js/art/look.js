@@ -486,6 +486,6 @@ export function logo() {
   const k = new Kit(), [a, b] = WORDS, sa = .98, wa = (a.b[2] - a.b[0]) * sa, sb = .74, wb = (b.b[2] - b.b[0]) * sb, W = Math.max(wa, wb), ha = (a.b[3] - a.b[1]) * sa, hb = (b.b[3] - b.b[1]) * sb, P = 130;
   const w1 = `translate(${f1((W - wa) / 2 - a.b[0] * sa)} ${f1(-a.b[1] * sa)}) scale(${sa})`, w2 = `translate(${f1((W - wb) / 2 - b.b[0] * sb)} ${f1(ha + 96 - b.b[1] * sb)}) scale(${sb})`;
   const band = (w, c) => `<path d="${a.d}" transform="${w1}" stroke="${c}" stroke-width="${f1(w / sa)}"/><path d="${b.d}" transform="${w2}" stroke="${c}" stroke-width="${f1(w / sb)}"/>`;
-  const vb = [-P, -P, W + 2 * P, ha + hb + 96 + 2 * P].map(f1);
-  return `<svg class="logo" viewBox="${vb.join(' ')}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="مافيا المحلة"><defs>${''}</defs><g fill="none" stroke-linejoin="round">${band(236, '#FFBE4D')}${band(194, '#FF6B57')}${band(150, '#8CE8DF')}${band(108, '#418F86')}${band(66, '#143B3B')}</g><path d="${a.d}" transform="${w1}" fill="#F1FBF9"/><path d="${b.d}" transform="${w2}" fill="#5CF5DF"/></svg>`;
+  const vb = [-P, -P, W + 2 * P, ha + hb + 96 + 2 * P].map(f1), fire = k.lin([0, a.b[1], 0, a.b[3]], '0 #FFB04A,.34 #FF5A2B,.7 #F42A1A,1 #C90F20');
+  return `<svg class="logo" viewBox="${vb.join(' ')}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="مافيا المحلة"><defs>${k.defs}</defs><g fill="none" stroke-linejoin="round">${band(236, '#FFBE4D')}${band(194, '#FF6B57')}${band(150, '#8CE8DF')}${band(108, '#418F86')}${band(66, '#143B3B')}</g><path d="${a.d}" transform="${w1}" fill="${fire}"/><path d="${b.d}" transform="${w2}" fill="#5CF5DF"/></svg>`;
 }

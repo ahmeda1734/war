@@ -38,7 +38,7 @@ function Ask({ task, last, next }) {
         const no = ban[s.id], on = pick.includes(s.id);
         return html`<button type="button" class=${cls('pickme', kind, on && 'on')} key=${s.id} disabled=${!!no} aria-pressed=${on} data-quick onClick=${() => press(s.id)}><${Mug} face=${s.face} dim=${!!no}><i class="by">${by(s.id).map(k => html`<${Mug} face=${k.face} key=${k.id} />`)}</i><//><${Name}>${s.id === v.me ? 'إنت' : s.name}<//>${no && html`<small>${BAN[no]}</small>`}</button>`;
       })}</div>`}
-    <footer class="dock"><${Btn} big kind=${pick.length ? 'main' : 'plain'} off=${half} on=${next}>${half ? 'باقي واحد' : `${last ? 'تم' : 'التالي'}${pick.length || yes ? '' : '، بلا اختيار'}`}<//></footer>`;
+    <footer class="dock"><${Btn} big kind=${pick.length || yes ? 'main' : 'plain'} off=${half} on=${next}>${half ? 'باقي واحد' : `${last ? 'تم' : 'التالي'}${pick.length || yes ? '' : '، بلا اختيار'}`}<//></footer>`;
 }
 
 /** Everybody gets the same dark page, whether he has something to do or not. */

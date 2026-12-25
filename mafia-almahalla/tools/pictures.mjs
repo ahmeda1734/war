@@ -14,7 +14,7 @@ const part = (svg, x, y, size) => {
   const id = `p${n++}`, box = svg.match(/viewBox="([^"]+)"/)[1];
   return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="${box}" overflow="visible">${svg.replace(/^<svg[^>]*>|<\/svg>$/g, '').replace(/id="/g, `id="${id}`).replace(/url\(#/g, `url(#${id}`).replace(/href="#/g, `href="#${id}`)}</svg>`;
 };
-const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1=".8" y1="0" x2=".2" y2="1"><stop stop-color="#8CE8DF"/><stop offset="1" stop-color="#1C5450"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/>${[[46, '#143B3B'], [41, '#FF6B57'], [36, '#FFBE4D'], [31, '#FFF3C4']].map(([r, c]) => `<circle cx="50" cy="50" r="${r}" fill="${c}"/>`).join('')}${part(face('1000', { bare: true }), 1, 6, 98)}</svg>`;
+const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1=".8" y1="0" x2=".2" y2="1"><stop stop-color="#8CE8DF"/><stop offset="1" stop-color="#1C5450"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/>${[[46, '#143B3B'], [41, '#F0341C'], [36, '#FFBE4D'], [31, '#FFF3C4']].map(([r, c]) => `<circle cx="50" cy="50" r="${r}" fill="${c}"/>`).join('')}${part(face('1000', { bare: true }), 1, 6, 98)}</svg>`;
 writeFileSync(`${out}icon.svg`, `${icon}\n`);
 
 const font = readFileSync(`${pub}fonts/alexandria-arabic-700.woff2`).toString('base64');
@@ -30,6 +30,7 @@ await shot('icon.png', 180, 180, `<div style="width:180px">${icon}</div>`);
 const at = (svg, left, top, width, turn = 0) => `<i style="left:${left}px;top:${top}px;width:${width}px;transform:rotate(${turn}deg)">${svg}</i>`;
 await shot('og.jpg', 1200, 630, `<div dir="ltr" style="position:fixed;inset:0;overflow:hidden;background:radial-gradient(circle at 30% 52%,#fff,#CFF5F0 24%,#86DAD1 56%,#3C8A82)">
   <b style="position:absolute;left:102px;top:62px;width:540px;height:540px;box-sizing:border-box;border-radius:50%;border:9px solid #5CF5DF;box-shadow:0 0 14px #5CF5DF,0 0 60px rgba(92,245,223,.75),inset 0 0 50px rgba(92,245,223,.5);background:linear-gradient(160deg,rgba(255,255,255,.7),rgba(82,171,160,.55))"></b>
+  <b style="position:absolute;left:42px;top:2px;width:660px;height:660px;background:radial-gradient(circle closest-side,transparent calc(100% - 112px),rgba(255,74,36,.55) calc(100% - 70px),#FF3D1C calc(100% - 69px) calc(100% - 60px),rgba(255,74,36,.6) calc(100% - 59px),transparent calc(100% - 20px));-webkit-mask:linear-gradient(100deg,#000 43%,transparent 57%);mask:linear-gradient(100deg,#000 43%,transparent 57%)"></b>
   ${at(face('3474', { bare: true }), 14, 306, 336)}${at(face('7906', { bare: true, marks: ['slipper'] }), 398, 306, 336)}${at(face('1000', { bare: true }), 152, 206, 440)}
   ${at(item('knife'), 34, 60, 120, 38)}${at(item('slipper'), 590, 70, 130, -20)}
   ${at(logo(), 700, 96, 450)}

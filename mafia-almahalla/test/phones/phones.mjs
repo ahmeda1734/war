@@ -85,6 +85,8 @@ export const lint = p => p.evaluate(() => {
         if (low > 0.6 || high > 0.6) { out.push(`letters cut ${low > 0.6 ? 'below' : 'above'} by ${Math.max(low, high).toFixed(1)}px: «${t}» in ${a.className || a.tagName}`); break; }
       }
     }
+    // a heading that is longer than its place lies over whatever stands next to it
+    if (/^H[1-3]$/.test(e.tagName) && !dots) { const c = e.getBoundingClientRect(); if (b.left < c.left - 2 || b.right > c.right + 2) out.push(`longer than its place: «${t}» ${Math.round(b.width)} in ${Math.round(c.width)}`); }
     if (!dots && (b.left < left - 1 || b.right > right + 1)) out.push(`cut sideways: «${t}» ${Math.round(b.left)}..${Math.round(b.right)} in ${Math.round(left)}..${Math.round(right)}`);
     if (!free && (b.top < top - 7 || b.bottom > bottom + 7)) out.push(`cut up or down: «${t}» ${Math.round(b.top)}..${Math.round(b.bottom)} in ${Math.round(top)}..${Math.round(bottom)}`);
   }

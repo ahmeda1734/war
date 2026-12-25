@@ -100,7 +100,7 @@ export const Today = ({ s }) => (s.quiet || s.gone) && html`<small class="today"
 
 export function Day() {
   const { v } = S, a = auto(), me = myself(), all = v.seats.filter(s => s.id !== v.ref), alive = all.filter(s => !s.dead && !s.out).length;
-  return html`<main class="page day">
+  return html`<main class=${cls('page', 'day', v.auto && 'led')}>
     <header class="top"><h1>نهار ${num(v.n)}</h1><span class="alive"><${Icon} is="people" />${count(alive, 'واحد عايش', 'اثنين عايشين', 'عايشين', 'عايش')}</span><${Mute} /><${IBtn} is="more" label="القائمة" on=${() => set({ sheet: { is: 'menu' } })} /></header>
     <${Headline} />
     ${a?.stage === 'end' ? html`<p class="hint ghost">${AUTO.end}</p>` : html`<${Timer} />`}

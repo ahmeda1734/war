@@ -392,6 +392,30 @@ const parts = {
     await done();
   },
 
+  /** The pages of a game without a referee on every shape of phone, each with another card in the hand; twice, with the cards moved on. */
+  async 'shape-auto'() {
+    const { host, all, code, done } = await room(6, { shapes: Object.values(SHAPES) }), { game } = app.rooms.find(code), names = Object.keys(SHAPES);
+    const see = async what => { await sleep(260); await Promise.all(all.map(async (p, i) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/auto-${what}-${names[i % 5]}${i > 4 ? '-2' : ''}.png` }); assert.deepEqual(await lint(p), [], `${what}, ${names[i % 5]}`); })); };
+    const every = f => Promise.all(all.map(f)), skip = () => { game.act(view(host).me, { t: 'skip' }); game.changed(); }, stage = s => until(() => game.auto?.stage === s, s);
+    const give = list => { game.players.forEach((s, i) => Object.assign(s, { dead: null, card: { role: list[i] ?? 'citizen', gang: 0, seen: true, fresh: false } })); Object.assign(game.deck, { cards: list.map(r => [r, 1]) }); game.changed(); };
+    await tap(host, host.getByRole('radio', { name: 'التطبيق' })); await see('lobby'); await tap(host, host.getByRole('radio', { name: 'فوضى' }));
+    game.act(view(host).me, { t: 'bots', to: 9 }); await host.getByText('٩ لاعبين').first().waitFor(); await see('chaos'); await press(host, /يختار من/); await see('who'); await press(host, 'سدّها');
+    await press(host, 'وزّع الورق'); await every(p => p.waitForSelector('.hold')); await see('cards');
+    for (const [k, list] of [['witch', 'inspector', 'bomber', 'matchmaker', 'power', 'sniper'], ['inspector', 'bomber', 'witch', 'ghost', 'trouble', 'eye']].entries()) {
+      give([...list, 'mafia']); skip(); await every(p => p.waitForSelector('.auto')); await see(`${k}night`);
+      const answer = async p => { const yes = p.getByRole('radio', { name: 'إي' }), f = p.locator('.pickme:not(:disabled)'); if (await yes.count()) return tap(p, yes); await tap(p, f.nth(3)); if (await btn(p, 'باقي واحد').count()) await tap(p, f.nth(5)); await p.locator('.pickme.on').first().waitFor(); };
+      await every(answer); await see(`${k}chosen`); await every((p, i) => (i === 5 ? null : press(p, /^(تم|التالي)/))); // the last one is still thinking
+      await every(async p => { if (view(p).card.role === 'witch') { await answer(p); await press(p, /^تم/); } }); await see(`${k}waiting`);
+      await press(all[5], /^(تم|التالي)/); await stage('talk'); await every(p => p.waitForSelector('.gazette')); await see(`${k}paper`); await every(p => paper(p)); await see(`${k}day`);
+      await every(p => press(p, /^شغل/)); await see(`${k}job`); await every(p => press(p, 'سدّها'));
+      skip(); await stage('vote'); const may = p => view(p).auto.vote; await see(`${k}vote`);
+      await every(async p => { if (may(p)) await tap(p, p.locator('.pickme').last()); }); await see(`${k}ballot`); await every(async p => { if (may(p)) await press(p, /^صوتي على/); });
+      await stage('count'); await every(p => p.locator('.verdict-line.told').waitFor()); await sleep(1500); await see(`${k}fall`); await every(async p => { if (await p.locator('.show .btn').count()) await paper(p); }); await see(`${k}count`);
+      if (game.phase === 'over') break;
+    }
+    await done();
+  },
+
   /** Quick thumbs, next to the server and far away from it: no press may count for something else than what was under it. */
   async taps() {
     const way = await far(app.port, 280);

@@ -61,7 +61,7 @@ function File() {
     </div>
     <p class="hint">${cfg.preset === 'custom' ? html`<b>${preset.name}:</b> ` : ''}${preset.note}</p>
     ${!plan.auto && html`<ul class="list">${['mafia', ...chosen(cfg), 'citizen'].map(r => html`<${HostRow} key=${r} role=${r} set=${cfg} plan=${plan} />`)}</ul>`}
-    <${Btn} kind="hot" on=${() => set({ sheet: { is: 'cast' } })}><${Icon} is=${plan.auto ? 'people' : 'plus'} />${plan.auto ? `يختار من ${count(chosen(cfg).length, 'شخصية', 'شخصيتين', 'شخصيات', 'شخصية')}` : 'ضيف شخصيات'}<//>
+    <${Btn} kind="plain more" on=${() => set({ sheet: { is: 'cast' } })}><${Icon} is=${plan.auto ? 'people' : 'plus'} />${plan.auto ? `يختار من ${count(chosen(cfg).length, 'شخصية', 'شخصيتين', 'شخصيات', 'شخصية')}` : 'ضيف شخصيات'}<//>
 
     <h2>القوانين</h2>
     <ul class="list">${Object.entries(RULES).map(([k, r]) => html`<li class="who rule" key=${k}><span><b>${r.name}</b><small>${cfg.rules[k] ? r.on : r.off}</small></span><${Switch} label=${r.name} on=${cfg.rules[k]} flip=${on => change({ rules: { [k]: on } })} /></li>`)}</ul>
