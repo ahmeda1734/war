@@ -25,6 +25,10 @@ export const S = {
   sheet: null,      // { is, … } the page that slides up
   show: null,       // a scene that fills the screen: the paper, or somebody being thrown out
   toast: null,
+  arm: 'slipper',   // what the next press on a face throws
+  held: {},         // marks as they were, while something is still on its way to that face
+  moods: {},        // who has just been hit
+  mute: read('mute', false),
   blind: read('blind', false), // the referee has covered the names of the characters
   busy: false,
 };

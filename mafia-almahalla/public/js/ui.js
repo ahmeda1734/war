@@ -1,9 +1,8 @@
 // The parts every screen is made of.
 import { html, useEffect, useRef, useState } from '../vendor/preact.js';
-import { draw as mugshot } from './art/mug.js';
-import { icon } from './art/icons.js';
-import { glyph, scene } from './art/people.js';
-import { cat } from './art/town.js';
+import { face as drawFace, item, role as drawRole } from './art/look.js';
+import { glyph, icon } from './art/icons.js';
+import { MARKS } from './shared/marks.js';
 import { ROLES, team, title } from './shared/roles.js';
 import { num } from './shared/say.js';
 import { S, set } from './store.js';
@@ -11,8 +10,24 @@ import { S, set } from './store.js';
 export const Svg = ({ box = '0 0 24 24', inner, cls = '', fit }) => html`<svg viewBox=${box} class=${cls} preserveAspectRatio=${fit} aria-hidden="true" dangerouslySetInnerHTML=${{ __html: inner }} />`;
 export const Icon = ({ is }) => html`<${Svg} cls="ico" inner=${icon(is)} />`;
 export const Glyph = ({ role }) => html`<${Svg} cls=${`ico glyph ${team(role)}`} inner=${glyph(role)} />`;
-export const Cat = ({ c }) => html`<${Svg} box="0 0 100 100" cls="cat-sign" inner=${cat(c)} />`;
-export const Scene = ({ role }) => html`<${Svg} box="0 0 200 230" cls="scene" fit="xMidYMid slice" inner=${scene(role, team(role))} />`;
+
+/* The drawings are long. As pictures the phone paints each of them once and keeps it, and their inner names cannot collide. */
+const kept = new Map();
+export function picture(key, draw) {
+  const url = kept.get(key) ?? URL.createObjectURL(new Blob([draw()], { type: 'image/svg+xml' }));
+  kept.delete(key);
+  kept.set(key, url); // the last used stand last
+  if (kept.size > 260) for (const [k, old] of [...kept].slice(0, 60)) { URL.revokeObjectURL(old); kept.delete(k); }
+  return url;
+}
+/** A face as a picture. mood: calm, ouch, smug, dead; marks: letters, see shared/marks.js. `bare`: without the arch behind. */
+export const portrait = (face, mood = 'calm', marks = '', bare = false) => {
+  const has = [...new Set(marks)].sort();
+  return picture(`face/${face}/${mood}/${has.join('')}/${bare}`, () => drawFace(face, { mood, marks: has.map(m => MARKS[m]), bare }));
+};
+export const Pic = ({ src }) => html`<span class="pic"><img src=${src} alt="" draggable=${false} /></span>`;
+export const Thing = ({ is }) => html`<img class="thing-pic" src=${picture(`item/${is}`, () => item(is))} alt="" draggable=${false} />`;
+export const Scene = ({ role }) => html`<span class="scene"><img src=${picture(`role/${role}`, () => drawRole(role))} alt="" draggable=${false} /></span>`;
 
 export const cls = (...a) => a.filter(Boolean).join(' ');
 
@@ -20,17 +35,14 @@ export const cls = (...a) => a.filter(Boolean).join(' ');
 export const Btn = ({ kind = 'main', big, off, on, label, children, ...rest }) => html`<button type="button" class=${cls('btn', kind, big && 'big')} disabled=${off} onClick=${on} aria-label=${label} ...${rest}>${children}</button>`;
 export const IBtn = ({ is, label, on, off, kind = '' }) => html`<button type="button" class=${cls('ibtn', kind)} aria-label=${label} title=${label} disabled=${off} onClick=${on}><${Icon} is=${is} /></button>`;
 
-const spin = id => { let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360; };
-/** A bullet hole with the glass around it. */
-const HOLE = '<g fill="none" stroke="#F3E9D4" stroke-width="1.300" stroke-linejoin="round" opacity=".92"><path d="M60 60 42 28 46 6M60 60 88 34 118 28M60 60 96 74 120 98M60 60 66 104 58 150M60 60 30 86 0 96M60 60 22 52 0 38M60 60 44 120 20 150M60 60 74 24 72 0M60 60 104 60 120 62M60 60 84 100 104 150"/><path d="M42 28 74 24 88 34 104 60 96 74 84 100 66 104 44 96 30 86 22 52ZM50 42 68 40 78 50 80 62 74 74 62 80 48 74 40 62 41 50Z" stroke-width="1"/></g><circle cx="60" cy="60" r="10.500" fill="#F3E9D4" opacity=".9"/><circle cx="60" cy="60" r="7.500" fill="#08080D"/>';
-
-/** The photograph of a player. `dead`: null, 'night', 'vote' or 'day'. */
-export const Mug = ({ face, id = face, dead, dim, children }) => html`<span class=${cls('mug', dead && 'gone', dim && 'dim')}>
-  <${Svg} box="0 0 120 150" inner=${mugshot(face)} />
-  ${dead === 'night' && html`<${Svg} box="0 0 120 150" cls="hole" inner=${`<g transform="rotate(${spin(id)} 60 60)">${HOLE}</g>`} />`}
+/** The picture of a player. `dead`: null, 'night', 'vote' or 'day'. `who`: the seat, so what flies can find it. */
+export const Mug = ({ face, who, dead, dim, mood = 'calm', marks = '', children }) => html`<span class=${cls('mug', dead && 'gone', dim && 'dim')} data-who=${who}>
+  <${Pic} src=${portrait(face, dead ? 'dead' : mood, marks)} />
   ${dead && dead !== 'night' && html`<b class="stamp">${dead === 'vote' ? 'انطرد' : 'راح'}</b>`}
   ${children}
 </span>`;
+/** The same for a seat at the table, with everything that has hit it so far. What is still flying has not hit it yet. */
+export const Player = ({ s, dead = s.dead, ...more }) => html`<${Mug} face=${s.face} who=${s.id} dead=${dead} mood=${S.moods[s.id]} marks=${S.held[s.id] ?? s.marks} ...${more} />`;
 export const Name = ({ children }) => html`<bdi class="name">${children}</bdi>`;
 
 /** The name of a character with its sign, in the colour of its team. */

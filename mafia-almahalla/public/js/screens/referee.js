@@ -5,7 +5,8 @@ import { act } from '../net.js';
 import { GANGS, ROLES, team } from '../shared/roles.js';
 import { bend, count, num, walk } from '../shared/say.js';
 import { S, save, seat, set } from '../store.js';
-import { Btn, Glyph, IBtn, Icon, Mug, Name, RoleTag, Scene, Sheet, cls, useSoon } from '../ui.js';
+import { Btn, Glyph, IBtn, Icon, Mug, Name, Player, RoleTag, Scene, Sheet, cls, useSoon } from '../ui.js';
+import { Arms, Mute } from './arms.js';
 import { Headline, Timer } from './day.js';
 
 const players = () => S.v.seats.filter(s => s.id !== S.v.ref);
@@ -17,7 +18,7 @@ const More = () => html`<${IBtn} is="more" label="القائمة" on=${() => set
 function Roster({ note }) {
   const all = players(), sort = [...all.filter(s => !s.dead), ...all.filter(s => s.dead)];
   return html`<ul class="roster">${sort.map(s => html`<li key=${s.id}><button type="button" class=${cls('row-man', s.dead && 'gone')} onClick=${() => set({ sheet: { is: 'man', id: s.id } })}>
-    <${Mug} face=${s.face} id=${s.id} dead=${s.dead} /><span><b><${Name}>${s.name}<//></b>${s.card ? (S.blind ? html`<small>الدور مغطى</small>` : html`<${RoleTag} card=${s.card} />`) : html`<small>بلا ورقة</small>`}</span>${note?.(s)}</button></li>`)}</ul>`;
+    <${Player} s=${s} /><span><b><${Name}>${s.name}<//></b>${s.card ? (S.blind ? html`<small>الدور مغطى</small>` : html`<${RoleTag} card=${s.card} />`) : html`<small>بلا ورقة</small>`}</span>${note?.(s)}</button></li>`)}</ul>`;
 }
 
 /* ---------- the cards are out ---------- */
@@ -43,7 +44,7 @@ function Pick({ step, chosen, press }) {
   return html`<div class="grid picks">${list.map(s => {
     const ban = step?.ban[s.id], on = chosen.includes(s.id);
     return html`<button type="button" class=${cls('pickme', on && 'on', step?.kind)} key=${s.id} disabled=${!!ban} aria-pressed=${on} onClick=${() => press(s.id, on)}>
-      <${Mug} face=${s.face} id=${s.id} dead=${on && shot ? 'night' : null} dim=${!!ban}>${!S.blind && html`<i class=${cls('corner', team(s.card.role))}><${Glyph} role=${s.card.role} /></i>`}<//><${Name}>${s.name}<//>${ban && html`<small>${ban === 'self' ? 'هو نفسه' : 'البارحة'}</small>`}</button>`;
+      <${Mug} face=${s.face} dead=${on && shot ? 'night' : null} dim=${!!ban}>${!S.blind && html`<i class=${cls('corner', team(s.card.role))}><${Glyph} role=${s.card.role} /></i>`}<//><${Name}>${s.name}<//>${ban && html`<small>${ban === 'self' ? 'هو نفسه' : 'البارحة'}</small>`}</button>`;
   })}</div>`;
 }
 
@@ -129,12 +130,12 @@ export function ManSheet({ id, change }) {
   if (!s) return null;
   const mark = how => { act('dead', { id, how }); close(); };
   if (change || !s.card) return html`<${CardSheet} s=${s} />`;
-  return html`<${Sheet} title=${s.name}><div class="person"><${Mug} face=${s.face} id=${s.id} dead=${s.dead} /><div class="acts">
+  return html`<${Sheet} title=${s.name}><div class="person"><${Player} s=${s} /><div class="acts">
     ${!S.blind && html`<${RoleTag} card=${s.card} />`}
     ${day && !s.dead && html`<${Btn} on=${() => mark('vote')}>${bend('انطرد[|ت] بالتصويت', s.g)}<//><${Btn} kind="plain" on=${() => mark('day')}><${Icon} is="skull" />${bend('مات[|ت]', s.g)}<//>`}
     ${day && s.dead && html`<${Btn} on=${() => { act('alive', { id }); close(); }}>${bend('رجّع[ه|ها] عايش[|ة]', s.g)}<//>`}
     <${Btn} kind="plain" on=${() => set({ sheet: { is: 'man', id, change: true } })}><${Icon} is="file" />${bend('بدّل ورقت[ه|ها]', s.g)}<//>
-  </div></div>${day && !s.dead && html`<p class="hint">${bend(cfg.rules.reveal ? 'ورقت[ه|ها] تنكشف للكل.' : 'ورقت[ه|ها] تبقى سر.', s.g)}</p>`}<//>`;
+  </div></div>${day && html`<${Arms} at=${id} />`}${day && !s.dead && html`<p class="hint">${bend(cfg.rules.reveal ? 'ورقت[ه|ها] تنكشف للكل.' : 'ورقت[ه|ها] تبقى سر.', s.g)}</p>`}<//>`;
 }
 
 /** The referee swaps the card in somebody's hand. */

@@ -1,31 +1,31 @@
-// The way in: the alley, the picture every player has taken, and the door of a room somebody sent.
+// The way in: the first page, the picture every player has taken, and the door of a room somebody sent.
 import { html, useEffect, useLayoutEffect, useRef, useState } from '../../vendor/preact.js';
-import { alley } from '../art/town.js';
-import { calm, shake, buzz } from '../fx.js';
-import { WAKING } from '../lines.js';
+import { toss } from '../air.js';
+import { logo } from '../art/look.js';
+import { calm } from '../fx.js';
+import { ARMS, WAKING } from '../lines.js';
 import { create, goHome, join, knock, sitBack } from '../net.js';
 import { randomFace, turn } from '../shared/face.js';
+import { stain } from '../shared/marks.js';
 import { bend, latin, num } from '../shared/say.js';
+import { play } from '../sfx.js';
 import { S, keepMe, set } from '../store.js';
-import { Btn, IBtn, Icon, Mug, Name, Sheet, Svg, cls } from '../ui.js';
+import { Btn, IBtn, Icon, Mug, Name, Pic, Sheet, cls, picture, portrait } from '../ui.js';
 
-/** The alley behind everything. A finger on it leaves a hole. */
-function Alley({ lit }) {
-  const [holes, more] = useState([]), box = useRef();
-  const shoot = e => {
-    const r = box.current.getBoundingClientRect();
-    more(a => [...a, { x: e.clientX - r.left, y: e.clientY - r.top, r: Math.random() * 360, id: Date.now() + Math.random() }].slice(-7));
-    shake(box.current, 0.35);
-    buzz(12);
-  };
-  return html`<div class=${cls('alley', lit ? 'lit' : 'unlit')} ref=${box} onPointerDown=${shoot}>
-    <${Svg} box="0 0 400 800" fit="xMidYMid slice" inner=${ALLEY} />
-    ${holes.map(h => html`<i class="shot" key=${h.id} style=${`left:${h.x}px;top:${h.y}px;rotate:${h.r}deg`} />`)}
-  </div>`;
+/** Three of them wait on the first page and put up with everything. */
+const CROWD = ['3429', '0000', '4291'], THINGS = Object.keys(ARMS);
+function Crowd({ lit }) {
+  const [them, change] = useState(CROWD.map(() => ({ marks: '', hurt: false }))), next = useRef(0);
+  const patch = (i, f) => change(all => all.map((x, k) => (k === i ? { ...x, ...f(x) } : x)));
+  const hit = (i, el) => toss(el, THINGS[next.current++ % 4], CROWD[i], mark => {
+    patch(i, x => ({ marks: stain(x.marks, mark), hurt: true }));
+    play('ouch', { face: CROWD[i], gain: 0.6 });
+    setTimeout(() => patch(i, () => ({ hurt: false })), 1300);
+  });
+  return html`<div class=${cls('crowd', !lit && 'unlit')} data-lint="off">${CROWD.map((f, i) => html`<button type="button" key=${f} data-quick tabindex="-1" aria-hidden="true" onClick=${e => hit(i, e.currentTarget)}><${Pic} src=${portrait(f, them[i].hurt ? 'ouch' : 'smug', them[i].marks, true)} /></button>`)}</div>`;
 }
-const ALLEY = alley();
 
-const Logo = () => html`<h1 class="logo" data-lint="off" aria-label="مافيا المحلة"><span>مافيا</span><b>المحلة</b></h1>`;
+export const Logo = () => html`<h1 class="logo" data-lint="off" aria-label="مافيا المحلة"><img src=${picture('logo', logo)} alt="" draggable=${false} /></h1>`;
 
 /** While the free server gets out of bed: the lamp is still off. */
 function Asleep({ text = 'دا نصحّي المحلة…' }) {
@@ -42,8 +42,8 @@ export function Home() {
   // somebody without a picture takes one first
   const open = () => (S.me.name ? create() : set({ studio: { then: create, go: 'افتح الغرفة' } }));
   return html`<main class="home">
-    <${Alley} lit=${lit} />
     <${Logo} />
+    <${Crowd} lit=${lit} />
     <div class="dock">
       ${S.note && html`<p class="note" role="alert"><${Icon} is="warn" />${S.note}</p>`}
       ${!lit ? html`<${Asleep} />` : html`
@@ -80,7 +80,7 @@ const PARTS = [[3, 'الراس'], [1, 'العيون'], [2, 'الحلگ'], [0, '�
 /** Face, name, he or she. */
 export function Pose() {
   const { me } = S, photo = useRef(), [flash, burst] = useState(0);
-  const change = face => { keepMe({ face }); burst(n => n + 1); };
+  const change = face => { keepMe({ face }); burst(n => n + 1); play('tap'); };
   return html`<div class="pose">
     <div class="photo" ref=${photo}>
       <${Mug} face=${me.face} />

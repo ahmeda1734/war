@@ -1,7 +1,10 @@
 // Decides which screen is up, and does what has to happen when the server says something new.
 import { html, render } from '../vendor/preact.js';
+import { air } from './air.js';
+import { stage } from './fx.js';
 import { heard, seated, takeBack } from './net.js';
 import { S, isHost, isRef, onChange, set, tab } from './store.js';
+import { setMute } from './sfx.js';
 import { Btn } from './ui.js';
 import { Cards, Late } from './screens/card.js';
 import { Day, Fall, Over, Paper } from './screens/day.js';
@@ -41,10 +44,12 @@ function App() {
     ${toast && html`<p class="toast" role="status" key=${toast.id}>${toast.text}</p>`}`;
 }
 
-const root = document.getElementById('app');
+setMute(S.mute);
+const root = document.getElementById('app'), bar = document.querySelector('meta[name=theme-color]');
 root.replaceChildren(); // the words that stood here while this file was on its way
 const draw = () => {
   document.documentElement.dataset.at = S.v ? (S.v.phase === 'night' && !isRef() ? 'dark' : S.v.phase) : tab.get('dark') && seated() ? 'dark' : 'home';
+  bar.content = document.documentElement.dataset.at === 'dark' ? '#000000' : S.v?.phase === 'night' ? '#0B2224' : '#EAF9F6';
   render(html`<${App} />`, root);
 };
 onChange(draw);
@@ -79,6 +84,9 @@ heard.add((v, old) => {
       if (s) turn({ show: { is: 'fall', id: s.id, how: s.dead }, sheet: null });
     }
   }
+  air(v, old);
+  if (old && lead && v.phase !== old.phase) { if (v.phase === 'cards') stage('deal', { n: v.seats.length - 1 }); else if (v.phase === 'night') stage('nightfall'); }
+  if (old && v.phase === 'lobby' && isHost() && v.seats.length > old.seats?.length) stage('join', { n: v.seats.length - 1, gain: 0.8 });
   awake();
 });
 

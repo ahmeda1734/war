@@ -1,33 +1,35 @@
 // The card. It shows only while a thumb holds it down; whatever happens to the thumb or the phone hides it again.
 import { html, useEffect, useLayoutEffect, useRef, useState } from '../../vendor/preact.js';
+import { logo } from '../art/look.js';
 import { buzz } from '../fx.js';
 import { act } from '../net.js';
 import { GANGS, ROLES, TEAMS } from '../shared/roles.js';
 import { bend } from '../shared/say.js';
+import { play } from '../sfx.js';
 import { S, myself, seat } from '../store.js';
-import { Cat, Icon, Mug, Name, Scene, cls } from '../ui.js';
+import { Icon, Mug, Name, Scene, cls, picture } from '../ui.js';
 
-/** The front of a card, big. */
+/** The front of a card, big. From across the room all of them look the same: the same frame, the same rows; only the words differ. */
 export function Front({ role, gang, kin = [], fresh, g = 'm' }) {
   const r = ROLES[role];
-  return html`<div class=${cls('front', r.team)}>
+  return html`<div class="front">
     <${Scene} role=${role} />
     ${fresh && html`<b class="fresh">تبدّلت!</b>`}
     <div class="slip">
       <h2>${r.name}</h2>
       <p class="side">${gang ? GANGS[gang] : TEAMS[r.team].side}<span><${Icon} is=${r.when === 'night' ? 'moon' : 'sun'} />${bend(r.when === 'night' ? 'شغل[ك|چ] بالليل' : 'شغل[ك|چ] بالنهار', g)}</span></p>
       <p class="what">${bend(r.what, g)}</p>
-      ${r.kin && html`<p class="kin">${kin.length ? html`<small>${bend('ربع[ك|چ]:', g)}</small>${kin.map(id => { const s = seat(id); return s && html`<span key=${id}><${Mug} face=${s.face} /><${Name}>${s.name}<//></span>`; })}` : html`<small>${bend('إنت[|ي] وحد[ك|چ]، بلا ربع.', g)}</small>`}</p>`}
+      <p class="kin">${!r.kin ? html`<small>${bend('ما تعرف[|ين] أحد. الكل مشبوه.', g)}</small>` : kin.length ? html`<small>${bend('ربع[ك|چ]:', g)}</small>${kin.map(id => { const s = seat(id); return s && html`<span key=${id}><${Mug} face=${s.face} /><${Name}>${s.name}<//></span>`; })}` : html`<small>${bend('إنت[|ي] وحد[ك|چ]، بلا ربع.', g)}</small>`}</p>
     </div>
   </div>`;
 }
 
-export const Back = () => html`<div class="back"><${Cat} c="#E0323B" /><b>سرّي</b></div>`;
+export const Back = () => html`<div class="back"><img src=${picture('logo', logo)} alt="" draggable=${false} /><b>سرّي</b></div>`;
 
 /**
  * Hold to look. `children(shown)` draws the card; the pressing place is below it, so the hand does not cover it.
  */
-export function Hold({ label, children }) {
+export function Hold({ label, is = 'hold', children }) {
   const [down, press] = useState(false);
   const { card } = S.v;
   // The thumb slid away, a call came in, the phone was locked. These listen all the time: attached only once the card
@@ -41,13 +43,14 @@ export function Hold({ label, children }) {
   useEffect(() => {
     if (!down) return;
     buzz(10);
+    play('flip');
     const seen = setTimeout(() => act('seen'), 450);
-    return () => clearTimeout(seen);
+    return () => { clearTimeout(seen); play('unflip'); };
   }, [down]);
   if (!card) return null;
   const start = e => { if (e.button > 0) return; e.preventDefault(); press(true); };
-  return html`${children(down)}<button type="button" class=${cls('hold', down && 'down')} onPointerDown=${start} onContextMenu=${e => e.preventDefault()}
-    onKeyDown=${e => { if ([' ', 'Enter'].includes(e.key)) { e.preventDefault(); if (!e.repeat) press(true); } }}><${Icon} is="hold" /><span>${label}</span></button>`;
+  return html`${children(down)}<button type="button" class=${cls('hold', down && 'down')} aria-label=${`${label}: اضغط وامسك`} onPointerDown=${start} onContextMenu=${e => e.preventDefault()}
+    onKeyDown=${e => { if ([' ', 'Enter'].includes(e.key)) { e.preventDefault(); if (!e.repeat) press(true); } }}><${Icon} is=${is} /><span>${label}</span></button>`;
 }
 
 /** The card as a thing that turns over. The front is only in the page while it is held. */
@@ -70,4 +73,4 @@ export function Cards() {
 }
 
 /** Somebody who walked in during a game. */
-export const Late = () => html`<main class="page deal"><header class="top"><h1>اللعبة ماشية</h1></header><${Cat} c="#E0323B" /><p class="hint">وصلت متأخر. الجاية إلك، إلا إذا الحكم نطاك ورقة هسه.</p></main>`;
+export const Late = () => html`<main class="page deal"><header class="top"><h1>اللعبة ماشية</h1></header><${Mug} face="0000" mood="smug" /><p class="hint">وصلت متأخر. الجاية إلك، إلا إذا الحكم نطاك ورقة هسه.</p></main>`;

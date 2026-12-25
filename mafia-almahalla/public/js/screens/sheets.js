@@ -5,7 +5,8 @@ import { act, leave } from '../net.js';
 import { ROLES, TEAMS } from '../shared/roles.js';
 import { bend, num } from '../shared/say.js';
 import { S, isHost, isRef, set } from '../store.js';
-import { Btn, Icon, Scene, Sheet, cls } from '../ui.js';
+import { Btn, Icon, Scene, Sheet, Switch, cls } from '../ui.js';
+import { silence } from './arms.js';
 import { invite } from './share.js';
 
 export const HowSheet = () => html`<${Sheet} title="شلون نلعب؟" paper><ol class="how">${HOW.map(([h, t], i) => html`<li key=${h}><b>${num(i + 1)}</b><span><strong>${h}</strong>${t}</span></li>`)}</ol>
@@ -21,7 +22,7 @@ export function Menu() {
   const { v } = S, playing = !['lobby', 'over'].includes(v.phase), [sure, ask] = useState(null);
   /** What cannot be taken back is pressed twice. */
   const twice = (k, text, again, f) => html`<${Btn} kind=${sure === k ? 'main' : 'plain'} on=${() => (sure === k ? f() : ask(k))}>${sure === k ? again : text}<//>`;
-  return html`<${Sheet} title=${`غرفة ${num(v.code)}`}><div class="acts tall">
+  return html`<${Sheet} title=${`غرفة ${num(v.code)}`}><label class="line"><span>الصوت</span><${Switch} label="الصوت" on=${!S.mute} flip=${silence} /></label><div class="acts tall">
     <${Btn} kind="plain" on=${invite}><${Icon} is="qr" />دز الرابط<//>
     <${Btn} kind="plain" on=${() => set({ sheet: { is: 'how' } })}>شلون نلعب؟<//>
     <${Btn} kind="plain" on=${() => set({ sheet: { is: 'roles' } })}>منو بالمحلة؟<//>

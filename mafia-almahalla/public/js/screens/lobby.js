@@ -5,21 +5,18 @@ import { act } from '../net.js';
 import { ROLES } from '../shared/roles.js';
 import { bend, count, num } from '../shared/say.js';
 import { S, isHost, myself, seat, set, toast } from '../store.js';
-import { Btn, Glyph, IBtn, Icon, LYING, Mug, Name, Scene, Sheet, Stepper, Switch, cls, useMedia, useSoon } from '../ui.js';
+import { Btn, Glyph, IBtn, Icon, LYING, Mug, Name, Player, Scene, Sheet, Stepper, Switch, cls, useMedia, useSoon } from '../ui.js';
+import { Arms, hurl } from './arms.js';
 import { invite } from './share.js';
 
 const players = n => count(n, 'لاعب واحد', 'لاعبين', 'لاعبين', 'لاعب');
 
-/** Everybody on the wall, with the thread that ties them together. */
+/** Everybody who is in the room. */
 export function Board({ press }) {
-  const { v } = S, cols = useMedia(LYING) ? 8 : 4, all = v.seats, rows = Math.ceil(all.length / cols);
-  const at = i => [cols - 0.5 - (i % cols), Math.floor(i / cols) + 0.07].join(','); // from the right, like the writing
-  // from one row to the next it runs behind the pictures: nobody gets a line through the face
-  const thread = (kind, lines) => html`<svg class=${`thread ${kind}`} viewBox=${`0 0 ${cols} ${rows}`} preserveAspectRatio="none" aria-hidden="true">${lines.map(l => html`<polyline points=${l.map(at).join(' ')} />`)}</svg>`;
+  const { v } = S, cols = useMedia(LYING) ? 8 : 4;
   return html`<section class="board" style=${`--cols:${cols}`}>
-    ${thread('under', [all.map((_, i) => i)])}${thread('over', Array.from({ length: rows }, (_, r) => all.map((_, i) => i).slice(r * cols, (r + 1) * cols)))}
-    ${all.map((s, i) => html`<button type="button" class=${cls('pinned', !s.on && 'away')} key=${s.id} style=${`--tilt:${((i * 37) % 7) - 3}deg`} onClick=${() => press?.(s)} aria-label=${`${s.name}${s.id === v.ref ? '، الحكم' : ''}`}>
-      <${Mug} face=${s.face}>${s.id === v.ref && html`<b class="badge"><${Icon} is="whistle" />الحكم</b>`}<//>
+    ${v.seats.map(s => html`<button type="button" class=${cls('pinned', !s.on && 'away')} key=${s.id} data-quick onClick=${() => press?.(s)} aria-label=${`${s.name}${s.id === v.ref ? '، الحكم' : ''}`}>
+      <${Player} s=${s}>${s.id === v.ref && html`<b class="badge"><${Icon} is="whistle" />الحكم</b>`}<//>
       <span class="cap"><${Name}>${s.name}<//>${s.id === v.host && html`<${Icon} is="key" />`}</span>
     </button>`)}
   </section>`;
@@ -91,12 +88,12 @@ function Start() {
 
 export function Lobby() {
   const { v } = S, host = isHost(), me = myself();
-  const press = s => (s.id === v.me ? set({ studio: { go: 'تمام', then: () => { act('me', S.me); set({ studio: null }); } }, me: { ...S.me, name: me.name, face: me.face, g: me.g } }) : host && set({ sheet: { is: 'guest', id: s.id } }));
+  const press = s => (s.id === v.me ? set({ studio: { go: 'تمام', then: () => { act('me', S.me); set({ studio: null }); } }, me: { ...S.me, name: me.name, face: me.face, g: me.g } }) : host ? set({ sheet: { is: 'guest', id: s.id } }) : hurl(s.id));
   return html`<main class="page lobby">
     <header class="top"><button type="button" class="case" onClick=${invite} aria-label=${`رمز الغرفة ${num(v.code)}، دز الرابط`}><small>رمز الغرفة</small><b>${num(v.code)}</b></button><${Btn} kind="paper" on=${invite}><${Icon} is="qr" />دز الرابط<//><${IBtn} is="more" label="القائمة" on=${() => set({ sheet: { is: 'menu' } })} /></header>
     <${Board} press=${press} />
     ${host ? html`<${File} />` : html`<${Summary} />`}
-    ${host ? html`<${Start} />` : html`<footer class="dock"><p class="state wait"><i class="dots" />${v.ref === v.me ? bend('إنت[|ي] الحكم. المضيف دا يرتب الورق', me.g) : 'المضيف دا يرتب الورق'}</p></footer>`}
+    ${host ? html`<${Start} />` : html`<footer class="dock"><p class="state wait"><i class="dots" />${v.ref === v.me ? bend('إنت[|ي] الحكم. المضيف دا يرتب الورق', me.g) : 'المضيف دا يرتب الورق'}</p><${Arms} /></footer>`}
   </main>`;
 }
 
@@ -105,10 +102,10 @@ export function Lobby() {
 export function GuestSheet({ id }) {
   const s = seat(id), close = () => set({ sheet: null });
   if (!s) return null;
-  return html`<${Sheet} title=${s.name}><div class="person"><${Mug} face=${s.face} /><div class="acts">
+  return html`<${Sheet} title=${s.name}><div class="person"><${Player} s=${s} /><div class="acts">
     ${!s.bot && s.id !== S.v.ref && html`<${Btn} on=${() => { act('ref', { id }); close(); }}><${Icon} is="whistle" />${bend('خلي[ه|ها] الحكم', s.g)}<//>`}
     <${Btn} kind="plain" on=${() => { act('kick', { id }); close(); }}><${Icon} is="door" />${bend('طلّع[ه|ها] من الغرفة', s.g)}<//>
-  </div></div><//>`;
+  </div></div><${Arms} at=${id} /><//>`;
 }
 
 export const RefSheet = () => html`<${Sheet} title="منو الحكم؟"><p class="hint">الحكم ما يلعب. يشوف كل الورق ويقرا الليل بصوته.</p>
