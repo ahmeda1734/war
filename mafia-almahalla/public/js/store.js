@@ -50,6 +50,8 @@ export function toast(text) {
   hush = setTimeout(() => set({ toast: null }), 2600 + text.length * 35);
 }
 
+/** Which of the ready lines is next; the second game in a room does not begin with those of the first. */
+export const nth = v => v.n - 1 + 2 * (v.games - 1);
 export const isHost = () => !!S.v && S.v.host === S.v.me;
 export const isRef = () => !!S.v && S.v.ref === S.v.me;
 export const seat = id => S.v?.seats?.find(s => s.id === id);

@@ -306,6 +306,7 @@ const ACTS = {
     if (p.why) throw new Oops('الورق ما يكفي بالضبط، عدّل العدد.');
     const cards = draw(this.set, ids.length, this.rng), dealt = deal(ids, cards, this.rng);
     this.clear();
+    this.games++;         // also when it is broken off: the next one has its own morning papers and its own forged cards
     this.gangs = p.gangs;
     this.deck = { cards: count(cards), secret: p.secret };
     for (const [id, card] of dealt) { const s = this.who(id); s.card = { ...card, seen: s.bot, fresh: false }; }
@@ -383,7 +384,6 @@ const ACTS = {
     this.phase = 'over';
     this.win = m.win;
     this.timer = null;
-    this.games++;
   } },
 
   /* another one, or enough of this one */

@@ -5,17 +5,18 @@ import { FALL, OVER, PAPER } from '../lines.js';
 import { act } from '../net.js';
 import { GANGS, team, title } from '../shared/roles.js';
 import { bend, count, num, walk } from '../shared/say.js';
-import { S, isHost, isRef, myself, seat, set } from '../store.js';
+import { S, isHost, isRef, myself, nth, seat, set } from '../store.js';
 import { Btn, Glyph, IBtn, Icon, Mug, Name, Player, RoleTag, Scene, clock, cls, useLeft } from '../ui.js';
 import { Arms, Mute, hurl } from './arms.js';
 import { Flip, Hold } from './card.js';
+import { Forge } from './fake.js';
 
 /* ---------- the paper ---------- */
 
 /** What the paper says this morning; the same on every phone. */
 export function news() {
   const { v } = S, dead = v.news.filter(x => x.how === 'night').map(x => seat(x.id)).filter(Boolean);
-  const it = walk(PAPER[dead.length > 1 ? 'many' : dead.length ? 'one' : 'none'], v.n - 1, v.code), g = dead[0]?.g;
+  const it = walk(PAPER[dead.length > 1 ? 'many' : dead.length ? 'one' : 'none'], nth(v), v.code), g = dead[0]?.g;
   // names stand in <bdi>, so a Latin one does not turn the line around
   const put = s => bend(s, g).split(/(\{\w+\})/).map(x => (x === '{who}' ? html`<${Name}>${dead[0].name}<//>` : x === '{names}' ? dead.map((s2, i) => html`${i ? ' و' : ''}<${Name}>${s2.name}<//>`) : x));
   return { dead, head: put(it.head), sub: put(it.sub), ad: walk(PAPER.ads, v.n + v.games, v.code) };
@@ -48,7 +49,7 @@ export function Fall({ id, how }) {
     return () => t.forEach(clearTimeout);
   }, []);
   if (!s) return null;
-  const say = (a, i = 0) => bend(walk(a, S.v.n - 1 + i, id), s.g), { card } = s;
+  const say = (a, i = 0) => bend(walk(a, nth(S.v) + i, id), s.g), { card } = s;
   return html`<div class="show fall" ref=${box} role="dialog" aria-label=${s.name} onClick=${() => beat > 2 && set({ show: null })}>
     <div class=${cls('mugshot', beat > 2 && card && 'aside')}><${Mug} face=${s.face} who=${s.id} mood=${beat > 0 ? 'ouch' : 'calm'} marks=${s.marks} />${beat > 0 && html`<b class="bigstamp">${bend(FALL[how] ?? FALL.day, s.g)}</b>`}</div>
     <h2><${Name}>${s.name}<//></h2>
@@ -82,9 +83,10 @@ export function Day() {
     <${Headline} />
     <${Timer} />
     <section class=${cls('grid suspects', all.length < 7 && 'few')}>${all.map(s => html`<${Suspect} s=${s} key=${s.id}>${s.dead ? html`<${RoleTag} card=${s.card} short />` : s.out && html`<small>ينتظر</small>`}<//>`)}</section>
+    ${v.card && html`<${Forge} />`}
     ${me?.dead && html`<p class="hint ghost"><${Icon} is="skull" />${bend('إنت ميت[|ة]. اسكت[|ي]، بس الشمر مسموح.', me.g)}</p>`}
     ${!v.card && html`<p class="hint">وصلت متأخر. تفرّج واشمر، والجاية إلك.</p>`}
-    <footer class="dock pocket">${v.card && html`<${Hold} label="ورقتك" is="card">${shown => html`<div class=${cls('raise', shown && 'up')} aria-hidden=${!shown}><${Flip} shown=${shown} /></div>`}<//>`}<${Arms} /></footer>
+    <footer class="dock pocket">${v.card && html`<${Hold} label="ورقتك" is="card">${(shown, thumb) => html`<div class=${cls('raise', thumb && 'up')} aria-hidden=${!shown}><${Flip} shown=${shown} thumb=${thumb} /></div>`}<//>`}<${Arms} /></footer>
   </main>`;
 }
 

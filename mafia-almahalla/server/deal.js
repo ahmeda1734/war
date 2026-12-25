@@ -1,15 +1,12 @@
 // Which cards are in the deck, and who gets which. Plain functions: no sockets, no clocks.
 // The owner does not want strength numbers per character: what keeps a deck fair here is only how
 // many mafia there are for that many players, and in a surprise deck the rule in draw().
-import { ROLES, SPECIALS } from '../public/js/shared/roles.js';
+import { ROLES, SPECIALS, suggest } from '../public/js/shared/roles.js';
 import { dice, shuffle } from './dice.js';
 
 export const MIN = 4, MAX = 12, GANGS_FROM = 10;
 export const PRESETS = ['classic', 'surprise', 'gangs', 'custom'];
 export const RULES = ['reveal', 'self', 'twice', 'calm'];
-
-/** How many mafia for this many players. */
-export const suggest = n => (n < 7 ? 1 : n < 10 ? 2 : 3);
 
 const only = (...roles) => Object.fromEntries(SPECIALS.map(r => [r, roles.includes(r)]));
 const classic = () => only('detective', 'doctor');

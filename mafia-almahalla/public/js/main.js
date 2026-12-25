@@ -3,11 +3,12 @@ import { html, render } from '../vendor/preact.js';
 import { air } from './air.js';
 import { stage } from './fx.js';
 import { heard, seated, takeBack } from './net.js';
-import { S, isHost, isRef, onChange, set, tab } from './store.js';
+import { S, isHost, isRef, nth, onChange, set, tab } from './store.js';
 import { setMute } from './sfx.js';
 import { Btn } from './ui.js';
 import { Cards, Late } from './screens/card.js';
 import { Day, Fall, Over, Paper } from './screens/day.js';
+import { ForgeSheet } from './screens/fake.js';
 import { CodeSheet, Door, Home, Returning, Studio } from './screens/home.js';
 import { BotsSheet, GuestSheet, Lobby, RefSheet } from './screens/lobby.js';
 import { Night } from './screens/night.js';
@@ -15,7 +16,7 @@ import { AllSheet, ManSheet, RefCards, RefDay, RefNight, WinSheet } from './scre
 import { ShareSheet } from './screens/share.js';
 import { HowSheet, Menu, RoleSheet, RolesSheet } from './screens/sheets.js';
 
-const SHEETS = { code: CodeSheet, share: ShareSheet, how: HowSheet, role: RoleSheet, roles: RolesSheet, menu: Menu, guest: GuestSheet, ref: RefSheet, bots: BotsSheet, man: ManSheet, all: AllSheet, win: WinSheet };
+const SHEETS = { code: CodeSheet, share: ShareSheet, how: HowSheet, role: RoleSheet, roles: RolesSheet, menu: Menu, forge: ForgeSheet, guest: GuestSheet, ref: RefSheet, bots: BotsSheet, man: ManSheet, all: AllSheet, win: WinSheet };
 const PLAYER = { cards: Cards, day: Day, over: Over, lobby: Lobby }, LEADER = { cards: RefCards, night: RefNight, day: RefDay, over: Over, lobby: Lobby };
 
 function screen() {
@@ -29,7 +30,7 @@ function screen() {
   }
   if (S.studio) return html`<${Studio} />`;
   if (isRef()) return html`<${LEADER[v.phase]} />`;
-  if (v.phase === 'night') return html`<${Night} n=${v.n} code=${v.code} lost=${v.lost} boss=${isHost()} />`;
+  if (v.phase === 'night') return html`<${Night} n=${nth(v)} code=${v.code} lost=${v.lost} boss=${isHost()} />`;
   if (v.phase === 'cards' && !v.card) return html`<${Late} />`;
   return html`<${PLAYER[v.phase]} />`;
 }
@@ -72,7 +73,7 @@ document.addEventListener('click', e => {
 
 heard.add((v, old) => {
   const lead = v.ref === v.me;
-  tab.set('dark', v.phase === 'night' && !lead ? { n: v.n, code: v.code } : null);
+  tab.set('dark', v.phase === 'night' && !lead ? { n: nth(v), code: v.code } : null);
   // what was open belongs to the phase before; at night no phone may show anything of its own
   if (v.phase !== old?.phase) {
     scrollTo(0, 0);

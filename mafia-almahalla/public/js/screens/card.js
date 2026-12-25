@@ -6,8 +6,9 @@ import { act } from '../net.js';
 import { GANGS, ROLES, TEAMS } from '../shared/roles.js';
 import { bend } from '../shared/say.js';
 import { play } from '../sfx.js';
-import { S, myself, seat } from '../store.js';
+import { S, myself, seat, set } from '../store.js';
 import { Icon, Mug, Name, Scene, cls, picture } from '../ui.js';
+import { Forge, forged } from './fake.js';
 
 /** The front of a card, big. From across the room all of them look the same: the same frame, the same rows; only the words differ. */
 export function Front({ role, gang, kin = [], fresh, g = 'm' }) {
@@ -26,50 +27,61 @@ export function Front({ role, gang, kin = [], fresh, g = 'm' }) {
 
 export const Back = () => html`<div class="back"><img src=${picture('logo', logo)} alt="" draggable=${false} /><b>سرّي</b></div>`;
 
+/** The card lies there this long before it turns. A quick press shows nothing, so two of them can ask for the forged one. */
+const REST = 220, TWICE = 520;
 /**
- * Hold to look. `children(shown)` draws the card; the pressing place is below it, so the hand does not cover it.
+ * Hold to look. `children(shown, thumb)` draws the card: `thumb` is down at once, `shown` is false, 'real' or 'fake'.
+ * The pressing place is below the card, so the hand does not cover it.
  */
 export function Hold({ label, is = 'hold', children }) {
-  const [down, press] = useState(false);
+  const [thumb, feel] = useState(false), [shown, show] = useState(false), last = useRef({ from: -1e4, quick: false, t: 0 }).current;
   const { card } = S.v;
   // The thumb slid away, a call came in, the phone was locked. These listen all the time: attached only once the card
   // is open, they would miss a quick tap on a slow phone, and the card would stay open for everybody.
   useLayoutEffect(() => {
-    const up = () => press(false);
+    const up = () => { clearTimeout(last.t); last.quick = performance.now() - last.from < REST; feel(false); show(false); };
     const ways = [[window, 'pointerup'], [window, 'pointercancel'], [window, 'blur'], [window, 'pagehide'], [document, 'visibilitychange'], [window, 'keyup']];
     ways.forEach(([t, e]) => t.addEventListener(e, up));
-    return () => ways.forEach(([t, e]) => t.removeEventListener(e, up));
+    return () => { clearTimeout(last.t); ways.forEach(([t, e]) => t.removeEventListener(e, up)); };
   }, []);
   useEffect(() => {
-    if (!down) return;
-    buzz(10);
+    if (!shown) return;
     play('flip');
-    let told = false;
-    const at = performance.now(), seen = () => { if (!told) { told = true; act('seen'); } }, t = setTimeout(seen, 450);
-    return () => { clearTimeout(t); if (performance.now() - at > 400) seen(); play('unflip'); }; // a slow phone's clock may be late
-  }, [down]);
+    let told = shown === 'fake'; // only a look at the real one is a look
+    const at = performance.now(), seen = () => { if (!told) { told = true; act('seen'); } }, t = setTimeout(seen, 250);
+    return () => { clearTimeout(t); if (performance.now() - at > 200) seen(); play('unflip'); }; // a slow phone's clock may be late
+  }, [shown]);
   if (!card) return null;
-  const start = e => { if (e.button > 0) return; e.preventDefault(); press(true); };
-  return html`${children(down)}<button type="button" class=${cls('hold', down && 'down')} aria-label=${`${label}: اضغط وامسك`} onPointerDown=${start} onContextMenu=${e => e.preventDefault()}
-    onKeyDown=${e => { if ([' ', 'Enter'].includes(e.key)) { e.preventDefault(); if (!e.repeat) press(true); } }}><${Icon} is=${is} /><span>${label}</span></button>`;
+  const down = () => {
+    const now = performance.now(), which = last.quick && now - last.from < TWICE && forged() ? 'fake' : 'real';
+    Object.assign(last, { from: now, quick: false });
+    clearTimeout(last.t);
+    last.t = setTimeout(() => show(which), REST);
+    if (S.toast) set({ toast: null }); // nothing may lie on the card
+    feel(true);
+    buzz(10);
+  };
+  return html`${children(shown, thumb)}<button type="button" class=${cls('hold', thumb && 'down')} aria-label=${`${label}: اضغط وامسك`} onPointerDown=${e => { if (e.button > 0) return; e.preventDefault(); down(); }} onContextMenu=${e => e.preventDefault()}
+    onKeyDown=${e => { if ([' ', 'Enter'].includes(e.key)) { e.preventDefault(); if (!e.repeat) down(); } }}><${Icon} is=${is} /><span>${label}</span></button>`;
 }
 
-/** The card as a thing that turns over. The front is only in the page while it is held. */
-export function Flip({ shown }) {
-  const [front, keep] = useState(false), fresh = useRef(false);
-  if (shown && S.v.card.fresh) fresh.current = true; // stays for the whole look, though the server hears of it after a moment
-  if (!shown && !front) fresh.current = false;
+/** The card as a thing that turns over. A front is only in the page while it is held. */
+export function Flip({ shown, thumb }) {
+  const [front, keep] = useState(null), fresh = useRef(false), now = shown || front;
+  if (shown === 'real' && S.v.card.fresh) fresh.current = true; // stays for the whole look, though the server hears of it after a moment
+  if (!now) fresh.current = false;
   useEffect(() => {
-    if (shown) return keep(true);
-    const t = setTimeout(() => keep(false), 260); // after it has turned back
+    if (shown) return keep(shown);
+    const t = setTimeout(() => keep(null), 260); // after it has turned back
     return () => clearTimeout(t);
   }, [shown]);
-  return html`<div class=${cls('flip', shown && 'open')}><div class="turning"><${Back} />${(shown || front) && html`<${Front} ...${S.v.card} fresh=${fresh.current} g=${myself()?.g} />`}</div></div>`;
+  const card = now === 'fake' ? forged() : S.v.card;
+  return html`<div class=${cls('flip', shown && 'open', thumb && 'lift')}><div class="turning"><${Back} />${now && card && html`<${Front} ...${card} fresh=${now === 'real' && fresh.current} g=${myself()?.g} />`}</div></div>`;
 }
 
 export function Cards() {
-  return html`<main class="page deal"><header class="top"><h1>توزّع الورق</h1></header>
-    <${Hold} label="اضغط وامسك">${shown => html`<${Flip} shown=${shown} /><p class="hint">${shown ? 'ارفع إصبعك وتختفي' : 'خلي ظهرك للحايط، وشوف ورقتك وحدك.'}</p>`}<//>
+  return html`<main class="page deal"><header class="top"><h1>توزّع الورق</h1><${Forge} /></header>
+    <${Hold} label="اضغط وامسك">${(shown, thumb) => html`<${Flip} shown=${shown} thumb=${thumb} /><p class="hint">${shown ? 'ارفع إصبعك وتختفي' : 'خلي ظهرك للحايط، وشوف ورقتك وحدك.'}</p>`}<//>
   </main>`;
 }
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ROLES, SPECIALS } from '../public/js/shared/roles.js';
-import { choose, count, deal, defaults, draw, flip, plan, suggest } from '../server/deal.js';
+import { ROLES, SPECIALS, suggest } from '../public/js/shared/roles.js';
+import { choose, count, deal, defaults, draw, flip, plan } from '../server/deal.js';
 import { seeded } from '../server/dice.js';
 
 const tally = cards => Object.fromEntries(count(cards));

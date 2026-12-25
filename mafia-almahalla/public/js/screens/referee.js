@@ -4,7 +4,7 @@ import { CALL, TASK } from '../lines.js';
 import { act } from '../net.js';
 import { GANGS, ROLES, team } from '../shared/roles.js';
 import { bend, count, num, walk } from '../shared/say.js';
-import { S, save, seat, set } from '../store.js';
+import { S, nth, save, seat, set } from '../store.js';
 import { Btn, Glyph, IBtn, Icon, Mug, Name, Player, RoleTag, Scene, Sheet, cls, useSoon } from '../ui.js';
 import { Arms, Mute } from './arms.js';
 import { Headline, Timer } from './day.js';
@@ -69,7 +69,7 @@ function Step({ step, night, first, pick, choose, told }) {
   const { v } = S, line = call(step), is = !pick || !told ? 'none' : night.says[step.id] ? 'mafia' : 'town';
   return html`<section class="say">
       <small>اقراها بصوت عالي</small>
-      ${first && html`<p>${walk(CALL.open, v.n - 1, v.code)}</p>`}
+      ${first && html`<p>${walk(CALL.open, nth(v), v.code)}</p>`}
       <p class="big">${line.wake}</p>
       <p>${step.meet ? CALL.meet : line.ask}</p>
     </section>

@@ -67,6 +67,18 @@ async function hold(p, f) {
   await p.waitForSelector('.front', { state: 'detached' });
   return r;
 }
+/** The same to the eye? One dot at an edge may be a shade lighter, a knife may not be missing. */
+async function alike(a, b) {
+  const eye = await browser.newPage();
+  const r = await eye.evaluate(async pair => {
+    const [m, n] = await Promise.all(pair.map(async s => { const i = new Image(); i.src = `data:image/png;base64,${s}`; await i.decode(); const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); return c.getImageData(0, 0, i.width, i.height).data; }));
+    let off = 0;
+    for (let i = 0; i < m.length; i += 4) if (Math.abs(m[i] - n[i]) + Math.abs(m[i + 1] - n[i + 1]) + Math.abs(m[i + 2] - n[i + 2]) > 40) off++;
+    return m.length === n.length && off < 40;
+  }, [a, b].map(x => x.toString('base64')));
+  await eye.close();
+  return r;
+}
 const dawn = async h => { while (!await btn(h, /طلّع الصبح/).count()) { await press(h, /^التالي/); await sleep(60); } };
 const paper = p => tap(p, p.locator('.show .btn'));
 const pick = async (h, name) => { await tap(h, h.locator('.pickme', { hasText: name })); await h.locator('.pickme.on', { hasText: name }).waitFor(); };
@@ -141,6 +153,50 @@ const parts = {
     await done();
   },
 
+  /** The forged card: two quick presses and hold. Nobody can tell it from a true one, and nobody hears of it. */
+  async forge() {
+    const { host, rest, code, done } = await room(8), { game } = app.rooms.find(code), told = [], act = game.act;
+    game.act = function (id, m) { told.push([id, m.t]); return act.call(this, id, m); };
+    await press(host, 'وزّع الورق'); await Promise.all(rest.map(p => p.waitForSelector('.hold')));
+    const me = p => view(p).seats.find(s => s.id === view(p).me), role = p => view(p).card.role;
+    const twice = async (p, f) => { const b = await p.locator('.hold').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await sleep(70); await p.mouse.up(); await sleep(110); return hold(p, f); };
+    const front = p => p.locator('.front').innerText(), make = async (p, name) => { await press(p, /^زوّر/); await tap(p, p.locator(`.who.give:has(b:text-is("${name}"))`)); };
+    // somebody of the mafia, and somebody else who is spoken to in the same way, or the words would differ
+    const [[bad, good]] = rest.filter(p => role(p) === 'mafia').flatMap(b => rest.filter(p => role(p) !== 'mafia' && me(p).g === me(b).g).map(p => [b, p]));
+    const other = rest.find(p => role(p) !== 'mafia' && p !== good), name = { citizen: 'المواطن', doctor: 'الطبيب', detective: 'المحقق' }[role(good)];
+
+    // without a forged card two presses are two looks at the real one
+    assert.ok((await twice(good, () => front(good))).includes(name));
+    // the mafia looks like everybody else
+    told.length = 0;
+    await make(bad, name); await bad.locator('.ways').waitFor(); await press(bad, 'فهمت');
+    assert.equal(await twice(bad, () => front(bad)), await hold(good, () => front(good)), 'word for word a true card');
+    assert.ok(!told.some(([id]) => id === me(bad).id), 'the server is not told, not even that he has looked');
+    assert.match(await hold(bad, () => front(bad)), /المافيا/, 'one press is the real one');
+    await until(() => told.some(([id, t]) => id === me(bad).id && t === 'seen'), 'the referee to hear of the look at the real one');
+    // and somebody else plays the mafia, with the friends of his choice
+    await make(other, 'المافيا'); await other.getByText(/منو ربع[كچ] بالمزوّرة/).waitFor();
+    assert.equal(await other.locator('.pickme.on').count(), 1, 'as many names as on a true card');
+    const victim = me(good).name; if (!await other.locator('.pickme.on', { hasText: victim }).count()) await tap(other, other.locator('.pickme', { hasText: victim })); await other.locator('.pickme.on', { hasText: victim }).waitFor();
+    assert.equal(await other.locator('.pickme.on').count(), 1);
+    await press(other, 'اطبعها'); await press(other, 'فهمت');
+    const seen = await twice(other, () => front(other)); assert.match(seen, /المافيا/); assert.ok(seen.includes(victim));
+
+    await press(host, /نزّل الليل/); await Promise.all(rest.map(p => p.waitForSelector('.night'))); await dawn(host); await press(host, /طلّع الصبح/); await Promise.all([host, ...rest].map(paper));
+    await bad.reload(); await bad.waitForSelector('.suspects'); await sleep(200);
+    // side by side in the day: the same picture, not only the same words
+    const [x, y] = [await twice(bad, () => bad.locator('.flip').screenshot()), await hold(good, () => good.locator('.flip').screenshot())];
+    assert.ok(await alike(x, y), 'the forged card is the same picture');
+    assert.ok(!await alike(x, await hold(bad, () => bad.locator('.flip').screenshot())), 'and this check would notice another one');
+    await press(bad, /^زوّر/); await press(bad, /^احرگ/); assert.match(await twice(bad, () => front(bad)), /المافيا/, 'burnt');
+    // the next game begins with clean hands and with its own paper, also after one that was broken off
+    await press(host, 'القائمة'); await press(host, 'وگف اللعبة'); await press(host, /^أكيد/);
+    await press(host, 'وزّع الورق'); await other.waitForSelector('.hold');
+    assert.equal(await twice(other, () => front(other)), await hold(other, () => front(other)));
+    await press(host, /نزّل الليل/); await other.waitForSelector('.night'); await dawn(host); await press(host, /طلّع الصبح/); await other.waitForSelector('.gazette');
+    await done();
+  },
+
   /** Slippers through the room: who is hit hears of it, all see the same face afterwards, three a day, and nothing of it in the dark. */
   async throws() {
     const { host, rest, code, done } = await room(5, { calm: false }), { game } = app.rooms.find(code), [a, b, c, d] = rest, dice = game.rng;
@@ -171,14 +227,7 @@ const parts = {
     await tap(host, host.locator('.row-man', { hasText: 'حسون' })); game.rng = () => 0.1; await host.locator('.sheet [data-arm=slipper]').click(); await press(host, 'سدّها');
     await until(() => view(d).seats.find(s => s.id === id.get(b)).marks === 'hs', 'both marks');
     await until(async () => (await Promise.all(rest.map(p => p.evaluate(() => !document.getElementById('air')?.childElementCount)))).every(Boolean), 'the air to clear');
-    const shots = async p => (await p.evaluate(() => Promise.all([...document.images].map(i => i.decode()))), Promise.all([a, b, d].map(q => face(p, q).screenshot().then(x => x.toString('base64')))));
-    // to the eye: one dot at an edge may be a shade lighter, a knife may not be missing
-    const eye = await browser.newPage(), alike = (x, y) => eye.evaluate(async pair => {
-      const [m, n] = await Promise.all(pair.map(async s => { const i = new Image(); i.src = `data:image/png;base64,${s}`; await i.decode(); const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); return c.getImageData(0, 0, i.width, i.height).data; }));
-      let off = 0;
-      for (let i = 0; i < m.length; i += 4) if (Math.abs(m[i] - n[i]) + Math.abs(m[i + 1] - n[i + 1]) + Math.abs(m[i + 2] - n[i + 2]) > 40) off++;
-      return m.length === n.length && off < 40;
-    }, [x, y]);
+    const shots = async p => (await p.evaluate(() => Promise.all([...document.images].map(i => i.decode()))), Promise.all([a, b, d].map(q => face(p, q).screenshot())));
     const [one, ...others] = await Promise.all(rest.map(shots));
     assert.equal(new Set(rest.map(p => JSON.stringify(view(p).seats.map(s => s.marks)))).size, 1);
     for (const x of others) for (const i of [0, 1, 2]) assert.ok(await alike(x[i], one[i]), `face ${i} is not the same on every phone`);
@@ -187,7 +236,6 @@ const parts = {
     await a.reload(); await a.waitForSelector('.suspects'); await btn(a, 'رجّع الصوت').waitFor(); await sleep(300);
     const later = await shots(a);
     for (const i of [0, 1, 2]) assert.ok(await alike(later[i], one[i]), `face ${i} is another one after coming back`);
-    await eye.close();
 
     // the night falls while something is in the air
     await hurl(d, b, 'grenade', 0.5); await sleep(250); game.rng = dice; await press(host, /نزّل الليل/);
@@ -467,6 +515,10 @@ for (const [shape, size] of Object.entries(SHAPES)) parts[`shape-${shape}`] = as
   await press(h, 'وزّع الورق');
   await Promise.all(rest.map(x => x.waitForSelector('.hold')));
   await see(p, 'card'); await see(h, 'ref-cards');
+  await press(p, /^زوّر/); await see(p, 'forge'); await tap(p, p.locator('.who.give', { hasText: 'المافيا' }).first());
+  if (n > 7) { await p.waitForSelector('.sheet .pickme'); await see(p, 'forge-kin'); await press(p, 'اطبعها'); }
+  await p.waitForSelector('.ways'); await see(p, 'forge-done'); await press(p, 'فهمت');
+  await p.waitForSelector('.sheet', { state: 'detached' });
   // the fullest card: a family
   const fam = rest.find(x => view(x).card.kin?.length) ?? p;
   await hold(fam, () => see(fam, 'card-held'));

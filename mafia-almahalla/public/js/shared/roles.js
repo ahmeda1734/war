@@ -1,5 +1,5 @@
 // The characters: everything the rules, the cards and the referee's screen know about them.
-// Pictures are in ../art/people.js, the lines the referee reads are in ../lines.js.
+// Pictures are in ../art/look.js (role), the lines the referee reads are in ../lines.js.
 //
 // team   whose side: mafia (red), town (blue), solo (purple; none yet)
 // when   the card says when it acts: 'night' or 'day'
@@ -49,6 +49,8 @@ export const GANGS = { 1: 'عصابة السطوح', 2: 'عصابة السردا
 
 /** Characters the host switches on and off, one of each at most. */
 export const SPECIALS = Object.keys(ROLES).filter(r => !ROLES[r].many);
+/** How many mafia for this many players. */
+export const suggest = n => (n < 7 ? 1 : n < 10 ? 2 : 3);
 export const team = role => ROLES[role]?.team;
 /** What the detective hears about this character. */
 export const looksMafia = role => (ROLES[role].looks ?? ROLES[role].team) === 'mafia';

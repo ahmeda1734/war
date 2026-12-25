@@ -52,6 +52,7 @@ export const lint = p => p.evaluate(() => {
   const out = [], W = innerWidth, H = innerHeight, walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const scrolls = s => /auto|scroll/.test(s.overflowY), held = [document.documentElement, document.body].some(e => /hidden|clip/.test(getComputedStyle(e).overflowY));
   const page = !held && document.scrollingElement.scrollHeight > H + 1; // can a thumb scroll the page itself?
+  const pen = document.createElement('canvas').getContext('2d');
   while (walk.nextNode()) {
     const n = walk.currentNode, e = n.parentElement;
     if (!n.data.trim() || e.closest('script,style,noscript,[data-lint=off]')) continue;
@@ -68,6 +69,20 @@ export const lint = p => p.evaluate(() => {
       if (scrolls(s)) free = true; else if (s.overflowY === 'hidden' && !free) { top = Math.max(top, c.top); bottom = Math.min(bottom, c.bottom); }
     }
     if (hidden) continue;
+    // the ink itself: a line that is cut a little below its letters turns ي into ى
+    if (n.data.trim() && range.getClientRects().length === 1) {
+      const f = getComputedStyle(e);
+      pen.font = `${f.fontStyle} ${f.fontWeight} ${f.fontSize} ${f.fontFamily}`;
+      const m = pen.measureText(n.data.trim()), base = b.top + (b.height - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent;
+      for (let a = e; a && a !== document.body; a = a.parentElement) {
+        const s = getComputedStyle(a), c = a.getBoundingClientRect();
+        if (s.rotate !== 'none' || s.transform !== 'none') break;
+        if (s.display === 'inline' || s.overflowY === 'visible') continue;
+        if (scrolls(s)) break;
+        const low = base + m.actualBoundingBoxDescent - c.bottom, high = c.top - base + m.actualBoundingBoxAscent;
+        if (low > 0.6 || high > 0.6) { out.push(`letters cut ${low > 0.6 ? 'below' : 'above'} by ${Math.max(low, high).toFixed(1)}px: «${t}» in ${a.className || a.tagName}`); break; }
+      }
+    }
     if (!dots && (b.left < left - 1 || b.right > right + 1)) out.push(`cut sideways: «${t}» ${Math.round(b.left)}..${Math.round(b.right)} in ${Math.round(left)}..${Math.round(right)}`);
     if (!free && (b.top < top - 7 || b.bottom > bottom + 7)) out.push(`cut up or down: «${t}» ${Math.round(b.top)}..${Math.round(b.bottom)} in ${Math.round(top)}..${Math.round(bottom)}`);
   }
