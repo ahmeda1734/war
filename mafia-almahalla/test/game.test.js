@@ -6,9 +6,9 @@ import { AWAY, Oops } from '../server/game.js';
 import { table } from './table.js';
 
 const roles = Object.keys(ROLES);
-/** Which characters a phone was told about somebody other than itself (the deck list is for everybody). */
+/** Which characters a phone was told about somebody other than itself, unless he is dead (the deck list is for everybody). */
 const told = view => {
-  const { card, deck, set, plan, ...rest } = view;
+  const { card, deck, set, plan, seats, ...most } = view, rest = { ...most, seats: seats?.filter(s => !s.dead) };
   return roles.filter(r => JSON.stringify(rest).includes(`"${r}"`));
 };
 const started = (n, o) => { const t = table(n, o); t.act('r', 'start'); return t; };
@@ -26,18 +26,21 @@ test('كل لاعب ياخذ ورقة وحدة، والحكم بلا ورقة و
 });
 
 test('محد يوصله غير ورقته، بكل مرحلة وبكل تشكيلة', () => {
-  for (const set of [{}, { on: { boss: true } }, { preset: 'surprise' }, { preset: 'gangs' }, { rules: { reveal: false } }]) {
-    const t = started(12, { set, seed: 5 });
+  for (const [i, set] of [{}, { on: { boss: true } }, ...Array(25).fill({ preset: 'surprise' }), ...Array(25).fill({ preset: 'chaos' }), { preset: 'gangs' }, { rules: { reveal: false } }].entries()) {
+    const t = started(12, { set, seed: i + 5 });
     const look = () => {
       for (const id of t.ids.slice(1)) {
         const v = t.game.view(id), s = t.game.who(id);
         assert.equal(v.desk, undefined, 'only the referee has papers');
         assert.deepEqual(told(v), [], `${id} in ${v.phase}`);
         if (v.phase !== 'night') {
-          assert.equal(v.card.role, s.card.role);
-          assert.ok(v.seats.every(x => x.card === null));
+          const asleep = s.card.role === 'sleeper' && !s.dead; // the only one who is not told the truth
+          assert.equal(v.card.role, asleep ? 'citizen' : s.card.role);
+          assert.ok(!JSON.stringify(v).includes('later'));
+          assert.ok(v.seats.every(x => x.dead || x.card === null));
           // the family knows its names, the others do not even know there is a list
-          if (ROLES[s.card.role].kin) for (const k of v.card.kin) assert.equal(t.game.who(k).card.gang, s.card.gang);
+          const { kin, knows } = ROLES[s.card.role];
+          if (kin || knows) for (const k of v.card.kin) assert.equal(t.game.who(k).card.gang, s.card.gang);
           else assert.equal(v.card.kin, undefined);
         }
       }
@@ -143,7 +146,7 @@ test('الحكم يصلّح منو مات قبل الصبح، والتصليح �
 
 test('المحقق: يعرف المافيا، والزعيم يطلع بريء', () => {
   const t = started(8, { set: { on: { boss: true } } });
-  const ask = id => { t.ref('pick', { step: 'detective', id }); return t.game.view('r').desk.night.says.detective; };
+  const ask = id => { t.ref('pick', { step: 'detective', id }); return t.game.view('r').desk.night.says.detective.yes; };
   t.ref('night');
   assert.equal(ask(t.has('mafia')[0]), true);
   assert.equal(ask(t.has('boss')[0]), false);

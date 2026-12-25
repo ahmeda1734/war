@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ROLES, SPECIALS, suggest } from '../public/js/shared/roles.js';
+import { ROLES, SPECIALS, mob, suggest } from '../public/js/shared/roles.js';
 import { choose, count, deal, defaults, draw, flip, plan } from '../server/deal.js';
 import { seeded } from '../server/dice.js';
 
 const tally = cards => Object.fromEntries(count(cards));
-const bad = cards => cards.filter(c => ROLES[c.role].team === 'mafia').length;
+const bad = cards => cards.filter(c => mob(c.role)).length;
 
 test('عدد المافيا المقترح: ٤–٦ واحد، ٧–٩ اثنين، ١٠–١٢ ثلاثة', () => {
   assert.deepEqual([4, 5, 6, 7, 8, 9, 10, 11, 12].map(suggest), [1, 1, 1, 2, 2, 2, 3, 3, 3]);
@@ -29,7 +29,8 @@ test('كل شخصية تنشغل وتنطفي وحدها، والتشكيلة ت
   let set = defaults();
   for (const r of SPECIALS) {
     const on = flip(set, r, true), off = flip(set, r, false);
-    assert.equal(draw(on, 9).filter(c => c.role === r).length, 1, r);
+    assert.equal(draw(on, 9).filter(c => c.role === r).length, ROLES[r].pair ? 2 : 1, r);
+    assert.equal(draw(on, 9).length, 9, r);
     assert.equal(draw(off, 9).filter(c => c.role === r).length, 0, r);
   }
   set = flip(set, 'doctor', false);
@@ -67,20 +68,42 @@ test('عصابتين: عائلتين متساوية، وما تمشي بأقل �
   assert.deepEqual(bosses.map(c => c.gang), [1, 2], 'a boss for each family');
 });
 
-test('مفاجأة: عدد صحيح دائماً، والزعيم ما يجي إلا إذا المحلة إلها ثنين يساعدوها', () => {
-  const rng = seeded(7), set = choose(defaults(), 'surprise'), seen = new Set();
-  for (let i = 0; i < 4000; i++) {
-    const n = 4 + (i % 9), cards = draw(set, n, rng), t = tally(cards);
+test('مفاجأة وفوضى: العدد صحيح دائماً، والمحلة ما تبقى بلا سلاح', () => {
+  const rng = seeded(7), seen = { surprise: new Set(), chaos: new Set() };
+  for (const preset of ['surprise', 'chaos']) for (let i = 0; i < 6000; i++) {
+    const n = 4 + (i % 9), cards = draw(choose(defaults(), preset), n, rng), t = tally(cards);
     assert.equal(cards.length, n);
     assert.equal(bad(cards), suggest(n));
-    assert.ok(t.citizen >= 1);
     assert.ok(t.detective || t.doctor, 'somebody helps the village');
-    if (t.boss) assert.ok(t.detective && t.doctor);
-    seen.add(`${!!t.boss}${!!t.detective}${!!t.doctor}`);
+    if (preset === 'surprise') assert.ok(t.citizen >= 1); else assert.ok(!t.citizen, 'nobody is plain');
+    const special = cards.filter(c => mob(c.role) && c.role !== 'mafia').length, town = new Set(cards.filter(c => ROLES[c.role].team === 'town' && c.role !== 'citizen').map(c => c.role));
+    assert.ok(special < Math.max(town.size, 1), 'a clever family meets a clever village');
+    assert.ok(cards.filter(c => !mob(c.role) && ROLES[c.role].team !== 'town').length <= (n > 6 ? 1 : 0), 'one with a plan of his own at most');
+    for (const r of ['helper', 'beholder', 'spy', 'forger']) if (t[r]) assert.ok(t.detective, `${r} has something to do`);
+    if (n < 7) assert.ok(!t.ghost && !t.trouble);
+    for (const [r, k] of Object.entries(t)) { seen[preset].add(r); if (!ROLES[r].many) assert.equal(k, ROLES[r].pair ? 2 : 1, r); }
   }
-  assert.equal(seen.size, 4, 'boss with both, both, only the detective, only the doctor');
-  const less = flip(set, 'boss', false);
+  for (const r of SPECIALS) for (const p of ['surprise', 'chaos']) assert.ok(seen[p].has(r), `${r} never comes in ${p}`);
+  const less = flip(choose(defaults(), 'surprise'), 'boss', false);
   for (let i = 0; i < 300; i++) assert.ok(!tally(draw(less, 9, rng)).boss, 'only from those switched on');
+});
+
+test('هواي شخصيات مافيا على ناس قليلين: ما تبدي', () => {
+  let set = defaults();
+  for (const r of ['boss', 'son', 'hush']) set = flip(set, r, true);
+  assert.deepEqual([plan(set, 6).why, plan(set, 6).by], ['mob', 1]);
+  assert.equal(plan(set, 7).why, null);
+  assert.equal(bad(draw(set, 7)), 3);
+});
+
+test('النايم إله دور صدگ من المحلة، مو موجود عند غيره', () => {
+  const rng = seeded(4), set = flip(defaults(), 'sleeper', true), seen = new Set();
+  for (let i = 0; i < 400; i++) {
+    const cards = draw(set, 8, rng), { later } = cards.find(c => c.role === 'sleeper');
+    assert.ok(ROLES[later].team === 'town' && !['sleeper', 'ghost', 'detective', 'doctor'].includes(later), later);
+    seen.add(later);
+  }
+  assert.ok(seen.size > 8);
 });
 
 test('التوزيع: ورقة وحدة لكل لاعب، وبالعدل', () => {
