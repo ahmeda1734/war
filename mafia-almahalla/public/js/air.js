@@ -138,11 +138,13 @@ async function flight({ what, did, mark, from, to, then, code, loud, land }) {
 
 /** One line below the face, never outside the screen. A new one for the same face takes the place of the old one. */
 function caption(text, at, key) {
-  for (const x of [...said]) if (x.key === key || said.length > 2) { x.el.remove(); said.splice(said.indexOf(x), 1); }
   const el = put('said');
   el.textContent = text;
-  const x = Math.max(8, Math.min(innerWidth - el.offsetWidth - 8, at.x - el.offsetWidth / 2)), y = Math.min(innerHeight - el.offsetHeight - 12, at.top + at.w + 4);
+  const w = el.offsetWidth, h = el.offsetHeight, x = Math.max(8, Math.min(innerWidth - w - 8, at.x - w / 2)), y = Math.min(innerHeight - h - 12, at.top + at.w + 4);
   el.style.cssText = `left:${x}px;top:${y}px`;
+  // one for each face, three at most, and none on top of another: the newest stays
+  const under = o => o.offsetLeft < x + w && x < o.offsetLeft + o.offsetWidth && o.offsetTop < y + h && y < o.offsetTop + o.offsetHeight;
+  for (const s of [...said]) if (s.key === key || said.length > 2 || under(s.el)) { s.el.remove(); said.splice(said.indexOf(s), 1); }
   const mine = { key, el };
   said.push(mine);
   setTimeout(() => { el.remove(); said = said.filter(s => s !== mine); }, 2300);

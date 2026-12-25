@@ -211,6 +211,11 @@ const parts = {
     assert.equal(await still.locator('.ouch').evaluate(e => getComputedStyle(e).opacity), '1', 'to be seen without any motion too');
     assert.equal(await a.locator('.ouch').count() + await b.locator('.ouch').count(), 0, 'on nobody else\'s phone');
     await press(still, 'القائمة'); await still.locator('.sheet').waitFor(); // it covers the page, and stops no thumb
+    // two at once, side by side: one can read what is said about them
+    const [, left, right, ...hands] = game.list.map(s => s.id);
+    game.rng = () => 0.1; [left, right].forEach((q, i) => game.act(hands[i], { t: 'throw', id: q, what: 'slipper' }));
+    await until(() => host.locator('.said').count(), 'what is said about it'); await sleep(800);
+    assert.ok(await host.locator('.said').evaluateAll(all => { const r = all.map(e => e.getBoundingClientRect()); return r.every((p, i) => r.every((q, k) => k <= i || p.left >= q.right || q.left >= p.right || p.top >= q.bottom || q.top >= p.bottom)); }), 'one lies on the other');
     await still.context().close();
 
     game.rng = dice;
