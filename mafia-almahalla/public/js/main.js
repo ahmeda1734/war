@@ -9,9 +9,10 @@ import { CodeSheet, Door, Home, Returning, Studio } from './screens/home.js';
 import { BotsSheet, GuestSheet, Lobby, RefSheet } from './screens/lobby.js';
 import { Night } from './screens/night.js';
 import { AllSheet, ManSheet, RefCards, RefDay, RefNight, WinSheet } from './screens/referee.js';
+import { ShareSheet } from './screens/share.js';
 import { HowSheet, Menu, RoleSheet, RolesSheet } from './screens/sheets.js';
 
-const SHEETS = { code: CodeSheet, how: HowSheet, role: RoleSheet, roles: RolesSheet, menu: Menu, guest: GuestSheet, ref: RefSheet, bots: BotsSheet, man: ManSheet, all: AllSheet, win: WinSheet };
+const SHEETS = { code: CodeSheet, share: ShareSheet, how: HowSheet, role: RoleSheet, roles: RolesSheet, menu: Menu, guest: GuestSheet, ref: RefSheet, bots: BotsSheet, man: ManSheet, all: AllSheet, win: WinSheet };
 const PLAYER = { cards: Cards, day: Day, over: Over, lobby: Lobby }, LEADER = { cards: RefCards, night: RefNight, day: RefDay, over: Over, lobby: Lobby };
 
 function screen() {

@@ -6,7 +6,7 @@ import { ROLES, TEAMS } from '../shared/roles.js';
 import { bend, num } from '../shared/say.js';
 import { S, isHost, isRef, set } from '../store.js';
 import { Btn, Icon, Scene, Sheet, cls } from '../ui.js';
-import { invite } from './lobby.js';
+import { invite } from './share.js';
 
 export const HowSheet = () => html`<${Sheet} title="شلون نلعب؟" paper><ol class="how">${HOW.map(([h, t], i) => html`<li key=${h}><b>${num(i + 1)}</b><span><strong>${h}</strong>${t}</span></li>`)}</ol>
   <${Btn} kind="ink" on=${() => set({ sheet: { is: 'roles' } })}>منو بالمحلة؟<//><//>`;
@@ -22,7 +22,7 @@ export function Menu() {
   /** What cannot be taken back is pressed twice. */
   const twice = (k, text, again, f) => html`<${Btn} kind=${sure === k ? 'main' : 'plain'} on=${() => (sure === k ? f() : ask(k))}>${sure === k ? again : text}<//>`;
   return html`<${Sheet} title=${`غرفة ${num(v.code)}`}><div class="acts tall">
-    <${Btn} kind="plain" on=${invite}><${Icon} is="share" />دز الرابط<//>
+    <${Btn} kind="plain" on=${invite}><${Icon} is="qr" />دز الرابط<//>
     <${Btn} kind="plain" on=${() => set({ sheet: { is: 'how' } })}>شلون نلعب؟<//>
     <${Btn} kind="plain" on=${() => set({ sheet: { is: 'roles' } })}>منو بالمحلة؟<//>
     ${playing && (isRef() || isHost()) && twice('stop', 'وگف اللعبة', 'أكيد؟ ترجعون للغرفة', () => { act('stop'); set({ sheet: null }); })}

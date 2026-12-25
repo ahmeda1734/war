@@ -1,24 +1,14 @@
 // The room before the game: the board with everybody's picture, and the host's file with the cards and the rules.
 import { html } from '../../vendor/preact.js';
 import { PRESETS, RULES } from '../lines.js';
-import { act, inviteUrl } from '../net.js';
+import { act } from '../net.js';
 import { ROLES } from '../shared/roles.js';
 import { bend, count, num } from '../shared/say.js';
 import { S, isHost, myself, seat, set, toast } from '../store.js';
 import { Btn, Glyph, IBtn, Icon, LYING, Mug, Name, Scene, Sheet, Stepper, Switch, cls, useMedia, useSoon } from '../ui.js';
+import { invite } from './share.js';
 
 const players = n => count(n, 'لاعب واحد', 'لاعبين', 'لاعبين', 'لاعب');
-
-export async function invite() {
-  const url = inviteUrl(), text = `مافيا المحلة. رمز الغرفة ${num(S.v.code)}`;
-  try {
-    if (navigator.share) return await navigator.share({ title: 'مافيا المحلة', text, url });
-    await navigator.clipboard.writeText(url);
-    toast('الرابط انّسخ. دزّه للربع.');
-  } catch (e) {
-    if (e?.name !== 'AbortError') toast(`گوللهم الرمز: ${num(S.v.code)}`);
-  }
-}
 
 /** Everybody on the wall, with the thread that ties them together. */
 export function Board({ press }) {
@@ -103,7 +93,7 @@ export function Lobby() {
   const { v } = S, host = isHost(), me = myself();
   const press = s => (s.id === v.me ? set({ studio: { go: 'تمام', then: () => { act('me', S.me); set({ studio: null }); } }, me: { ...S.me, name: me.name, face: me.face, g: me.g } }) : host && set({ sheet: { is: 'guest', id: s.id } }));
   return html`<main class="page lobby">
-    <header class="top"><button type="button" class="case" onClick=${invite} aria-label=${`رمز الغرفة ${num(v.code)}، دز الرابط`}><small>رمز الغرفة</small><b>${num(v.code)}</b></button><${Btn} kind="paper" on=${invite}><${Icon} is="share" />دز الرابط<//><${IBtn} is="more" label="القائمة" on=${() => set({ sheet: { is: 'menu' } })} /></header>
+    <header class="top"><button type="button" class="case" onClick=${invite} aria-label=${`رمز الغرفة ${num(v.code)}، دز الرابط`}><small>رمز الغرفة</small><b>${num(v.code)}</b></button><${Btn} kind="paper" on=${invite}><${Icon} is="qr" />دز الرابط<//><${IBtn} is="more" label="القائمة" on=${() => set({ sheet: { is: 'menu' } })} /></header>
     <${Board} press=${press} />
     ${host ? html`<${File} />` : html`<${Summary} />`}
     ${host ? html`<${Start} />` : html`<footer class="dock"><p class="state wait"><i class="dots" />${v.ref === v.me ? bend('إنت[|ي] الحكم. المضيف دا يرتب الورق', me.g) : 'المضيف دا يرتب الورق'}</p></footer>`}

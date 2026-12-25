@@ -58,17 +58,29 @@ export const create = () => once(async () => {
   if (r.ok) settled(r); else toast(r.err);
   return r.ok;
 });
-export const join = code => once(async () => {
+async function enter(code) {
   const r = await call('join', { code, who: S.me });
   if (r.ok) settled(r);
   else if (r.gone) goHome(r.err);
   else toast(r.err);
-  return r.ok;
-});
-/** Looks through the keyhole: who is inside, and does this phone have a seat there already? */
+  return r;
+}
+async function sit(code, key) {
+  const r = await call('back', { code, key });
+  if (r.ok) settled({ code, key }); else toast(r.err);
+  return r;
+}
+export const join = code => once(async () => (await enter(code)).ok);
+export const sitBack = key => once(async () => (await sit(S.door.code, key)).ok);
+/** The link, the QR code or the four digits. Whoever has a seat there is back in it at once, and whoever has a name walks
+ *  straight in. The door is for the others: no name yet, several seats, a second tab, or a room that is full. */
 export const knock = code => once(async () => {
   const r = await call('peek', { code, keys: oldSeats().filter(s => s.code === code).map(s => s.key) });
   if (r.ok) {
+    const [mine] = r.mine;
+    const way = mine ? r.mine.length === 1 && !mine.on && await sit(code, mine.key) : S.me.name.trim() && await enter(code);
+    if (way?.ok) return true;
+    if (way?.gone && !mine) return false; // closed in this very moment
     url(code);
     set({ door: r, sheet: null, note: '' });
     // another tab of the same phone is another player: somebody new, not the same name twice
@@ -76,10 +88,6 @@ export const knock = code => once(async () => {
   } else if (r.gone) goHome(`ماكو غرفة برمز ${num(code)}. يمكن خلصت.`);
   else toast(r.err);
   return r.ok;
-});
-export const sitBack = key => once(async () => {
-  const { code } = S.door, r = await call('back', { code, key });
-  if (r.ok) settled({ code, key }); else toast(r.err);
 });
 export function leave() {
   const old = seat;

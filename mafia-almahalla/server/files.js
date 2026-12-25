@@ -14,9 +14,10 @@ const TYPES = {
   '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json; charset=utf-8', '.txt': 'text/plain; charset=utf-8',
 };
 const need = createRequire(import.meta.url);
-/** The two libraries come straight from their packages. */
+/** The libraries come straight from their packages. */
 const VENDOR = {
   'vendor/preact.js': 'htm/preact/standalone.module.js',
+  'vendor/qr.js': 'lean-qr/nano.mjs',
   'vendor/socket.io.js': 'socket.io/client-dist/socket.io.esm.min.js',
 };
 const br = promisify(brotliCompress), gz = promisify(gzip);

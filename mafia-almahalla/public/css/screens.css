@@ -117,3 +117,10 @@
   .pose { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 14px 96px; } .photo { width: 34vh; grid-row: 1 / 3; } .turns { bottom: 0; } .turns .ibtn { height: 38px; width: 44px; } .plate { margin: 0; width: 280px; align-self: end; } .pose .row { align-self: start; justify-content: center; }
   .deal:not(.back-soon) { display: grid; grid-template: auto 1fr auto / 1fr 1fr; gap: 0 24px; } .deal .top { grid-column: 1 / -1; } .deal .flip, .deal > .cat-sign { grid-row: 2 / 4; margin: auto; } .deal .hint { align-self: center; } .deal .hold { align-self: end; margin-top: 0; } .flip, .raise .flip { width: min(48vh, 260px); } .show { justify-content: flex-start; }
 }
+
+/* ---------- the code to point a camera at ---------- */
+
+.share { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.share .qr { width: min(100%, 296px, 46vh); height: auto; border-radius: 14px; }
+.share .or { color: var(--ash); } .share .or b { font: 400 30px var(--title); line-height: 1; color: var(--bone); letter-spacing: 3px; }
+.share .btn { width: 100%; }

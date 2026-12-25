@@ -20,6 +20,8 @@ it.** Stage 1 is done. Next is stage 2: slippers, the forged card, sounds and th
 - **A press counts for what is under the thumb, on slow lines too.** What is pressed shows at once (`useSoon` in `ui.js`),
   what only the server knows waits for its answer, and a message says what should be («these are dead»), never «the other
   way round». `main.js` takes two quick presses in the same place for one; `data-quick` where every press counts.
+- **The QR code, the link and the four digits lead straight in** (`knock` in `net.js`): whoever has a name on his phone is in
+  the room without a press, whoever has a seat there gets it back. The door is only for new people and for second tabs.
 
 ## Run and test
 
@@ -27,7 +29,7 @@ it.** Stage 1 is done. Next is stage 2: slippers, the forged card, sounds and th
 npm ci
 npm run dev                       http://localhost:3000
 npm test                          rules, dealing, rooms, the words, the wire
-npm run test:phones               whole games on pretend phones, 14 parts side by side, one to two minutes (needs playwright)
+npm run test:phones               whole games on pretend phones, 15 parts side by side, one to two minutes (needs playwright)
 npm run test:phones -- night      only the parts with that name; SHOTS=folder keeps pictures
 node tools/pictures.mjs           draws icon.svg, icon.png and og.png again after the art has changed
 ```
@@ -50,11 +52,11 @@ To try it alone: «كمّلها بوهميين» in the lobby adds pretend playe
 | `public/js/shared/` | used by both sides: `roles.js` the characters, `say.js` words, `face.js` faces |
 | `public/js/lines.js` | everything the game says |
 | `public/js/art/` | all pictures, drawn in code: `mug` players, `people` cards, `town` alley, cat and paper, `kit` brushes |
-| `public/js/screens/` | one file per screen; `referee.js` is his night and day |
+| `public/js/screens/` | one file per screen; `referee.js` is his night and day, `share.js` the QR code and the link |
 | `public/js/net.js`, `store.js` | the line to the server, coming back, a second tab |
 | `public/sw.js` | keeps the page on the phone for «دا نصحّي المحلة…» while the free server wakes up |
 
-No build step: plain modules, Preact and htm straight from the package.
+No build step: plain modules; Preact with htm and the QR maker (`lean-qr`) straight from their packages (`VENDOR` in `server/files.js`).
 
 ## A new character (stage 3)
 

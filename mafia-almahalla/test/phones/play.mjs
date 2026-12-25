@@ -38,8 +38,10 @@ async function room(n, { shapes = [SHAPES.big], calm = true, url = app.url } = {
   await press(host, 'افتح غرفة');
   await host.waitForSelector('.case b');
   const code = new URL(host.url()).pathname.slice(3);
-  const rest = await Promise.all(Array.from({ length: n - 1 }, (_, i) => mk(i + 1, `${url}/r/${code}`)));
-  for (const p of rest) { await press(p, /^ادخل/); await p.waitForSelector('.board'); } // one by one, so everybody knows who sits where
+  // everybody has a name already, so the link leads straight in; the first guest is the next one in the circle
+  const walk = async i => { const p = await mk(i, `${url}/r/${code}`); await p.waitForSelector('.board'); return p; };
+  const rest = n > 1 ? [await walk(1)] : [];
+  rest.push(...await Promise.all(Array.from({ length: Math.max(0, n - 2) }, (_, i) => walk(i + 2))));
   const all = [host, ...rest];
   return { host, rest, all, code, done: async () => {
     for (const p of all) assert.deepEqual(p.errors.filter(e => !/ERR_INTERNET_DISCONNECTED|WebSocket connection|ERR_NETWORK/.test(e)), [], 'no errors on any phone');
@@ -128,7 +130,7 @@ const parts = {
     await paper(host); await press(host, /نزّل الليل/);
     await Promise.all(rest.map(p => p.waitForSelector('.night')));
     const late = await phone(browser, `${app.url}/r/${code}`, { size: SHAPES.big, calm: true, ...as(9) });
-    await press(late, 'ادخل'); await late.waitForSelector('.night');
+    await late.waitForSelector('.night'); // straight from the link into the dark
     await rest[1].reload(); await rest[1].waitForSelector('.night');
     await sleep(500);
     const [first, ...others] = await Promise.all([...rest, late].map(p => p.screenshot()));
@@ -136,6 +138,53 @@ const parts = {
     assert.ok(!first.equals(await host.screenshot()), 'the referee sees something else');
     await rest[3].mouse.up();
     await late.context().close();
+    await done();
+  },
+
+  /** One picture on one phone is enough: whoever points a camera at it is in the room. */
+  async scan() {
+    const eye = await browser.newPage();
+    await eye.addScriptTag({ path: createRequire(import.meta.url).resolve('jsqr') });
+    /** What a camera sees: a bit crooked, small and pale. */
+    const read = async p => eye.evaluate(async src => {
+      const i = new Image(); i.src = src; await i.decode();
+      const c = new OffscreenCanvas(i.width * 1.1, i.height * 1.1).getContext('2d');
+      c.fillStyle = '#555'; c.fillRect(0, 0, 9999, 9999); c.translate(i.height * 0.08, 10); c.rotate(0.06); c.filter = 'blur(.6px) contrast(.7)'; c.drawImage(i, 0, 0);
+      const d = c.getImageData(0, 0, c.canvas.width, c.canvas.height);
+      return globalThis.jsQR(d.data, d.width, d.height)?.data;
+    }, `data:image/png;base64,${(await p.screenshot()).toString('base64')}`);
+
+    const { host, code, done } = await room(1), link = `${app.url}/r/${code}`;
+    for (const [shape, [width, height]] of Object.entries(SHAPES)) {
+      await host.setViewportSize({ width, height });
+      await press(host, 'دز الرابط'); await sleep(300);
+      assert.equal(await read(host), link, `a camera reads it from the ${shape} phone`);
+      await press(host, 'سدّها');
+    }
+    const seats = () => host.locator('.pinned').count();
+    // somebody who has played before: not a single press
+    const zed = await phone(browser, link, { calm: true, ...as(1) });
+    await zed.waitForSelector('.board'); assert.equal(await seats(), 2);
+    // the page was closed and the code is scanned again: the same seat, not a second one
+    await zed.close({ runBeforeUnload: false });
+    await until(() => app.rooms.find(code).game.list.some(s => !s.on), 'the server to notice');
+    const again = await zed.context().newPage(); await again.goto(link); await again.waitForSelector('.board');
+    assert.equal(await seats(), 2);
+    // somebody new has only a name to give
+    const noob = await phone(browser, link, { calm: true });
+    await noob.getByLabel('اسمك').fill('ضيف جديد'); await press(noob, /^ادخل/); await noob.waitForSelector('.board');
+    assert.equal(await seats(), 3);
+    // the digits lead in just as straight, and a room that is gone says so
+    const digits = await phone(browser, app.url, { calm: true, ...as(2) });
+    await press(digits, 'عندي رمز'); await digits.getByLabel('رمز الغرفة، أربع أرقام').fill(code); await digits.waitForSelector('.board');
+    assert.equal(await seats(), 4);
+    const lost = await phone(browser, `${app.url}/r/${code === '1000' ? 1001 : 1000}`, { calm: true, ...as(3) });
+    await lost.getByText('ماكو غرفة').waitFor();
+    // a full room: he sees who is inside, and why he is not
+    for (let i = 4; i < 13; i++) app.rooms.join(code, { name: `ضيف ${i}`, face: '0000', g: 'm' });
+    const late = await phone(browser, link, { calm: true, ...as(4) });
+    await late.locator('.toast').getByText('المحلة متروسة').waitFor(); await late.waitForSelector('.door');
+    await Promise.all([again, noob, digits, lost, late, eye].map(p => p.context().close()));
     await done();
   },
 
@@ -294,16 +343,16 @@ const parts = {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }), tab = async url => { const p = await ctx.newPage(); p.setDefaultTimeout(6000); await p.goto(url); return p; };
     const a = await tab(app.url);
     await press(a, 'افتح غرفة');
-    await a.getByLabel('اسمك').fill('سجاد التجربة');
+    await a.getByLabel('اسمك').fill('أبو التجربة');
     await press(a, 'افتح الغرفة');
     await a.waitForSelector('.case');
     const b = await tab(a.url());
-    await btn(b, /سجاد التجربة/).waitFor(); // «your seat is kept», and next to it a new player with another name
+    await btn(b, /أبو التجربة/).waitFor(); // «your seat is kept», and next to it a new player with another name
     await press(b, 'ادخل لاعب جديد');
     await b.waitForSelector('.board');
     assert.equal(await a.locator('.pinned').count(), 2);
     assert.equal(new Set(await a.locator('.pinned .name').allInnerTexts()).size, 2);
-    assert.match(await a.evaluate(() => localStorage['mahalla.me']), /سجاد التجربة/, 'the first one is remembered, not the spare one');
+    assert.match(await a.evaluate(() => localStorage['mahalla.me']), /أبو التجربة/, 'the first one is remembered, not the spare one');
     await press(a, 'كمّلها بوهميين'); await press(a, '٤ لاعبين');
     await until(() => a.locator('.pinned').count().then(n => n === 5), 'pretend players');
     await press(a, 'وزّع الورق');
@@ -348,7 +397,8 @@ for (const [shape, size] of Object.entries(SHAPES)) parts[`shape-${shape}`] = as
 
   const { host: h, rest, all, code, done } = await room(n, { shapes: [size] }), [p] = rest;
   await see(h, 'lobby'); await see(p, 'lobby-guest');
-  const door = await phone(browser, `${app.url}/r/${code}`, { size, calm: true, ...as(0) });
+  await press(h, 'دز الرابط'); await see(h, 'share'); await press(h, 'سدّها');
+  const door = await phone(browser, `${app.url}/r/${code}`, { size, calm: true }); // no name yet
   await btn(door, /^ادخل/).waitFor(); await see(door, 'door'); await door.context().close();
   await tap(h, h.locator('.pinned').nth(2)); await see(h, 'guest'); await press(h, 'سدّها');
   await press(h, 'غيّره'); await see(h, 'choose-ref'); await press(h, 'سدّها');
