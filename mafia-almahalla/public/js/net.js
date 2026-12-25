@@ -84,7 +84,7 @@ export const knock = code => once(async () => {
     url(code);
     set({ door: r, sheet: null, note: '' });
     // another tab of the same phone is another player: somebody new, not the same name twice
-    if (r.mine.some(s => s.on)) set({ spare: true, me: { ...S.me, name: SPARE.filter(n => !r.seats.some(s => s.name === n))[Math.floor(Math.random() * 5)] ?? '', face: randomFace() } });
+    if (r.mine.some(s => s.on)) set({ spare: true, me: { ...S.me, name: SPARE.filter(n => !r.seats.some(s => s.name === n))[Math.floor(Math.random() * 5)] ?? '', face: randomFace(S.me.g) } });
   } else if (r.gone) goHome(`ماكو غرفة برمز ${num(code)}. يمكن خلصت.`);
   else toast(r.err);
   return r.ok;

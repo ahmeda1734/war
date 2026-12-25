@@ -27,7 +27,8 @@ export const portrait = (face, mood = 'calm', marks = '', bare = false) => {
 };
 export const Pic = ({ src }) => html`<span class="pic"><img src=${src} alt="" draggable=${false} /></span>`;
 export const Thing = ({ is }) => html`<img class="thing-pic" src=${picture(`item/${is}`, () => item(is))} alt="" draggable=${false} />`;
-export const Scene = ({ role }) => html`<span class="scene"><img src=${picture(`role/${role}`, () => drawRole(role))} alt="" draggable=${false} /></span>`;
+/** A character. way: undefined, 'card' or 'small', see art/look.js. */
+export const Scene = ({ role, way }) => html`<span class="scene"><img src=${picture(`role/${role}/${way}`, () => drawRole(role, way))} alt="" draggable=${false} /></span>`;
 
 export const cls = (...a) => a.filter(Boolean).join(' ');
 

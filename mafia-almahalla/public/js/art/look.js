@@ -442,22 +442,30 @@ function marksOn(k, p, has) {
     + (has('shot') ? (h.holes ?? [[42, 172], [60, 186], [150, 180]]).map(([x, y], i) => hole(k, x, y) + smoke(k, x, y - 4, i === 1 ? .8 : .6)).join('') : '')
     + (has('knife') ? at(stick ? 'translate(134 40) rotate(34) scale(.86) translate(-50 -73)' : 'translate(163 188) rotate(5) scale(.8) translate(-50 -73)', THINGS.knife(k, 1) + k.p('M36 73C42 69 59 69 65 73C59 77 42 77 36 73Z', INK, 'opacity=".75"')) : '');
 }
-/** Where a knife stays in this one, as a part of the picture. */
-export const knifeAt = code => (['hat', 'hair'].includes(person(code).h.kind) ? [0.7, 0.18] : [0.82, 0.92]);
+/** What a slipper knocks out of place: glasses, a hat or nothing. */
+export const wears = code => { const p = person(code); return p.E.glasses ? 'glasses' : p.h.kind === 'hat' ? 'hat' : ''; };
+/** Where a knife stays in this one: its middle and its size as parts of the picture, and how it leans. The same as in marksOn(). */
+export const knifeAt = code => (['hat', 'hair'].includes(person(code).h.kind) ? { x: 0.725, y: 0.118, size: 0.43, lean: 34 } : { x: 0.823, y: 0.848, size: 0.4, lean: 5 });
 export function item(kind) {
   const k = new Kit(), s = (THINGS[kind] ?? THINGS.slipper)(k);
   return `<svg class="item" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" overflow="visible" aria-hidden="true"><defs>${k.defs}</defs>${s}</svg>`;
 }
-export function role(id) { return `<svg viewBox="0 0 300 340" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${roleArt(id)}</svg>`; }
+/** A character. way: 'card' in the hand of a player, where every character has the same colours, so that nobody can tell
+ *  them apart from across the room; 'small' for lists: one head, no rings. */
+export function role(id, way) { return `<svg viewBox="${way === 'small' ? '34 62 232 232' : '0 0 300 340'}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${roleArt(id, way)}</svg>`; }
 const ROLES = { citizen: ['0170', '0411'], mafia: ['1060', '1066'], boss: ['1000'], doctor: ['3a77'], detective: ['2232'] };
-function roleArt(id) {
-  const k = new Kit(), who = ROLES[id] ?? ROLES.citizen, hot = id === 'mafia' || id === 'boss';
+function roleArt(id, way) {
+  const k = new Kit(), small = way === 'small', card = way === 'card', hot = !card && (id === 'mafia' || id === 'boss'), who = (ROLES[id] ?? ROLES.citizen).map(c => (card ? `0${c.slice(1)}` : c));
   const bg = k.p('M0 0H300V340H0Z', k.lin([240, 0, 60, 340], hot ? '0 #8E1A2C,1 #3A0E1A' : '0 #275B57,1 #0B2224')) + `<circle cx="150" cy="170" r="122" fill="${k.lin([150, 48, 150, 292], hot ? '0 #FFD98A,.5 #FF8A5C,1 #D8353A' : '0 #FFF3C4,.5 #FFBE4D,1 #FF6B57')}"/>`;
   const rings = [[136, '#FFBE4D'], [152, '#FF6B57'], [168, hot ? '#FFB09C' : '#8CE8DF'], [184, hot ? '#5F1020' : '#418F86']].map(([q, c]) => `<circle cx="150" cy="170" r="${q}" fill="none" stroke="${c}" stroke-width="11"/>`).join('');
   const prop = { citizen: at('translate(150 298) scale(.74)', '<ellipse cx="0" cy="40" rx="44" ry="10" fill="#F1FBF9"/><ellipse cx="0" cy="38" rx="30" ry="6" fill="#8CE8DF"/>' + k.p('M-24 -42H24C22 -22 13 -14 13 0C13 16 25 20 22 38H-22C-25 20 -13 16 -13 0C-13 -14 -22 -22 -24 -42Z', '#FFFFFF', 'opacity=".55"') + k.p('M-22 -30H22C20 -18 12 -12 12 0C12 16 23 20 20 35H-20C-23 20 -12 16 -12 0C-12 -12 -20 -18 -22 -30Z', k.lin([20, -30, -20, 36], '0 #FF8A3C,.5 #C43A1C,1 #6B1422')) + k.line('M16 -36C14 -20 7 -12 8 0', 3, '#FFFFFF', 'opacity=".8"')),
     doctor: at('translate(-20 30) scale(1.7)', k.line('M50 70C74 56 126 56 150 70', 8, '#F1FBF9') + `<circle cx="100" cy="52" r="19" fill="${k.lin([112, 34, 88, 70], '0 #FFFFFF,.4 #C9F6F1,.75 #52ABA0,1 #275B57')}" stroke="${GOLD[1]}" stroke-width="3"/><circle cx="100" cy="52" r="4.500" fill="#0B2224"/>`),
     detective: at('translate(216 262)', k.line('M26 26L64 66', 15, '#FF6B57') + `<circle r="40" fill="#C9F6F1" fill-opacity=".45" stroke="${GOLD[1]}" stroke-width="9"/>` + k.line('M-20 -14C-14 -24 -2 -28 8 -26', 6, '#FFFFFF')) }[id] ?? '';
   const one = (c, x, y, s) => { const q = person(c); return at(`translate(${x} ${y}) scale(${s})`, portrait(k, q, { mood: 'calm' })); };
+  if (small) {
+    const back = k.p('M0 0H300V340H0Z', k.lin([240, 40, 60, 300], hot ? '0 #FF9A7F,1 #C92B34' : '0 #97EBE4,1 #32736D')), head = one(who[0], 6, 56, 1.44);
+    return `<defs>${k.defs}</defs>${back}${head}${id === 'citizen' ? '' : at('translate(26 40) scale(.84)', prop)}`;
+  }
   const art = who.length === 2 ? one(who[0], -22, 116, 1.12) + one(who[1], 98, 116, 1.12) : one(who[0], -20, 30, 1.7) + '';
   return `<defs>${k.defs}</defs>${bg.replace('<circle', rings + '<circle')}${art}${prop}`;
 }

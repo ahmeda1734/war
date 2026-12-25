@@ -13,13 +13,13 @@ import { Icon, Mug, Name, Scene, cls, picture } from '../ui.js';
 export function Front({ role, gang, kin = [], fresh, g = 'm' }) {
   const r = ROLES[role];
   return html`<div class="front">
-    <${Scene} role=${role} />
+    <${Scene} role=${role} way="card" />
     ${fresh && html`<b class="fresh">تبدّلت!</b>`}
     <div class="slip">
       <h2>${r.name}</h2>
       <p class="side">${gang ? GANGS[gang] : TEAMS[r.team].side}<span><${Icon} is=${r.when === 'night' ? 'moon' : 'sun'} />${bend(r.when === 'night' ? 'شغل[ك|چ] بالليل' : 'شغل[ك|چ] بالنهار', g)}</span></p>
       <p class="what">${bend(r.what, g)}</p>
-      <p class="kin">${!r.kin ? html`<small>${bend('ما تعرف[|ين] أحد. الكل مشبوه.', g)}</small>` : kin.length ? html`<small>${bend('ربع[ك|چ]:', g)}</small>${kin.map(id => { const s = seat(id); return s && html`<span key=${id}><${Mug} face=${s.face} /><${Name}>${s.name}<//></span>`; })}` : html`<small>${bend('إنت[|ي] وحد[ك|چ]، بلا ربع.', g)}</small>`}</p>
+      <p class="kin">${!r.kin ? html`<small>${bend('ما تعرف[|ين] أحد. الكل مشبوه.', g)}</small>` : kin.length ? html`<small>${bend('ربع[ك|چ]:', g)}</small> ${kin.map(seat).filter(Boolean).map((s, i) => html`${i ? '، ' : ''}<${Name}>${s.name}<//>`)}` : html`<small>${bend('إنت[|ي] وحد[ك|چ]، بلا ربع.', g)}</small>`}</p>
     </div>
   </div>`;
 }
@@ -44,8 +44,9 @@ export function Hold({ label, is = 'hold', children }) {
     if (!down) return;
     buzz(10);
     play('flip');
-    const seen = setTimeout(() => act('seen'), 450);
-    return () => { clearTimeout(seen); play('unflip'); };
+    let told = false;
+    const at = performance.now(), seen = () => { if (!told) { told = true; act('seen'); } }, t = setTimeout(seen, 450);
+    return () => { clearTimeout(t); if (performance.now() - at > 400) seen(); play('unflip'); }; // a slow phone's clock may be late
   }, [down]);
   if (!card) return null;
   const start = e => { if (e.button > 0) return; e.preventDefault(); press(true); };

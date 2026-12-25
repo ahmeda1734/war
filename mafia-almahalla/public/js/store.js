@@ -11,8 +11,8 @@ export const tab = {
 
 /** The picture and the name this phone used the last time. */
 export function kept() {
-  const m = read('me', {});
-  return { name: String(m.name ?? '').slice(0, 40), face: isFace(m.face) ? m.face : randomFace(), g: m.g === 'f' ? 'f' : 'm' };
+  const m = read('me', {}), g = m.g === 'f' ? 'f' : 'm';
+  return { name: String(m.name ?? '').slice(0, 40), face: isFace(m.face) ? m.face : randomFace(g), g };
 }
 export const S = {
   v: null,          // what the server told this phone (server/game.js, view)

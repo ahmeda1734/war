@@ -46,10 +46,12 @@ function App() {
 
 setMute(S.mute);
 const root = document.getElementById('app'), bar = document.querySelector('meta[name=theme-color]');
+const BAR = { home: '#57A49C', dark: '#000000', night: '#143B3B' }; // the strip above the page, in the colour of its upper edge
 root.replaceChildren(); // the words that stood here while this file was on its way
 const draw = () => {
   document.documentElement.dataset.at = S.v ? (S.v.phase === 'night' && !isRef() ? 'dark' : S.v.phase) : tab.get('dark') && seated() ? 'dark' : 'home';
-  bar.content = document.documentElement.dataset.at === 'dark' ? '#000000' : S.v?.phase === 'night' ? '#0B2224' : '#EAF9F6';
+  const { at } = document.documentElement.dataset;
+  bar.content = at === 'cards' && !isRef() ? '#1C5450' : BAR[at] ?? '#F1FBF9';
   render(html`<${App} />`, root);
 };
 onChange(draw);
@@ -85,7 +87,8 @@ heard.add((v, old) => {
     }
   }
   air(v, old);
-  if (old && lead && v.phase !== old.phase) { if (v.phase === 'cards') stage('deal', { n: v.seats.length - 1 }); else if (v.phase === 'night') stage('nightfall'); }
+  // the referee's phone is the loudspeaker of the game
+  if (old && lead && v.phase !== old.phase) { if (v.phase === 'cards') stage('deal', { n: v.seats.length - 1 }); else if (v.phase === 'night') stage('nightfall'); else if (v.phase === 'day' && old.phase === 'night') stage('dawn'); }
   if (old && v.phase === 'lobby' && isHost() && v.seats.length > old.seats?.length) stage('join', { n: v.seats.length - 1, gain: 0.8 });
   awake();
 });

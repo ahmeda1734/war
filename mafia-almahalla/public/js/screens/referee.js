@@ -143,7 +143,7 @@ function CardSheet({ s }) {
   const { deck } = S.v, now = s.card, give = (role, gang) => { act('card', { id: s.id, role, gang }); close(); };
   const all = Object.keys(ROLES).flatMap(r => (deck.gangs > 1 && ROLES[r].team === 'mafia' ? [[r, 1], [r, 2]] : [[r, 0]]));
   return html`<${Sheet} title=${`ورقة ${s.name}`}><p class="hint">${bend('محد يعرف غيرك. [هو|هي] [يعرف|تعرف] من [يشوف|تشوف] ورقت[ه|ها].', s.g)}</p>
-    <ul class="list">${all.map(([r, g]) => { const on = now?.role === r && now.gang === g; return html`<li key=${`${r}${g}`}><button type="button" class=${cls('who', 'give', on && 'on')} disabled=${on} onClick=${() => give(r, g)}><i class="face"><${Scene} role=${r} /></i><span><b class=${ROLES[r].team}>${ROLES[r].name}</b><small>${g ? GANGS[g] : ROLES[r].team === 'mafia' ? 'من المافيا' : 'من أهل المحلة'}</small></span>${on && html`<${Icon} is="check" />`}</button></li>`; })}</ul><//>`;
+    <ul class="list">${all.map(([r, g]) => { const on = now?.role === r && now.gang === g; return html`<li key=${`${r}${g}`}><button type="button" class=${cls('who', 'give', on && 'on')} disabled=${on} onClick=${() => give(r, g)}><i class="face"><${Scene} role=${r} way="small" /></i><span><b class=${ROLES[r].team}>${ROLES[r].name}</b><small>${g ? GANGS[g] : ROLES[r].team === 'mafia' ? 'من المافيا' : 'من أهل المحلة'}</small></span>${on && html`<${Icon} is="check" />`}</button></li>`; })}</ul><//>`;
 }
 
 export const AllSheet = () => html`<${Sheet} title="كل الأدوار"><${Roster} note=${s => s.dead && html`<small class="fate">ميت</small>`} /><//>`;

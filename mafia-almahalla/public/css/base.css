@@ -68,7 +68,7 @@ svg { display: block; }
 
 .mug { position: relative; display: block; aspect-ratio: 1; border-radius: 24%; flex: none; background: linear-gradient(150deg, var(--light), var(--teal)); box-shadow: 0 5px 12px rgba(11, 34, 36, .24); }
 .mug > .pic { display: block; width: 100%; height: 100%; border-radius: inherit; overflow: hidden; } .mug > .pic > * { display: block; width: 100%; height: 100%; }
-.mug.gone > .pic { filter: grayscale(1) brightness(.72) contrast(.9); opacity: .62; } .mug.dim > .pic { opacity: .4; }
+.mug.dim > .pic { opacity: .4; } .mug.gone { background: #A9CBC7; }
 .mug .stamp { position: absolute; inset: auto -4% 4%; text-align: center; font: 900 clamp(10px, 21%, 26px)/1.5 var(--title); color: #fff; background: var(--red); border-radius: 99px; rotate: -7deg; box-shadow: 0 3px 8px rgba(11, 34, 36, .35); }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .role { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14.5px; } .role.mafia { color: var(--mafia); } .role.town { color: var(--town); } .role.solo { color: var(--solo); }

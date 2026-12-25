@@ -16,7 +16,7 @@ export function RoleSheet({ role }) {
   const r = ROLES[role], both = s => bend(s, 'm');
   return html`<${Sheet} title=${r.name}><div class="about"><${Scene} role=${role} /><p class=${cls('side', r.team)}>${TEAMS[r.team].side}<span><${Icon} is=${r.when === 'night' ? 'moon' : 'sun'} />${r.when === 'night' ? 'شغله بالليل' : 'شغله بالنهار'}</span></p><p>${both(r.what)}</p><p class="hint">${both(r.more)}</p></div><//>`;
 }
-export const RolesSheet = () => html`<${Sheet} title="منو بالمحلة؟"><ul class="list">${Object.entries(ROLES).map(([k, r]) => html`<li class="who" key=${k}><i class="face"><${Scene} role=${k} /></i><span><b class=${r.team}>${r.name}</b><small>${bend(r.what, 'm')}</small></span></li>`)}</ul><//>`;
+export const RolesSheet = () => html`<${Sheet} title="منو بالمحلة؟"><ul class="list">${Object.entries(ROLES).map(([k, r]) => html`<li class="who" key=${k}><i class="face"><${Scene} role=${k} way="small" /></i><span><b class=${r.team}>${r.name}</b><small>${bend(r.what, 'm')}</small></span></li>`)}</ul><//>`;
 
 export function Menu() {
   const { v } = S, playing = !['lobby', 'over'].includes(v.phase), [sure, ask] = useState(null);

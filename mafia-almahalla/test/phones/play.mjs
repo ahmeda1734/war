@@ -13,7 +13,7 @@ const { chromium } = createRequire(`${process.cwd()}/`)('playwright');
 const SHOTS = process.env.SHOTS, ROLES = /المافيا|الزعيم|المحقق|الطبيب|المواطن/;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
-const NAMES = [['علي', '0010', 'm'], ['زينب', '3473', 'f'], ['حسون', '2162', 'm'], ['مصطفى عبد الرزاق', '6821', 'm'], ['نور', '4875', 'f'], ['أبو ياسر', '8221', 'm'], ['Sara', '1604', 'f'], ['كرّار', '7908', 'm'], ['رسل', '5746', 'f'], ['حيدر', '9b9c', 'm'], ['شهد', '247b', 'f'], ['عباس أبو الگهوة', '052a', 'm'], ['دعاء', '3113', 'f']];
+const NAMES = [['علي', '0010', 'm'], ['زينب', '3474', 'f'], ['حسون', '2162', 'm'], ['مصطفى عبد الرزاق', '6821', 'm'], ['نور', '4a49', 'f'], ['أبو ياسر', '8223', 'm'], ['Sara', '1648', 'f'], ['كرّار', '7906', 'm'], ['رسل', '574c', 'f'], ['حيدر', '9a97', 'm'], ['شهد', '2449', 'f'], ['عباس أبو الگهوة', '052b', 'm'], ['دعاء', '3114', 'f']];
 const as = i => ({ before: m => { if (!localStorage.getItem('mahalla.me')) localStorage.setItem('mahalla.me', JSON.stringify(m)); }, arg: { name: NAMES[i][0], face: NAMES[i][1], g: NAMES[i][2] } });
 const btn = (p, name) => p.getByRole('button', { name }).first();
 /** Like a person, who first looks at a new page and does not press twice in the same place at once. main.js counts on both. */

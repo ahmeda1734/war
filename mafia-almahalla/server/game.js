@@ -22,7 +22,7 @@ const NAME = 18;
 export const AWAY = 60_000;
 const TALK = [30_000, 20 * 60_000]; // the shortest and longest discussion
 /** Pretend players, for trying the game alone. */
-const DUMMIES = ['قدر الدولمة', 'بزونة السطح', 'قنينة الغاز', 'ديچ الجيران', 'نعال ضايع', 'المولدة', 'صوندة الحوش', 'باب الطاق', 'مبردة الهوا', 'ستلايت مايل', 'استكان چاي', 'مخدة العنكبوت'];
+const DUMMIES = [['قدر الدولمة', 'm'], ['بزونة السطح', 'f'], ['قنينة الغاز', 'f'], ['ديچ الجيران', 'm'], ['نعال ضايع', 'm'], ['المولدة', 'f'], ['صوندة الحوش', 'f'], ['باب الطاق', 'm'], ['مبردة الهوا', 'f'], ['ستلايت مايل', 'm'], ['استكان چاي', 'm'], ['مخدة العنكبوت', 'f']];
 
 const bool = v => v === true;
 /** What a new day gives back to everybody (throws.js). */
@@ -92,7 +92,8 @@ export class Game {
     const taken = n => this.list.some(s => s.id !== id && same(s.name) === same(n));
     let fit = plain;
     for (let i = 2; taken(fit); i++) fit = `${clean(plain, NAME - 2)} ${num(i)}`;
-    return { name: fit, face: isFace(face) ? face : randomFace(), g: g === 'f' ? 'f' : 'm' };
+    g = g === 'f' ? 'f' : 'm';
+    return { name: fit, face: isFace(face) ? face : randomFace(g), g };
   }
 
   join({ id, ...who }) {
@@ -293,10 +294,10 @@ const ACTS = {
   } },
   bots: { by: HOST, at: ['lobby'], run(m) { // pretend players: as many as it takes to be `to` players; 0 sends them home
     for (const s of this.list) if (s.bot) this.remove(s.id);
-    const names = shuffle(DUMMIES, this.rng), to = Number.isInteger(m.to) && m.to ? Math.max(MIN, Math.min(MAX, m.to)) : 0;
+    const them = shuffle(DUMMIES, this.rng), to = Number.isInteger(m.to) && m.to ? Math.max(MIN, Math.min(MAX, m.to)) : 0;
     for (let i = 0; this.players.length < to; i++) {
-      const id = `b${i}`;
-      this.seats.set(id, { id, name: names[i], face: randomFace(), g: 'm', on: true, off: 0, bot: true, card: null, dead: null, ...FRESH });
+      const id = `b${i}`, [name, g] = them[i];
+      this.seats.set(id, { id, name, face: randomFace(g), g, on: true, off: 0, bot: true, card: null, dead: null, ...FRESH });
     }
   } },
   start: { by: HOST, at: ['lobby'], run() {

@@ -31,7 +31,7 @@ const HostRow = ({ role, set: cfg, plan }) => {
   else end = html`<${Switch} label=${name} on=${cfg.on[role]} flip=${v => change({ on: { [role]: v } })} />`;
   const off = !many && !cfg.on[role];
   const tip = plan.mafia === plan.tip ? (plan.gangs > 1 ? 'بكل عصابة' : 'المقترح لهالعدد') : html`<button type="button" class="tip" onClick=${() => change({ mafia: null })}>المقترح ${num(plan.tip)}، رجّعه</button>`;
-  return html`<li class=${cls('who', off && 'off')}><button type="button" class="face" aria-label=${`منو ${name}؟`} onClick=${() => set({ sheet: { is: 'role', role } })}><${Scene} role=${role} /></button>
+  return html`<li class=${cls('who', off && 'off')}><button type="button" class="face" aria-label=${`منو ${name}؟`} onClick=${() => set({ sheet: { is: 'role', role } })}><${Scene} role=${role} way="small" /></button>
     <span><b class=${ROLES[role].team}>${name}</b><small>${role === 'mafia' && !plan.secret ? tip : bend(what, 'm')}</small></span>${end}</li>`;
 };
 
