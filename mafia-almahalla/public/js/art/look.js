@@ -2,10 +2,6 @@
 //   every inner form is a path with ONE razor-sharp edge, and its colour fades out on the other side (fade), or a soft round spray (spray).
 // Warm sun from the upper right, turquoise bounce light on the lower left. No outlines, no filters, no textures.
 
-export const info = {
-  id: 'seventies', name: 'سبعينات', title: 'Lemonada', text: 'Alexandria',
-  colors: { ink: '#0B2224', deep: '#143B3B', turquoise: '#52ABA0', light: '#8CE8DF', paper: '#F1FBF9', neon: '#5CF5DF', coral: '#FF6B57', red: '#D8353A', amber: '#FFBE4D', gold: '#F0A23A' },
-};
 export const PARTS = [10, 11, 11, 13];
 
 // ───────────────────────── palettes
