@@ -1,0 +1,21 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+*{box-sizing:border-box;margin:0}body{width:430px;height:900px;overflow:hidden;font-family:Alexandria,Tajawal;color:#0B2224;background:linear-gradient(155deg,#F1FBF9 0,#CFF6F0 34%,#7ED6CD 68%,#32736D 100%)}
+.p{height:900px;display:flex;flex-direction:column;align-items:center;padding:20px 18px 18px;gap:10px;position:relative}
+.logo{height:104px;width:300px;display:grid;place-items:center}.logo svg,.logo img{max-width:300px;max-height:104px;width:auto;height:auto}.logo svg{height:104px}
+.big{position:relative;width:300px;height:300px;border-radius:46px;overflow:hidden;box-shadow:0 0 0 5px #fff,0 0 34px 6px #5CF5DFaa,0 20px 34px #0B222455;background:linear-gradient(150deg,#97EBE4,#32736D);display:block}
+.big>*,.s>i>*{width:100%;height:100%;display:block}
+.cap{background:#0B2224;color:#5CF5DF;font-weight:900;font-size:21px;padding:7px 20px 9px;border-radius:99px;margin-top:-30px;z-index:2;box-shadow:0 0 18px #5CF5DF88}
+.no{position:absolute;top:20px;right:18px;width:64px;height:64px;border-radius:50%;background:#0B2224;color:#5CF5DF;font-weight:900;font-size:33px;display:grid;place-items:center;box-shadow:0 0 0 3px #fff,0 0 20px #5CF5DF;z-index:3}.nm{position:absolute;top:92px;right:18px;width:64px;text-align:center;font-weight:800;font-size:14px}.row{display:grid;grid-template-columns:repeat(4,1fr);gap:9px 12px;width:100%}.s{text-align:center;font-weight:700;font-size:15px}.s>i{display:block;aspect-ratio:1;border-radius:22px;overflow:hidden;background:linear-gradient(150deg,#97EBE4,#32736D);box-shadow:0 5px 12px #0B222444;margin-bottom:3px}
+.tray{margin-top:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:9px;width:100%;background:#0B2224;border-radius:28px;padding:11px;box-shadow:0 0 0 2px #5CF5DF55,0 0 26px #5CF5DF55}.t{color:#E9FFFB;text-align:center;font-weight:700;font-size:14px;background:linear-gradient(160deg,#32736D,#143B3B);border-radius:19px;padding:6px 4px 6px}.t>i{display:block;width:62px;height:62px;margin:0 auto}.t>i>*{width:100%;height:100%}
+</style><body><div class="p" id="p"></div><script type="module">
+const id=new URLSearchParams(location.search).get('s'),A=await import(`/${id}/art.js`),F=await import('/faceless/art.js'),N=['علي','زينب','حسون','نور','سيف','دينا','كرار','ميس'],P=A.PARTS;
+const safe=(f,g=()=>'')=>{try{return f()||g()}catch(e){console.error(id,e.message);return g()}};
+const code=i=>P.map((n,k)=>((i*[1,3,5,7][k]+[0,1,2,0][k])%n).toString(36)).join('');
+const M=[['knife'],[],['slipper'],[],['soot'],[],['shot'],['splat']];
+const D3=['clay','ghosts','mahalla'].includes(id);const seen=D3?[0,1,2,3,4,5,6,7,0].map((n,i)=>(i?(i-1)%8:({clay:0,ghosts:0,mahalla:0})[id])+'000'):safe(()=>A.PICK?.map(String))||null,c=i=>seen?.[i]??code(i);
+const Q=new URLSearchParams(location.search);p.innerHTML=`<b class="no">${Q.get('n')??''}</b><b class="nm">${Q.get('t')??''}</b><div class="logo" style="${D3?'zoom:.74':''}">${safe(()=>A.logo(),()=>F.logo())}</div><div class="big">${safe(()=>A.face(c(0),{mood:'ouch',marks:['knife']}))}${D3?`<div style="position:absolute;top:2px;left:178px;width:112px!important;height:112px!important;rotate:${{clay:'0deg',ghosts:'0deg',mahalla:'90deg'}[id]}">${safe(()=>A.item('knife'))}</div>`:''}</div><b class="cap">السچينة صارت بالشفقة!</b>
+<div class="row">${N.map((n,i)=>`<div class="s"><i>${safe(()=>A.face(c(i+1),{mood:M[i].length?'ouch':'calm',marks:M[i]}))}</i>${n}</div>`).join('')}</div>
+<div class="tray">${[['slipper','نعال'],['knife','سچينة'],['gun','مسدس'],['grenade','رمانة']].map(([k,n])=>`<div class="t"><i>${safe(()=>A.item(k),()=>F.item(k))}</i>${n}</div>`).join('')}</div>`;
+await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));window.READY=true;
+</script></body></html>
