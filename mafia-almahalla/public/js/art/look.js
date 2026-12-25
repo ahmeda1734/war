@@ -1,6 +1,8 @@
 // «سبعينات»: airbrush in plain SVG. One rule makes the whole look:
 //   every inner form is a path with ONE razor-sharp edge, and its colour fades out on the other side (fade), or a soft round spray (spray).
 // Warm sun from the upper right, turquoise bounce light on the lower left. No outlines, no filters, no textures.
+import { team } from '../shared/roles.js';
+import { glyph } from './icons.js';
 
 export const PARTS = [10, 11, 11, 13];
 
@@ -449,17 +451,31 @@ export function item(kind) {
 /** A character. way: 'card' in the hand of a player, where every character has the same colours, so that nobody can tell
  *  them apart from across the room; 'small' for lists: one head, no rings. */
 export function role(id, way) { return `<svg viewBox="${way === 'small' ? '34 62 232 232' : '0 0 300 340'}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${roleArt(id, way)}</svg>`; }
-const ROLES = { citizen: ['0170', '0411'], mafia: ['1060', '1066'], boss: ['1000'], doctor: ['3a77'], detective: ['2232'] };
+const ROLES = {
+  citizen: ['0170', '0411'], mafia: ['1060', '1066'], boss: ['1000'], doctor: ['3a77'], detective: ['2232'],
+  son: ['1536'], bomber: ['1421'], forger: ['1a81'], hush: ['1675'], spy: ['1510'], eye: ['1249'],
+  helper: ['2a11'], witch: ['5244'], sniper: ['8632'], inspector: ['2a90'], avenger: ['8656'], hero: ['0826'], mayor: ['6a03'], prince: ['7036'], tough: ['5665'], sick: ['691b'],
+  brother: ['5106', '5121'], beholder: ['641a'], granny: ['8a94'], trouble: ['7227'], power: ['2162'], dog: ['5801'], goat: ['3475'], suspect: ['8260'], cursed: ['9696'], sleeper: ['6972'],
+  ghost: ['391b'], fool: ['2427'], dove: ['3727'], matchmaker: ['704c'], mimic: ['4590'], traitor: ['4280'], killer: ['4655'], rascal: ['4221'],
+};
+/** Behind a character: turquoise for the village, red for the mafia, violet for those who play for themselves. night, sun, rings, small. */
+const SIDES = {
+  town: ['0 #275B57,1 #0B2224', '0 #FFF3C4,.5 #FFBE4D,1 #FF6B57', '#8CE8DF', '#418F86', '0 #97EBE4,1 #32736D'],
+  mafia: ['0 #8E1A2C,1 #3A0E1A', '0 #FFD98A,.5 #FF8A5C,1 #D8353A', '#FFB09C', '#5F1020', '0 #FF9A7F,1 #C92B34'],
+  solo: ['0 #4A35A8,1 #1A1244', '0 #FFE9B8,.5 #FF9FB0,1 #8E6BFF', '#C9B8FF', '#3A2A86', '0 #C3B2FF,1 #5B3FD6'],
+};
+/** What the later characters have in the hand: their sign, on a coin. */
+const medal = id => at('translate(232 272)', `<circle r="47" fill="#0B2224"/><circle r="43" fill="none" stroke="${GOLD[1]}" stroke-width="6"/><g transform="translate(-28.800 -28.800) scale(2.400)" color="#F1FBF9" fill="#F1FBF9">${glyph(id)}</g>`);
 function roleArt(id, way) {
-  const k = new Kit(), small = way === 'small', card = way === 'card', hot = !card && (id === 'mafia' || id === 'boss'), who = (ROLES[id] ?? ROLES.citizen).map(c => (card ? `0${c.slice(1)}` : c));
-  const bg = k.p('M0 0H300V340H0Z', k.lin([240, 0, 60, 340], hot ? '0 #8E1A2C,1 #3A0E1A' : '0 #275B57,1 #0B2224')) + `<circle cx="150" cy="170" r="122" fill="${k.lin([150, 48, 150, 292], hot ? '0 #FFD98A,.5 #FF8A5C,1 #D8353A' : '0 #FFF3C4,.5 #FFBE4D,1 #FF6B57')}"/>`;
-  const rings = [[136, '#FFBE4D'], [152, '#FF6B57'], [168, hot ? '#FFB09C' : '#8CE8DF'], [184, hot ? '#5F1020' : '#418F86']].map(([q, c]) => `<circle cx="150" cy="170" r="${q}" fill="none" stroke="${c}" stroke-width="11"/>`).join('');
+  const k = new Kit(), small = way === 'small', card = way === 'card', side = SIDES[card ? 'town' : team(id)], who = (ROLES[id] ?? ROLES.citizen).map(c => (card ? `0${c.slice(1)}` : c));
+  const bg = k.p('M0 0H300V340H0Z', k.lin([240, 0, 60, 340], side[0])) + `<circle cx="150" cy="170" r="122" fill="${k.lin([150, 48, 150, 292], side[1])}"/>`;
+  const rings = [[136, '#FFBE4D'], [152, '#FF6B57'], [168, side[2]], [184, side[3]]].map(([q, c]) => `<circle cx="150" cy="170" r="${q}" fill="none" stroke="${c}" stroke-width="11"/>`).join('');
   const prop = { citizen: at('translate(150 298) scale(.74)', '<ellipse cx="0" cy="40" rx="44" ry="10" fill="#F1FBF9"/><ellipse cx="0" cy="38" rx="30" ry="6" fill="#8CE8DF"/>' + k.p('M-24 -42H24C22 -22 13 -14 13 0C13 16 25 20 22 38H-22C-25 20 -13 16 -13 0C-13 -14 -22 -22 -24 -42Z', '#FFFFFF', 'opacity=".55"') + k.p('M-22 -30H22C20 -18 12 -12 12 0C12 16 23 20 20 35H-20C-23 20 -12 16 -12 0C-12 -12 -20 -18 -22 -30Z', k.lin([20, -30, -20, 36], '0 #FF8A3C,.5 #C43A1C,1 #6B1422')) + k.line('M16 -36C14 -20 7 -12 8 0', 3, '#FFFFFF', 'opacity=".8"')),
     doctor: at('translate(-20 30) scale(1.7)', k.line('M50 70C74 56 126 56 150 70', 8, '#F1FBF9') + `<circle cx="100" cy="52" r="19" fill="${k.lin([112, 34, 88, 70], '0 #FFFFFF,.4 #C9F6F1,.75 #52ABA0,1 #275B57')}" stroke="${GOLD[1]}" stroke-width="3"/><circle cx="100" cy="52" r="4.500" fill="#0B2224"/>`),
-    detective: at('translate(216 262)', k.line('M26 26L64 66', 15, '#FF6B57') + `<circle r="40" fill="#C9F6F1" fill-opacity=".45" stroke="${GOLD[1]}" stroke-width="9"/>` + k.line('M-20 -14C-14 -24 -2 -28 8 -26', 6, '#FFFFFF')) }[id] ?? '';
+    detective: at('translate(216 262)', k.line('M26 26L64 66', 15, '#FF6B57') + `<circle r="40" fill="#C9F6F1" fill-opacity=".45" stroke="${GOLD[1]}" stroke-width="9"/>` + k.line('M-20 -14C-14 -24 -2 -28 8 -26', 6, '#FFFFFF')) }[id] ?? (id === 'mafia' || id === 'boss' ? '' : medal(id));
   const one = (c, x, y, s) => { const q = person(c); return at(`translate(${x} ${y}) scale(${s})`, portrait(k, q, { mood: 'calm' })); };
   if (small) {
-    const back = k.p('M0 0H300V340H0Z', k.lin([240, 40, 60, 300], hot ? '0 #FF9A7F,1 #C92B34' : '0 #97EBE4,1 #32736D')), head = one(who[0], 6, 56, 1.44);
+    const back = k.p('M0 0H300V340H0Z', k.lin([240, 40, 60, 300], side[4])), head = one(who[0], 6, 56, 1.44);
     return `<defs>${k.defs}</defs>${back}${head}${id === 'citizen' ? '' : at('translate(26 40) scale(.84)', prop)}`;
   }
   const art = who.length === 2 ? one(who[0], -22, 116, 1.12) + one(who[1], 98, 116, 1.12) : one(who[0], -20, 30, 1.7) + '';

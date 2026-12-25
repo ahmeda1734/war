@@ -54,5 +54,7 @@ export function toast(text) {
 export const nth = v => v.n - 1 + 2 * (v.games - 1);
 export const isHost = () => !!S.v && S.v.host === S.v.me;
 export const isRef = () => !!S.v && S.v.ref === S.v.me;
+/** A game without a referee: what this phone is told about its course (server/auto.js), or undefined. */
+export const auto = () => S.v?.auto;
 export const seat = id => S.v?.seats?.find(s => s.id === id);
 export const myself = () => seat(S.v?.me);

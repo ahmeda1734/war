@@ -3,7 +3,7 @@ import { html, useEffect, useRef, useState } from '../vendor/preact.js';
 import { face as drawFace, item, role as drawRole } from './art/look.js';
 import { glyph, icon } from './art/icons.js';
 import { MARKS } from './shared/marks.js';
-import { ROLES, team, title } from './shared/roles.js';
+import { ROLES, TEAMS, team, title } from './shared/roles.js';
 import { num } from './shared/say.js';
 import { S, set } from './store.js';
 
@@ -36,15 +36,18 @@ export const cls = (...a) => a.filter(Boolean).join(' ');
 export const Btn = ({ kind = 'main', big, off, on, label, children, ...rest }) => html`<button type="button" class=${cls('btn', kind, big && 'big')} disabled=${off} onClick=${on} aria-label=${label} ...${rest}>${children}</button>`;
 export const IBtn = ({ is, label, on, off, kind = '' }) => html`<button type="button" class=${cls('ibtn', kind)} aria-label=${label} title=${label} disabled=${off} onClick=${on}><${Icon} is=${is} /></button>`;
 
-/** The picture of a player. `dead`: null, 'night', 'vote' or 'day'. `who`: the seat, so what flies can find it. */
+/** The picture of a player. `dead`: null, or how he went (`how` in server/game.js, kill). `who`: the seat, so what flies can find it. */
 export const Mug = ({ face, who, dead, dim, mood = 'calm', marks = '', children }) => html`<span class=${cls('mug', dead && 'gone', dim && 'dim')} data-who=${who}>
   <${Pic} src=${portrait(face, dead ? 'dead' : mood, marks)} />
-  ${dead && dead !== 'night' && html`<b class="stamp">${dead === 'vote' ? 'انطرد' : 'راح'}</b>`}
+  ${dead && dead !== 'night' && html`<b class="stamp">${{ vote: 'انطرد', boom: 'طار', hero: 'فداه' }[dead] ?? 'راح'}</b>`}
   ${children}
 </span>`;
 /** The same for a seat at the table, with everything that has hit it so far. What is still flying has not hit it yet. */
 export const Player = ({ s, dead = s.dead, ...more }) => html`<${Mug} face=${s.face} who=${s.id} dead=${dead} mood=${S.moods[s.id]} marks=${S.held[s.id] ?? s.marks} ...${more} />`;
 export const Name = ({ children }) => html`<bdi class="name">${children}</bdi>`;
+export const name = s => html`<${Name}>${s.name}<//>`;
+/** A line with names in it: {who: name(seat)}. They stand in <bdi>, so a Latin one does not turn the line around. */
+export const named = (text, who) => text.split(/(\{\w+\})/).map(x => who[x.slice(1, -1)] ?? x);
 
 /** The name of a character with its sign, in the colour of its team. */
 export const RoleTag = ({ card, short }) => card && html`<span class=${cls('role', team(card.role))}><${Glyph} role=${card.role} />${short ? ROLES[card.role].name : title(card.role, card.gang)}</span>`;
@@ -100,6 +103,16 @@ export function useMedia(query) {
   return m.matches;
 }
 export const LYING = '(orientation: landscape) and (max-height: 520px)';
+
+/** «٣ من ٥»: how many are done, in a game without a referee. */
+export const Done = () => html`<b class="done">${num(S.v.auto.k)} من ${num(S.v.auto.of)}</b>`;
+
+/** Characters (`all` of them, or some) as a list with headings: those of this deck first, when it is no secret. row(role) draws one. */
+export function Cast({ row, deck, all: list = Object.keys(ROLES) }) {
+  const here = deck && !deck.secret ? deck.cards.map(([r]) => r) : [], rest = list.filter(r => !here.includes(r));
+  const parts = [['بهاي اللعبة', here], ...Object.keys(TEAMS).map(t => [TEAMS[t].name, rest.filter(r => team(r) === t)])].filter(([, a]) => a.length);
+  return html`${parts.map(([head, all]) => html`<h3 class="part" key=${head}>${head}<small>${num(all.length)}</small></h3><ul class="list" key=${`${head}/`}>${all.map(row)}</ul>`)}`;
+}
 
 /** Time left to talk, the same on every phone. Milliseconds. */
 export function useLeft(timer) {

@@ -6,12 +6,19 @@ import { act } from '../net.js';
 import { GANGS, ROLES, TEAMS } from '../shared/roles.js';
 import { bend } from '../shared/say.js';
 import { play } from '../sfx.js';
-import { S, myself, seat, set } from '../store.js';
-import { Icon, Mug, Name, Scene, cls, picture } from '../ui.js';
+import { S, auto, myself, seat, set } from '../store.js';
+import { Done, Icon, Mug, Name, Scene, cls, picture } from '../ui.js';
 import { Forge, forged } from './fake.js';
 
+/** Whom somebody with this card knows. */
+function Known({ r, kin, bond, g }) {
+  const names = kin.map(seat).filter(Boolean), tied = bond && seat(bond), head = { mafia: 'المافيا:', detective: 'المحقق:' }[r.knows] ?? bend('ربع[ك|چ]:', g);
+  return html`${names.length ? html`<small>${head}</small> ${names.map((s, i) => html`${i ? '، ' : ''}<${Name}>${s.name}<//>`)}`
+    : html`<small>${bend(r.kin ? 'إنت[|ي] وحد[ك|چ]، بلا ربع.' : r.knows ? 'محد. طلعت[|ي] بلا فايدة.' : 'ما تعرف[|ين] أحد. الكل مشبوه.', g)}</small>`}${tied && html`<br /><small>${bend('مربوط[|ة] ويه', g)}</small> <${Name}>${tied.name}<//>`}`;
+}
+
 /** The front of a card, big. From across the room all of them look the same: the same frame, the same rows; only the words differ. */
-export function Front({ role, gang, kin = [], fresh, g = 'm' }) {
+export function Front({ role, gang, kin = [], bond, fresh, g = 'm' }) {
   const r = ROLES[role];
   return html`<div class="front">
     <${Scene} role=${role} way="card" />
@@ -20,7 +27,7 @@ export function Front({ role, gang, kin = [], fresh, g = 'm' }) {
       <h2>${r.name}</h2>
       <p class="side">${gang ? GANGS[gang] : TEAMS[r.team].side}<span><${Icon} is=${r.when === 'night' ? 'moon' : 'sun'} />${bend(r.when === 'night' ? 'شغل[ك|چ] بالليل' : 'شغل[ك|چ] بالنهار', g)}</span></p>
       <p class="what">${bend(r.what, g)}</p>
-      <p class="kin">${!r.kin ? html`<small>${bend('ما تعرف[|ين] أحد. الكل مشبوه.', g)}</small>` : kin.length ? html`<small>${bend('ربع[ك|چ]:', g)}</small> ${kin.map(seat).filter(Boolean).map((s, i) => html`${i ? '، ' : ''}<${Name}>${s.name}<//>`)}` : html`<small>${bend('إنت[|ي] وحد[ك|چ]، بلا ربع.', g)}</small>`}</p>
+      <p class="kin"><${Known} r=${r} kin=${kin} bond=${bond} g=${g} /></p>
     </div>
   </div>`;
 }
@@ -80,10 +87,11 @@ export function Flip({ shown, thumb }) {
 }
 
 export function Cards() {
+  const a = auto(), hint = a?.done ? html`شفتها. خلصوا <${Done} />، وننتظر الباقين.` : 'خلي ظهرك للحايط، وشوف ورقتك وحدك.';
   return html`<main class="page deal"><header class="top"><h1>توزّع الورق</h1><${Forge} /></header>
-    <${Hold} label="اضغط وامسك">${(shown, thumb) => html`<${Flip} shown=${shown} thumb=${thumb} /><p class="hint">${shown ? 'ارفع إصبعك وتختفي' : 'خلي ظهرك للحايط، وشوف ورقتك وحدك.'}</p>`}<//>
+    <${Hold} label="اضغط وامسك">${(shown, thumb) => html`<${Flip} shown=${shown} thumb=${thumb} /><p class="hint">${shown ? 'ارفع إصبعك وتختفي' : hint}</p>`}<//>
   </main>`;
 }
 
 /** Somebody who walked in during a game. */
-export const Late = () => html`<main class="page deal"><header class="top"><h1>اللعبة ماشية</h1></header><${Mug} face="0000" mood="smug" /><p class="hint">وصلت متأخر. الجاية إلك، إلا إذا الحكم نطاك ورقة هسه.</p></main>`;
+export const Late = () => html`<main class="page deal"><header class="top"><h1>اللعبة ماشية</h1></header><${Mug} face="0000" mood="smug" /><p class="hint">${auto() ? 'وصلت متأخر. تفرّج عليهم الصبح، والجاية إلك.' : 'وصلت متأخر. الجاية إلك، إلا إذا الحكم نطاك ورقة هسه.'}</p></main>`;

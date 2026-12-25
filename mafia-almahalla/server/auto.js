@@ -138,9 +138,9 @@ export class Auto {
     this.votes[s.id] = id ?? null;
     this.done(s);
   }
-  /** Counts: { votes: { who: whom or null }, out: who goes or null, why }. */
+  /** Counts: { votes: { who: whom or null }, n, none, out: who goes or null, why, for: who was meant, fell: everybody it cost, like game.news }. */
   close() {
-    const { game } = this, { rng } = game, here = game.list.filter(s => s.card && !s.dead && !s.gone), votes = {}, n = {};
+    const { game } = this, { rng } = game, here = game.list.filter(s => s.card && !s.dead && !s.gone), votes = {}, n = {}, news = game.news.length;
     let none = 0;
     for (const s of here) {
       const { role } = s.card, others = here.filter(x => x !== s && !(mob(role) && mob(x.card.role)));
@@ -159,13 +159,13 @@ export class Auto {
       if (first.length === 1) [out, why] = [first[0], 'vote'];
       else { out = here.find(s => s.card.role === 'goat')?.id ?? null; why = out ? 'goat' : 'tie'; }
     }
-    this.tally = { votes, n, none, why, out, ...(out && game.expel(game.who(out), why)) };
+    this.tally = { votes, n, none, why, out, ...(out && game.expel(game.who(out), why)), fell: game.news.slice(news) };
     this.go('count');
   }
   /** Somebody has blown himself up: no vote any more today. */
-  boom(s, target) {
-    this.tally = { votes: {}, n: {}, none: 0, why: 'boom', out: target.id, by: s.id };
-    this.round = Infinity;
+  boom(s, fell) {
+    this.tally = { votes: {}, n: {}, none: 0, why: 'boom', out: fell[1]?.id ?? null, by: s.id, fell };
+    this.round = this.game.rounds;
     this.go('count');
   }
 
@@ -175,8 +175,8 @@ export class Auto {
     const need = this.needed(), v = { stage: this.stage, done: this.ready.has(s.id), k: need.filter(x => this.ready.has(x.id)).length, of: need.length };
     const plays = s.card && !s.dead;
     if (this.stage === 'night' && plays) v.tasks = this.tasks(s);
+    if (this.stage === 'vote' || this.stage === 'count') v.round = [this.round, this.game.rounds];
     if (this.stage === 'vote') {
-      v.round = [this.round, this.game.rounds];
       if (plays && !s.gone) v.vote = { mine: this.votes[s.id], only: { fool: 'some', dove: 'none' }[s.card.role] ?? null };
     }
     if (this.stage === 'count') v.tally = this.tally;

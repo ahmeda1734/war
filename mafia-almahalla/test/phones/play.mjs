@@ -81,13 +81,15 @@ async function alike(a, b) {
 }
 const dawn = async h => { while (!await btn(h, /طلّع الصبح/).count()) { await press(h, /^التالي/); await sleep(60); } };
 const paper = p => tap(p, p.locator('.show .btn'));
+/** Switches characters on, in the lobby. */
+const add = async (h, ...names) => { await press(h, 'ضيف شخصيات'); for (const name of names) { const s = h.locator('.sheet').getByRole('switch', { name, exact: true }); await tap(h, s); await h.waitForFunction(e => e.getAttribute('aria-checked') === 'true', await s.elementHandle()); } await press(h, 'سدّها'); await h.waitForSelector('.sheet', { state: 'detached' }); };
 const pick = async (h, name) => { await tap(h, h.locator('.pickme', { hasText: name })); await h.locator('.pickme.on', { hasText: name }).waitFor(); };
 
 const parts = {
   /** Whoever peeks at somebody's phone, or reads what it was sent, learns nothing. */
   async secrets() {
     const { host, rest, done } = await room(8);
-    await host.getByRole('switch', { name: 'الزعيم' }).click();
+    await add(host, 'الزعيم');
     await press(host, 'وزّع الورق');
     await Promise.all(rest.map(p => p.waitForSelector('.hold')));
     let family = 0;
@@ -350,9 +352,9 @@ const parts = {
       // nothing seems to happen, so he presses again, and just then the night is here
       await press(h, /نزّل الليل/); await h.waitForSelector('.stations'); await sleep(60); await again();
       is([view(h).phase, step()], ['night', 'doctor'], 'the first step is not passed over');
-      await twice(face(a.name)); is(night().picks, { doctor: a.id }, 'a face pressed twice stays chosen');
+      await twice(face(a.name)); is(night().picks, { doctor: [a.id] }, 'a face pressed twice stays chosen');
       await press(h, 'التالي'); await face(b.name).click(); await sleep(rest);
-      is([step(), night().picks], ['mafia', { doctor: a.id, mafia: b.id }], 'a face pressed right after «التالي» belongs to the new step');
+      is([step(), night().picks], ['mafia', { doctor: [a.id], mafia: [b.id] }], 'a face pressed right after «التالي» belongs to the new step');
       await twice(btn(h, 'التالي')); is(step(), 'detective', '«التالي» twice is one step');
       // the referee's thumb goes up or down by this: at no moment may the answer be about the face chosen before
       const told = h.evaluate(async ms => {
@@ -515,7 +517,8 @@ for (const [shape, size] of Object.entries(SHAPES)) parts[`shape-${shape}`] = as
   await tap(h, h.locator('.pinned').nth(2)); await see(h, 'guest'); await press(h, 'سدّها');
   await press(h, 'غيّره'); await see(h, 'choose-ref'); await press(h, 'سدّها');
   if (n > 10) { await tap(h, h.getByRole('radio', { name: 'عصابتين' })); await h.waitForSelector('[aria-checked=true]:text("عصابتين")'); await see(h, 'lobby-gangs'); }
-  await tap(h, h.getByRole('switch', { name: 'الزعيم' }));
+  await press(h, 'ضيف شخصيات'); await see(h, 'cast'); await press(h, 'سدّها');
+  await add(h, 'الزعيم');
   await press(h, 'المواطنين: أقل'); await btn(h, 'كمّلها بمواطنين').waitFor(); await see(h, 'lobby-short'); await press(h, 'كمّلها بمواطنين');
   await press(h, 'وزّع الورق');
   await Promise.all(rest.map(x => x.waitForSelector('.hold')));

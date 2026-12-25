@@ -3,20 +3,22 @@ import { html, render } from '../vendor/preact.js';
 import { air } from './air.js';
 import { stage } from './fx.js';
 import { heard, seated, takeBack } from './net.js';
-import { S, isHost, isRef, nth, onChange, set, tab } from './store.js';
+import { S, auto, isHost, isRef, nth, onChange, set, tab } from './store.js';
 import { setMute } from './sfx.js';
 import { Btn } from './ui.js';
+import { AutoNight, Count, Vote } from './screens/auto.js';
 import { Cards, Late } from './screens/card.js';
-import { Day, Fall, Over, Paper } from './screens/day.js';
+import { Day, Fall, Over, Paper, falling } from './screens/day.js';
 import { ForgeSheet } from './screens/fake.js';
 import { CodeSheet, Door, Home, Returning, Studio } from './screens/home.js';
-import { BotsSheet, GuestSheet, Lobby, RefSheet } from './screens/lobby.js';
+import { JobSheet } from './screens/job.js';
+import { BotsSheet, CastSheet, GuestSheet, Lobby, RefSheet } from './screens/lobby.js';
 import { Night } from './screens/night.js';
 import { AllSheet, ManSheet, RefCards, RefDay, RefNight, WinSheet } from './screens/referee.js';
 import { ShareSheet } from './screens/share.js';
 import { HowSheet, Menu, RoleSheet, RolesSheet } from './screens/sheets.js';
 
-const SHEETS = { code: CodeSheet, share: ShareSheet, how: HowSheet, role: RoleSheet, roles: RolesSheet, menu: Menu, forge: ForgeSheet, guest: GuestSheet, ref: RefSheet, bots: BotsSheet, man: ManSheet, all: AllSheet, win: WinSheet };
+const SHEETS = { code: CodeSheet, share: ShareSheet, how: HowSheet, role: RoleSheet, roles: RolesSheet, menu: Menu, forge: ForgeSheet, job: JobSheet, cast: CastSheet, guest: GuestSheet, ref: RefSheet, bots: BotsSheet, man: ManSheet, all: AllSheet, win: WinSheet };
 const PLAYER = { cards: Cards, day: Day, over: Over, lobby: Lobby }, LEADER = { cards: RefCards, night: RefNight, day: RefDay, over: Over, lobby: Lobby };
 
 function screen() {
@@ -30,6 +32,8 @@ function screen() {
   }
   if (S.studio) return html`<${Studio} />`;
   if (isRef()) return html`<${LEADER[v.phase]} />`;
+  if (v.auto && v.phase === 'night') return html`<${AutoNight} key=${v.n} />`;
+  if (v.auto && v.phase === 'day') return html`<${{ vote: Vote, count: Count }[v.auto.stage] ?? Day} />`;
   if (v.phase === 'night') return html`<${Night} n=${nth(v)} code=${v.code} lost=${v.lost} boss=${isHost()} />`;
   if (v.phase === 'cards' && !v.card) return html`<${Late} />`;
   return html`<${PLAYER[v.phase]} />`;
@@ -39,7 +43,7 @@ function App() {
   const { sheet, show, toast, link, v } = S, Page = sheet && SHEETS[sheet.is];
   if (link === 'taken') return html`<main class="page taken"><h1>انفتحت بشاشة ثانية</h1><p class="hint">مكانك مفتوح بتبويب لو موبايل ثاني.</p><${Btn} big on=${takeBack}>رجّعها هنا<//></main>`;
   return html`${screen()}
-    ${show && v && v.phase === 'day' && (show.is === 'paper' ? html`<${Paper} />` : html`<${Fall} key=${show.id} ...${show} />`)}
+    ${show && v?.phase === 'day' && (show.is === 'paper' ? html`<${Paper} />` : html`<${Fall} key=${show.id} ...${show} />`)}
     ${Page && html`<${Page} key=${sheet.is} ...${sheet} />`}
     ${link === 'off' ? html`<p class="lost" role="status">النت راح يجيب صمون. دا نرجّعه…</p>` : v?.lost && v.phase !== 'night' && html`<p class="lost" role="status">الحكم اختفى، موبايله انقطع.${isHost() ? ' إذا طوّل: القائمة، وگف اللعبة.' : ''}</p>`}
     ${toast && html`<p class="toast" role="status" key=${toast.id}>${toast.text}</p>`}`;
@@ -50,7 +54,7 @@ const root = document.getElementById('app'), bar = document.querySelector('meta[
 const BAR = { home: '#57A49C', dark: '#000000', night: '#143B3B' }; // the strip above the page, in the colour of its upper edge
 root.replaceChildren(); // the words that stood here while this file was on its way
 const draw = () => {
-  document.documentElement.dataset.at = S.v ? (S.v.phase === 'night' && !isRef() ? 'dark' : S.v.phase) : tab.get('dark') && seated() ? 'dark' : 'home';
+  document.documentElement.dataset.at = S.v ? (S.v.phase === 'night' && !isRef() && !auto() ? 'dark' : S.v.phase) : tab.get('dark') && seated() ? 'dark' : 'home';
   const { at } = document.documentElement.dataset;
   bar.content = at === 'cards' && !isRef() ? '#1C5450' : BAR[at] ?? '#F1FBF9';
   render(html`<${App} />`, root);
@@ -72,24 +76,24 @@ document.addEventListener('click', e => {
 }, true);
 
 heard.add((v, old) => {
-  const lead = v.ref === v.me;
-  tab.set('dark', v.phase === 'night' && !lead ? { n: nth(v), code: v.code } : null);
+  const lead = v.ref === v.me, dark = v.phase === 'night' && !lead && !v.auto;
+  tab.set('dark', dark ? { n: nth(v), code: v.code } : null);
   // what was open belongs to the phase before; at night no phone may show anything of its own
-  if (v.phase !== old?.phase) {
+  if (v.phase !== old?.phase || v.auto?.stage !== old?.auto?.stage) {
     scrollTo(0, 0);
-    turn({ sheet: null, show: null, studio: null, ...(v.phase === 'night' && !lead ? { toast: null } : {}) });
+    turn({ sheet: null, show: null, studio: null, ...(dark ? { toast: null } : {}) });
   }
   if (v.phase === 'day') {
     const paper = `${v.code}/${v.games}/${v.n}`;
     if (tab.get('read') !== paper) { tab.set('read', paper); turn({ show: { is: 'paper' } }); }
-    else if (old?.phase === 'day' && old.n === v.n) {
-      const s = v.seats.find(s => s.dead && s.dead !== 'night' && !old.seats.find(o => o.id === s.id)?.dead);
-      if (s) turn({ show: { is: 'fall', id: s.id, how: s.dead }, sheet: null });
+    else if (old?.phase === 'day' && old.n === v.n && !v.auto) { // without a referee the counting shows it (auto.js)
+      const fell = v.news.filter(x => x.how !== 'night' && !old.news.some(o => o.id === x.id)), saved = v.seats.find(s => s.open && !old.seats.find(o => o.id === s.id)?.open);
+      if (fell.length || saved) turn({ show: fell.length ? falling(fell) : { is: 'fall', id: saved.id, how: 'prince' }, sheet: null });
     }
   }
   air(v, old);
-  // the referee's phone is the loudspeaker of the game
-  if (old && lead && v.phase !== old.phase) { if (v.phase === 'cards') stage('deal', { n: v.seats.length - 1 }); else if (v.phase === 'night') stage('nightfall'); else if (v.phase === 'day' && old.phase === 'night') stage('dawn'); }
+  // the referee's phone is the loudspeaker of the game; without one everybody hears his own
+  if (old && (lead || v.auto) && v.phase !== old.phase) { if (v.phase === 'cards') stage('deal', { n: v.seats.length - 1 }); else if (v.phase === 'night') stage('nightfall'); else if (v.phase === 'day' && old.phase === 'night') stage('dawn'); }
   if (old && v.phase === 'lobby' && isHost() && v.seats.length > old.seats?.length) stage('join', { n: v.seats.length - 1, gain: 0.8 });
   awake();
 });
@@ -97,7 +101,7 @@ heard.add((v, old) => {
 /* The screen stays on where a game depends on it. */
 let lock = null;
 async function awake() {
-  const { v } = S, want = v && !document.hidden && !['lobby', 'over'].includes(v.phase) && (isRef() || v.phase !== 'day' || v.timer?.run);
+  const { v } = S, want = v && !document.hidden && !['lobby', 'over'].includes(v.phase) && (isRef() || v.auto || v.phase !== 'day' || v.timer?.run);
   try {
     if (want && (!lock || lock.released)) lock = await navigator.wakeLock?.request('screen');
     else if (!want && lock) { await lock.release(); lock = null; }

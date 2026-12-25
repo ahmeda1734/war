@@ -89,6 +89,7 @@ svg { display: block; }
 .who.rule b { font: 700 15.5px/1.5 var(--text); }
 .who.give.on { box-shadow: var(--glow); } .who.give:disabled { opacity: 1; } .who.give > .ico { margin: 0 6px; }
 .line { display: flex; align-items: center; justify-content: space-between; }
+.part { display: flex; align-items: baseline; gap: 8px; font-size: 19px; margin: 6px 4px -6px; } .part small { font-weight: 700; }
 .facts { display: flex; flex-direction: column; gap: 7px; } .facts li { display: flex; gap: 10px; align-items: flex-start; } .facts .ico { margin-top: 3px; }
 
 /* ---------- pages that slide up ---------- */

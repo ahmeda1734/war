@@ -5,7 +5,7 @@ import { act, leave } from '../net.js';
 import { ROLES, TEAMS } from '../shared/roles.js';
 import { bend, num } from '../shared/say.js';
 import { S, isHost, isRef, set } from '../store.js';
-import { Btn, Icon, Scene, Sheet, Switch, cls } from '../ui.js';
+import { Btn, Cast, Icon, Scene, Sheet, Switch, cls } from '../ui.js';
 import { silence } from './arms.js';
 import { invite } from './share.js';
 
@@ -16,7 +16,7 @@ export function RoleSheet({ role }) {
   const r = ROLES[role], both = s => bend(s, 'm');
   return html`<${Sheet} title=${r.name}><div class="about"><${Scene} role=${role} /><p class=${cls('side', r.team)}>${TEAMS[r.team].side}<span><${Icon} is=${r.when === 'night' ? 'moon' : 'sun'} />${r.when === 'night' ? 'شغله بالليل' : 'شغله بالنهار'}</span></p><p>${both(r.what)}</p><p class="hint">${both(r.more)}</p></div><//>`;
 }
-export const RolesSheet = () => html`<${Sheet} title="منو بالمحلة؟"><ul class="list">${Object.entries(ROLES).map(([k, r]) => html`<li class="who" key=${k}><i class="face"><${Scene} role=${k} way="small" /></i><span><b class=${r.team}>${r.name}</b><small>${bend(r.what, 'm')}</small></span></li>`)}</ul><//>`;
+export const RolesSheet = () => html`<${Sheet} title="منو بالمحلة؟"><${Cast} deck=${S.v?.deck} row=${k => html`<li class="who" key=${k}><i class="face"><${Scene} role=${k} way="small" /></i><span><b class=${ROLES[k].team}>${ROLES[k].name}</b><small>${bend(ROLES[k].what, 'm')}</small></span></li>`} /><//>`;
 
 export function Menu() {
   const { v } = S, playing = !['lobby', 'over'].includes(v.phase), [sure, ask] = useState(null);
@@ -26,6 +26,7 @@ export function Menu() {
     <${Btn} kind="plain" on=${invite}><${Icon} is="qr" />دز الرابط<//>
     <${Btn} kind="plain" on=${() => set({ sheet: { is: 'how' } })}>شلون نلعب؟<//>
     <${Btn} kind="plain" on=${() => set({ sheet: { is: 'roles' } })}>منو بالمحلة؟<//>
+    ${v.auto && isHost() && html`<${Btn} kind="plain" on=${() => { act('skip'); set({ sheet: null }); }}>مشّيها بلا انتظار<//>`}
     ${playing && (isRef() || isHost()) && twice('stop', 'وگف اللعبة', 'أكيد؟ ترجعون للغرفة', () => { act('stop'); set({ sheet: null }); })}
     ${twice('leave', 'اطلع من الغرفة', playing && isRef() ? 'أكيد؟ اللعبة تنتهي' : 'أكيد؟ مكانك يروح', leave)}
   </div><//>`;

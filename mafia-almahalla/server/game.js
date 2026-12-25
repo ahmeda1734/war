@@ -367,7 +367,7 @@ export class Game {
     const steps = this.steps(), { picks, dead } = this.night, sum = this.sum(steps, picks), forged = got(steps, picks, 'forger');
     d.night = {
       steps, picks, i: Math.min(this.night.i, steps.length - 1),
-      dead: dead ?? [...sum.dead.keys()], turned: sum.turned, doomed: sum.doomed, cut: sum.cut,
+      dead: dead ?? [...sum.dead.keys()], by: Object.fromEntries(sum.dead), turned: sum.turned, doomed: sum.doomed, cut: sum.cut,
       // what to tell whoever asks
       says: Object.fromEntries(steps.filter(s => s.asks && picks[s.id]?.length).map(s => [s.id, { yes: answer(s.kind, picks[s.id][0], { seats: this.list, forged }), ...this.near(s.kind, picks[s.id][0]) }])),
     };
@@ -399,9 +399,10 @@ const ACTS = {
     if (me.card?.role !== 'bomber' || me.dead || ['count', 'end'].includes(this.auto?.stage)) throw new Oops('ما عندك طگاگيات.');
     const s = this.aim(m.id, 'card');
     if (s === me || s.dead) throw new Oops('اختار واحد عايش غيرك.');
+    const news = this.news.length;
     this.kill(me, 'boom');
     if (!s.dead) this.kill(s, 'boom');
-    this.auto?.boom(me, s);
+    this.auto?.boom(me, this.news.slice(news));
   } },
   letter: { at: DAY, run(m, me) { // one a day, from the other side
     if (me.card?.role !== 'ghost' || !me.dead) throw new Oops('بس الشبح يكتب.');

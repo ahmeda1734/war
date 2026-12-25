@@ -45,7 +45,8 @@ export async function party(url, n = 4, options = {}) {
 export const heard = (p, word) => p.wire.some(f => f.includes(word) || f.includes(JSON.stringify(word).slice(1, -1).replace(/[^\x20-\x7e]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)));
 export async function lose(p, ms) { await p.context().setOffline(true); await sleep(ms); await p.context().setOffline(false); }
 
-/** Finds text that is cut or runs off the screen, and buttons nobody can reach. Leave something out with data-lint="off". */
+/** Finds text that is cut or runs off the screen, and buttons nobody can reach. Leave something out with data-lint="off";
+ *  data-lint="row" is a row that may be longer than the screen. */
 export const lint = p => p.evaluate(() => {
   // while a page lies on top, the one behind it is out of reach on purpose
   const root = [...document.querySelectorAll('[aria-modal=true]')].at(-1) ?? document.body;
@@ -65,6 +66,7 @@ export const lint = p => p.evaluate(() => {
       const s = getComputedStyle(a), c = a.getBoundingClientRect();
       if (s.visibility === 'hidden' || +s.opacity < 0.05 || s.clipPath !== 'none') { hidden = true; break; }
       if (s.textOverflow === 'ellipsis') dots = true;
+      if (a.dataset.lint === 'row') { hidden = true; break; } // a row that a thumb moves sideways
       if (s.overflowX !== 'visible') { left = Math.max(left, c.left); right = Math.min(right, c.right); }
       if (scrolls(s)) free = true; else if (s.overflowY === 'hidden' && !free) { top = Math.max(top, c.top); bottom = Math.min(bottom, c.bottom); }
     }

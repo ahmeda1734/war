@@ -1,6 +1,6 @@
 // Impact: things land, the picture shakes, the phone buzzes. Whoever asked their phone for less motion gets less.
 import { play } from './sfx.js';
-import { isRef } from './store.js';
+import { auto, isRef } from './store.js';
 
 export const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -16,5 +16,6 @@ export function shake(el, power = 0.6) {
 /** Only works once the page has been touched, and never on an iPhone. */
 export const buzz = p => { if (navigator.userActivation?.hasBeenActive ?? true) try { navigator.vibrate?.(p); } catch { /* not every phone may */ } };
 
-/** What belongs to the show comes from the referee's phone; a room full of phones that all play the same is only noise. */
-export const stage = (name, o) => play(name, { gain: isRef() ? 1 : 0.18, ...o });
+/** What belongs to the show comes from the referee's phone; a room full of phones that all play the same is only noise.
+ *  Without a referee everybody is at home alone. */
+export const stage = (name, o) => play(name, { gain: isRef() || auto() ? 1 : 0.18, ...o });
