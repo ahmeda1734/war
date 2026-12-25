@@ -19,7 +19,7 @@ const btn = (p, name) => p.getByRole('button', { name }).first();
 /** Like a person, who first looks at a new page and does not press twice in the same place at once. main.js counts on both. */
 async function tap(p, b) {
   await b.scrollIntoViewIfNeeded().catch(() => b.scrollIntoViewIfNeeded()); // drawn anew in this very moment
-  const v = view(p), page = v && JSON.stringify([v.phase, v.n, v.seats?.map(s => s.dead)]);
+  const v = view(p), page = v && JSON.stringify([v.phase, v.n, v.auto?.stage, v.seats?.map(s => s.dead)]);
   if (page !== p.page) { p.page = page; await sleep(400 - (Date.now() - p.heardAt)); }
   const r = await b.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2, { last } = p;
   if (last && Math.hypot(x - last.x, y - last.y) < 40) await sleep(500 - (Date.now() - last.at));
@@ -336,6 +336,60 @@ const parts = {
     await play(rest[0], [host, ...rest.slice(1)]);
     assert.equal(view(host).games, 2);
     await done(all);
+  },
+
+  /** Nobody is the referee: a night, a morning and a vote, led by the app, on seven phones. */
+  async auto() {
+    const { host, all, code, done } = await room(7), { game } = app.rooms.find(code), stage = s => until(() => game.auto?.stage === s, s);
+    const me = p => view(p).seats.find(s => s.id === view(p).me), card = p => view(p).card, of = r => all.filter(p => card(p).role === r), face = (p, q) => p.locator('.pickme', { hasText: me(q).name });
+    const choose = async (p, q) => { const f = p === q ? p.locator('.pickme', { hasText: 'إنت' }) : face(p, q); await tap(p, f); await p.locator('.pickme.on').waitFor(); }, ok = (p, name) => press(p, name ?? /^تم/);
+    const look = p => hold(p, () => p.locator('.front').innerText());
+    await tap(host, host.getByRole('radio', { name: 'التطبيق' })); await all[1].getByText('الحكم: التطبيق').waitFor();
+    await press(host, 'وزّع الورق'); await Promise.all(all.map(p => p.waitForSelector('.hold')));
+    for (const p of all.slice(1)) await look(p);
+    assert.equal(game.phase, 'cards', 'it waits for the last one'); await look(host);
+    await Promise.all(all.map(p => p.waitForSelector('.auto')));
+    const [bad, pal] = of('mafia'), [doc] = of('doctor'), [cop] = of('detective'), [man, girl, last] = of('citizen');
+    // what was sent to a phone up to now names nobody's card but its own
+    for (const p of all) for (const f of p.wire) for (const [, role] of f.matchAll(/"role":"(\w+)"/g)) assert.equal(role, card(p).role, 'somebody else\'s card on the wire');
+    for (const p of [man, girl, last]) assert.match(await text(p), /سؤال للكل/, 'whoever has nothing to do is asked something too');
+
+    await choose(bad, man); await pal.locator('.pickme:has(.by .mug)', { hasText: me(man).name }).waitFor(); // the family sees what he has in mind
+    assert.ok(await face(bad, pal).isDisabled(), 'not one of them'); assert.equal(await girl.locator('.by .mug').count(), 0);
+    await choose(pal, man); await choose(doc, girl); await choose(cop, bad); for (const p of [man, girl]) await choose(p, last);
+    await cop.reload(); await cop.locator('.pickme.on', { hasText: me(bad).name }).waitFor(); // back in the same place, with the same choice
+    for (const p of [bad, pal, doc, cop, man, girl]) await ok(p);
+    await ok(girl, 'غيّرت رأيي'); assert.equal(game.phase, 'night'); await ok(girl);
+    const his = game.who(view(last).me); await last.goto(`${app.url}/robots.txt`); await until(() => !his.on, 'the server to notice'); // he is on another page
+    assert.equal(game.phase, 'night', 'he is waited for'); his.off -= 21_000; game.auto.settle();
+    await stage('talk'); await last.goto(`${app.url}/r/${code}`);
+    await Promise.all(all.map(async p => { await p.waitForSelector('.gazette'); const t = await p.locator('.gazette').innerText(); assert.ok(t.includes(me(man).name), 'the dead'); assert.ok(t.includes(me(last).name), 'and the gossip'); await paper(p); }));
+
+    // the answer is on the page behind the button that everybody has
+    for (const [p, words] of [[cop, /مافيا/], [girl, /ما عند[كچ] شغل/]]) { await press(p, /^شغل/); assert.match(await p.locator('.sheet').innerText(), words); await press(p, 'سدّها'); }
+    for (const p of all) if (p !== cop) assert.ok(!p.wire.some(f => f.includes('"notes"')), 'the answer went to the wrong phone');
+    const four = [cop, girl, doc, last]; for (const p of four.slice(0, 3)) await press(p, /نصوّت/); assert.equal(game.auto.stage, 'talk'); await press(last, /نصوّت/); // four of six
+    await stage('vote'); await Promise.all(all.map(p => p.waitForSelector('.ballot')));
+    assert.match(await text(man), /الميت ما يصوّت/);
+    for (const p of four) { await choose(p, bad); await press(p, /^صوتي على/); }
+    await choose(bad, cop); await press(bad, /^صوتي على/); await tap(pal, pal.locator('.nobody'));
+    for (const p of all) assert.ok(!p.wire.some(f => f.includes('"votes"')), 'who voted for whom is told only when all have');
+    await press(pal, 'صوتي: محد');
+    await stage('count'); await Promise.all(all.map(p => p.locator('.verdict').waitFor()));
+    for (const p of all) { const t = await p.locator('.fall').innerText(); assert.ok(t.includes(me(bad).name)); assert.match(t, /المافيا/); await paper(p); assert.equal(await p.locator('.tally .out .hands i').count(), 4); }
+    for (const p of [cop, girl, doc, last, pal]) await press(p, 'كمّلوا');
+    await until(() => game.phase === 'night' && game.n === 2, 'the second night'); await man.getByText(/إنت[ي]? ميت|ارتاح|شوف/).first().waitFor();
+
+    // the host does not want to wait for anybody: straight to the paper, straight to the vote; and the last of them is found
+    const skip = async () => { await press(host, 'القائمة'); await press(host, 'مشّيها بلا انتظار'); await host.waitForSelector('.sheet', { state: 'detached' }); };
+    await skip(); await stage('talk'); await Promise.all(all.map(async p => { await p.waitForSelector('.gazette'); await paper(p); }));
+    assert.equal(game.list.filter(s => s.dead).length, 2, 'nobody chose, nobody died');
+    await skip(); await stage('vote'); for (const p of four) { await choose(p, pal); await press(p, /^صوتي على/); } await tap(pal, pal.locator('.nobody')); await press(pal, 'صوتي: محد');
+    await stage('count'); await Promise.all(all.map(async p => { await p.locator('.verdict').waitFor(); await paper(p); })); await skip();
+    await Promise.all(all.map(p => p.waitForSelector('.poster'))); assert.equal(game.phase, 'over');
+    for (const p of all) for (const q of all) assert.ok((await text(p)).includes(me(q).name), 'every card is open now');
+    await press(host, 'لعبة ثانية'); await all[1].waitForSelector('.board');
+    await done();
   },
 
   /** Quick thumbs, next to the server and far away from it: no press may count for something else than what was under it. */
