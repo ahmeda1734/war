@@ -93,7 +93,7 @@ export function Count() {
   }, []);
   const names = Object.fromEntries(['out', 'for', 'by'].map(key => [key, seat(t[key])]).filter(([, s]) => s));
   return html`<main class="page ballot count">
-    <${Top}>العد<//>
+    <${Top}>${t.why === 'boom' ? 'انفجار' : 'العد'}<//>
     ${rows.length > 0 && html`<ul class="tally">${rows.map(({ s, n, by }) => html`<li key=${s?.id ?? 'none'} class=${cls(told && s && s.id === (t.for ?? t.out) && 'out')}>${s ? html`<${Mug} face=${s.face} marks=${s.marks} />` : html`<i class="nil"><${Icon} is="x" /></i>`}<span><b>${s ? html`<${Name}>${s.name}<//>` : 'محد'}</b><span class="hands">${by.map(seat).filter(Boolean).map(x => html`<i key=${x.id} style=${`--i:${at.get(x.id)}`} title=${x.name}><${Mug} face=${x.face} /></i>`)}</span></span><b class="sum" style=${`--i:${Math.max(0, ...by.map(id => at.get(id)))}`}>${num(n)}</b></li>`)}</ul>`}
     <p class=${cls('verdict-line', told && 'told')} role="status">${told && fill(walk(TALLY[t.why], nth(v), v.code), names)}</p>
     <footer class="dock">${told && (me.dead || !v.card || done ? html`<${Waiting} />` : html`<${Btn} big on=${() => press(true)}>${round < of ? 'للطردة الثانية' : 'كمّلوا'}<//>`)}</footer>

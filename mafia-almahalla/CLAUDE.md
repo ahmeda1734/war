@@ -1,24 +1,28 @@
 # مافيا المحلة
 
-A mafia game for people who sit together (or are on a call). The app is only the cards and the referee's screen; the
-people do the playing. Answer the owner in Iraqi Arabic, short and simple, without technical words.
+A mafia game for 4 to 12 people. Sitting together, one of them is the referee and the app is only the cards and his screen.
+On a call the app itself is the referee. Answer the owner in Iraqi Arabic, short and simple, without technical words.
 
 What was asked for, with the four stages: [docs/spec.md](docs/spec.md). **Stop after every stage and let the owner try
-it.** Stages 1 and 2 (throwing, the forged card, sounds and the mute button) are done. Next is stage 3, the other characters.
+it.** All four are done: the last two are the 39 characters and the game without a referee. More only when the owner asks.
 
 ## Rules that stay
 
 - **No strength numbers and no balance bar.** The owner cancelled them. The only help is how many mafia fit the number of players.
 - **Clear, open, roomy and restful to the eye, grown-up and modern: turquoise gradients and some neon.** The owner did not like the
   dark crime photos of the first version, and a childish look even less. Large faces, few things on a page, only the night is black.
-  None of the twelve styles drawn for the owner has been picked yet; the game wears number 1 (`art/look.js`), the drafts are in the
-  branch `claude/mafia-almahalla-styles`.
+  Of the twelve styles drawn for the owner number 1 is picked (`art/look.js`); the drafts are in the branch `claude/mafia-almahalla-styles`.
+- **Fiery red breaks up the turquoise** (`--fire` in `base.css`): what is red moves the game on or throws somebody out, one or two things
+  on a page. Neon is what is switched on or chosen, gold is «دز الرابط» and whoever is picked at night.
+- **What has been drawn so far stays.** The owner likes the faces, the five first cards and the marks of the throws: add, never redraw.
 - The jokes are in the words. Black humour about what happened, never about looks, faith, sect, origin, clothes or somebody's
   family. Throwing is slapstick: no blood, and no headscarf, headdress or hair ever flies off.
 - Names, pictures and texts are our own. Nothing from Ultimate Werewolf. No jester, nobody who wins by being voted out.
 - **A secret is never sent to a phone that may not know it.** `view(id)` in `server/game.js` is the only place that
   decides. Hiding something on the screen is not enough: everybody can read what his phone receives.
-- **At night all players' phones are told the same and look the same**, whatever they hold and whether they are alive.
+- **At night all players' phones are told the same and look the same**, whatever they hold and whether they are alive. Without a
+  referee everybody is asked something: whoever has nothing to do is asked whom he suspects (`GUESS` in `server/auto.js`), nothing on
+  the page is loud or red because of what one holds, and answers wait for the morning behind «شغلك», which everybody has.
 - **All cards look the same from across the room**: one frame, one set of colours, only the words differ (`Front` in `card.js`).
 - **The forged card never leaves its phone.** Not even the server knows that there is one, and no screen says so.
 - What the referee reads aloud is the same for him and for her, and the morning paper never says why nobody died.
@@ -35,14 +39,15 @@ it.** Stages 1 and 2 (throwing, the forged card, sounds and the mute button) are
 npm ci
 npm run dev                       http://localhost:3000
 npm test                          rules, dealing, rooms, the words, the wire
-npm run test:phones               whole games on pretend phones, 17 parts side by side, about two minutes (needs playwright)
+npm run test:phones               whole games on pretend phones, 19 parts side by side, about two minutes (needs playwright)
 npm run test:phones -- night      only the parts with that name; SHOTS=folder keeps pictures
 node tools/pictures.mjs           draws icon.svg, icon.png and og.jpg again after the art has changed
 ```
 
-Before every delivery: all of both, and look at the pictures of `shape` with your own eyes (`SHOTS=...`). That no phone
+`taps` measures thumbs in real time: let nothing else run beside it. Before every delivery: all of both, and look at the pictures of
+`shape` with your own eyes (`SHOTS=...`; `shape-auto` is the game without a referee on all five shapes). That no phone
 hears more than its own card is checked on the wire (`test/server.test.js`) and on the screens (`secrets`, `night`,
-`swap`): extend them with every new character. `lint` in `phones.mjs` finds words that are cut, also a ي that lost its dots.
+`swap`, `auto`): extend them with every new character. `lint` in `phones.mjs` finds words that are cut, also a ي that lost its dots.
 
 To try it alone: «كمّلها بوهميين» in the lobby adds pretend players, or open the link in more tabs. Every tab is its own player.
 
@@ -53,6 +58,7 @@ To try it alone: «كمّلها بوهميين» in the lobby adds pretend playe
 | `server/game.js` | one room: phases `lobby → cards → night ⇄ day → over`, the presses (`ACTS`), `view(id)`, `desk()` |
 | `server/deal.js` | which cards are in the deck, the ready-made decks, how many mafia |
 | `server/night.js` | order of the night, who may be picked, who dies, whether it looks decided |
+| `server/auto.js` | the game without a referee: `cards → night → talk → vote → count`, its clocks, the votes, what one phone is asked |
 | `server/throws.js` | the dice of a throw: hit, ducked, the neighbour, back home; three a day |
 | `server/rooms.js` | codes, seats and their secret keys, coming back to the same place |
 | `server/index.js`, `files.js` | page, files (`/a/<hash>/…`, kept for ever), Socket.IO, `/health` |
@@ -61,22 +67,21 @@ To try it alone: «كمّلها بوهميين» in the lobby adds pretend playe
 | `public/js/art/look.js` | the whole look in one file: `face` players with moods and marks, `role` cards, `item` weapons, `logo` |
 | `public/js/air.js` | what flies through the room, and the big «طاخ!» of whoever got it; `still()` clears it before the night |
 | `public/js/sfx.js`, `fx.js` | every sound, made in code, and the mute button; shaking, vibration, who is loud (`stage`: the referee's phone) |
-| `public/js/screens/` | one file per screen; `referee.js` is his night and day, `share.js` the QR code and the link, `arms.js` the tray of weapons, `fake.js` the forged card |
+| `public/js/screens/` | one file per screen; `referee.js` is his night and day, `share.js` the QR code and the link, `arms.js` the tray of weapons, `fake.js` the forged card, `auto.js` night, vote and count without a referee, `job.js` «شغلك» |
 | `public/js/net.js`, `store.js` | the line to the server, coming back, a second tab |
 | `public/sw.js` | keeps the page on the phone for «دا نصحّي المحلة…» while the free server wakes up |
 
 No build step: plain modules; Preact with htm and the QR maker (`lean-qr`) straight from their packages (`VENDOR` in `server/files.js`).
 
-## A new character (stage 3)
+## A new character
 
-1. A row in `shared/roles.js` (the fields are explained there) and a picture in `art/look.js`: one or two faces in `ROLES`, a thing
-   in the hand in `roleArt`. `test/look.test.js` looks at every one of them.
-2. If it wakes up at night: a step in `server/night.js`, its lines in `lines.js` (`CALL`, `TASK`), an icon in `art/icons.js`.
-   The order of the night is in the spec.
-3. What it does to others: `fallen()`, `answer()` or the `day` press. What it may see: only in `view(id)`.
-4. Tests: a night in `test/game.test.js`, and that nobody else hears of it in `test/phones/play.mjs`.
-
-The preset «فوضى» is shown locked until there are enough characters.
+1. A row in `shared/roles.js` (the fields are explained there), a face in `ROLES` of `art/look.js` and a sign in `art/icons.js`, which it
+   carries on a coin. `test/look.test.js` looks at every one of them.
+2. If it wakes up at night: a step in `server/night.js` (the order is in the spec) and its lines in `lines.js`: `CALL`, `TASK`, `STEP` for the
+   referee, `ASK` for a phone without one. If somebody gets an answer: `ANSWER`.
+3. What it does to others: `night.js` for the night, `expel()` and `kill()` in `game.js` for the day, `close()` in `auto.js` for the vote.
+   What it may see: only in `view(id)`.
+4. Tests: a night in `test/night.test.js` or `test/auto.test.js`, and that nobody else hears of it in `test/phones/play.mjs`.
 
 ## Online
 
