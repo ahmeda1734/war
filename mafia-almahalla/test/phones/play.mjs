@@ -141,6 +141,65 @@ const parts = {
     await done();
   },
 
+  /** Slippers through the room: who is hit hears of it, all see the same face afterwards, three a day, and nothing of it in the dark. */
+  async throws() {
+    const { host, rest, code, done } = await room(5, { calm: false }), { game } = app.rooms.find(code), [a, b, c, d] = rest, dice = game.rng;
+    const still = await phone(browser, `${app.url}/r/${code}`, { size: SHAPES.big, calm: true, ...as(9) }); // somebody who wants no motion on his phone
+    await still.waitForSelector('.board');
+    const id = new Map([host, still, ...rest].map(p => [p, view(p).me])), face = (p, q) => p.locator(`[data-who="${id.get(q)}"]`).first();
+    const hurl = async (p, q, what, luck = 0.1) => { await p.locator(`.arms [data-arm=${what}]`).click(); game.rng = () => luck; await face(p, q).click(); };
+    const hit = async (p, word, from) => { await p.locator('.ouch').waitFor(); const t = await p.locator('.ouch').innerText(); assert.match(t, word); assert.ok(t.includes(from), `${t} says who it was`); };
+
+    // before the game, while they wait for the last one
+    await hurl(a, still, 'slipper'); await hit(still, /طاخ/, 'زينب');
+    assert.equal(await still.locator('.ouch').evaluate(e => getComputedStyle(e).opacity), '1', 'to be seen without any motion too');
+    assert.equal(await a.locator('.ouch').count() + await b.locator('.ouch').count(), 0, 'on nobody else\'s phone');
+    await press(still, 'القائمة'); await still.locator('.sheet').waitFor(); // it covers the page, and stops no thumb
+    await still.context().close();
+
+    game.rng = dice;
+    await until(() => !game.who(id.get(still)).on, 'the server to notice');
+    game.act(id.get(host), { t: 'kick', id: id.get(still) });
+    await press(host, 'وزّع الورق'); await a.waitForSelector('.hold');
+    await press(host, /نزّل الليل/); await pick(host, 'زينب'); await press(host, /^التالي/); await pick(host, 'مصطفى');
+    await dawn(host); await press(host, /طلّع الصبح/); await sleep(1500); await Promise.all([host, ...rest].map(paper));
+    assert.equal(view(c).seats.find(s => s.id === id.get(c)).dead, 'night');
+    for (const [q, what, word, luck] of [[a, 'knife', /شگ/], [b, 'gun', /طگ/], [d, 'grenade', /بوووم/, 0.5]]) { await hurl(c, q, what, luck); await hit(q, word, 'مصطفى'); } // the dead may
+    await hurl(c, a, 'slipper'); await c.getByText('خلصن رمياتك').waitFor();
+    assert.equal(game.who(id.get(c)).thrown, 3);
+    // from the list of the referee one press is enough
+    await tap(host, host.locator('.row-man', { hasText: 'حسون' })); game.rng = () => 0.1; await host.locator('.sheet [data-arm=slipper]').click(); await press(host, 'سدّها');
+    await until(() => view(d).seats.find(s => s.id === id.get(b)).marks === 'hs', 'both marks');
+    await until(async () => (await Promise.all(rest.map(p => p.evaluate(() => !document.getElementById('air')?.childElementCount)))).every(Boolean), 'the air to clear');
+    const shots = async p => (await p.evaluate(() => Promise.all([...document.images].map(i => i.decode()))), Promise.all([a, b, d].map(q => face(p, q).screenshot().then(x => x.toString('base64')))));
+    // to the eye: one dot at an edge may be a shade lighter, a knife may not be missing
+    const eye = await browser.newPage(), alike = (x, y) => eye.evaluate(async pair => {
+      const [m, n] = await Promise.all(pair.map(async s => { const i = new Image(); i.src = `data:image/png;base64,${s}`; await i.decode(); const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0); return c.getImageData(0, 0, i.width, i.height).data; }));
+      let off = 0;
+      for (let i = 0; i < m.length; i += 4) if (Math.abs(m[i] - n[i]) + Math.abs(m[i + 1] - n[i + 1]) + Math.abs(m[i + 2] - n[i + 2]) > 40) off++;
+      return m.length === n.length && off < 40;
+    }, [x, y]);
+    const [one, ...others] = await Promise.all(rest.map(shots));
+    assert.equal(new Set(rest.map(p => JSON.stringify(view(p).seats.map(s => s.marks)))).size, 1);
+    for (const x of others) for (const i of [0, 1, 2]) assert.ok(await alike(x[i], one[i]), `face ${i} is not the same on every phone`);
+    assert.ok(!await alike(one[0], one[1]), 'and this check would notice');
+    await press(a, 'اكتم الصوت'); await btn(a, 'رجّع الصوت').waitFor();
+    await a.reload(); await a.waitForSelector('.suspects'); await btn(a, 'رجّع الصوت').waitFor(); await sleep(300);
+    const later = await shots(a);
+    for (const i of [0, 1, 2]) assert.ok(await alike(later[i], one[i]), `face ${i} is another one after coming back`);
+    await eye.close();
+
+    // the night falls while something is in the air
+    await hurl(d, b, 'grenade', 0.5); await sleep(250); game.rng = dice; await press(host, /نزّل الليل/);
+    await Promise.all(rest.map(p => p.waitForSelector('.night'))); await sleep(700);
+    const [first, ...dark] = await Promise.all(rest.map(p => p.screenshot()));
+    dark.forEach((x, i) => assert.ok(first.equals(x), `phone ${i + 2} looks different at night`));
+    for (const p of rest) assert.equal(await p.evaluate(() => document.getElementById('air')?.childElementCount ?? 0), 0);
+    await dawn(host); await press(host, /طلّع الصبح/); await sleep(1500); await Promise.all(rest.map(paper));
+    for (const p of rest) { assert.ok(view(p).seats.every(s => !s.marks), 'the morning washes every face'); assert.equal(await p.locator('.arms .left').innerText(), '٣'); }
+    await done();
+  },
+
   /** One picture on one phone is enough: whoever points a camera at it is in the room. */
   async scan() {
     const eye = await browser.newPage();
@@ -426,7 +485,9 @@ for (const [shape, size] of Object.entries(SHAPES)) parts[`shape-${shape}`] = as
   await Promise.all(all.map(paper));
   await press(h, '٣ دقايق'); await p.waitForSelector('.timer'); await see(p, 'day'); await see(h, 'day-ref');
   await hold(fam, () => see(fam, 'day-held'));
-  await tap(h, h.locator('.row-man').nth(2)); await see(h, 'man');
+  await tap(h, h.locator('.row-man', { hasText: 'زينب' })); await see(h, 'man');
+  const { game } = app.rooms.find(code), dice = game.rng;
+  game.rng = () => 0.1; await h.locator('.sheet [data-arm=grenade]').click(); await p.waitForSelector('.ouch'); game.rng = dice; await see(p, 'ouch'); await p.waitForSelector('.ouch', { state: 'detached' });
   await press(h, /بدّل ورقته/); await see(h, 'swap'); await press(h, 'سدّها');
   await tap(h, h.locator('.row-man').nth(2)); await press(h, /بالتصويت/);
   await p.waitForSelector('.fall .btn'); await see(p, 'fall'); await Promise.all(all.map(paper));

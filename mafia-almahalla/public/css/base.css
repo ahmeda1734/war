@@ -11,6 +11,7 @@
   --neon: #5CF5DF; --coral: #FF6B57; --red: #D8353A; --wine: #8E1D28; --gold: #FFBE4D; --quiet: #2F605C;
   --mafia: #C92B34; --town: #0C6D64; --solo: #5B3FD6;
   --title: Alexandria, "Segoe UI", sans-serif; --text: Alexandria, "Segoe UI", sans-serif;
+  --wide: 480px; --side: 16px; /* how wide a page may be, and what is left of the screen beside it */
   --r: 22px; --lift: 0 5px 14px rgba(11, 34, 36, .16); --glow: 0 0 0 2px rgba(92, 245, 223, .75), 0 0 22px rgba(92, 245, 223, .55);
 }
 *, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -31,12 +32,13 @@ svg { display: block; }
 
 /* ---------- pages ---------- */
 
-.page { position: relative; width: 100%; max-width: 480px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 0 16px; padding-top: env(safe-area-inset-top); display: flex; flex-direction: column; gap: 14px; background: linear-gradient(160deg, var(--paper), #D3F6F1 38%, #9FE3DB 74%, var(--turq)); }
+.page, .home { --side: max(16px, calc(50vw - var(--wide) / 2 + 16px)); }
+.page { position: relative; min-height: 100vh; min-height: 100dvh; padding: 0 var(--side); padding-top: env(safe-area-inset-top); display: flex; flex-direction: column; gap: 14px; background: linear-gradient(160deg, var(--paper), #D3F6F1 38%, #9FE3DB 74%, var(--turq)); }
 .top { display: flex; align-items: center; gap: 8px; padding: 14px 0 2px; }
 .top h1 { flex: 1; min-width: 0; font-size: 27px; }
 .page h2 { font-size: 20px; display: flex; align-items: center; gap: 10px; margin-top: 6px; }
 .panel { background: rgba(255, 255, 255, .72); border-radius: var(--r); padding: 14px; box-shadow: var(--lift); display: flex; flex-direction: column; gap: 10px; }
-.dock { position: sticky; bottom: 0; z-index: 5; margin: auto -16px 0; padding: 22px 16px max(14px, env(safe-area-inset-bottom)); background: linear-gradient(rgba(125, 211, 202, 0), #7DD3CA 24px); pointer-events: none; display: flex; flex-direction: column; gap: 10px; }
+.dock { position: sticky; bottom: 0; z-index: 5; margin: auto calc(-1 * var(--side)) 0; padding: 22px var(--side) max(14px, env(safe-area-inset-bottom)); background: linear-gradient(rgba(125, 211, 202, 0), #7DD3CA 24px); pointer-events: none; display: flex; flex-direction: column; gap: 10px; }
 .dock > * { pointer-events: auto; }
 .dock.two { flex-direction: row; } .dock.two .btn { flex: 1.35; } .dock.two .btn.plain:first-child { flex: 1; }
 .hint { color: var(--quiet); font-size: 15.5px; } .hint b { color: var(--ink); }
@@ -90,7 +92,7 @@ svg { display: block; }
 /* ---------- pages that slide up ---------- */
 
 .veil { position: fixed; inset: 0; z-index: 30; background: rgba(11, 34, 36, .62); display: flex; align-items: flex-end; justify-content: center; animation: fade .16s; }
-.sheet { width: 100%; max-width: 480px; max-height: 90vh; max-height: 90dvh; display: flex; flex-direction: column; background: linear-gradient(170deg, var(--white), #DDF7F3); border-radius: 30px 30px 0 0; box-shadow: 0 -10px 40px rgba(11, 34, 36, .35); animation: rise .24s cubic-bezier(.2, .9, .3, 1); outline: none; }
+.sheet { width: 100%; max-width: var(--wide); max-height: 90vh; max-height: 90dvh; display: flex; flex-direction: column; background: linear-gradient(170deg, var(--white), #DDF7F3); border-radius: 30px 30px 0 0; box-shadow: 0 -10px 40px rgba(11, 34, 36, .35); animation: rise .24s cubic-bezier(.2, .9, .3, 1); outline: none; }
 .sheet > header { display: flex; align-items: center; gap: 10px; padding: 16px 18px 6px; } .sheet > header h2 { flex: 1; min-width: 0; font-size: 23px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet-in { overflow-y: auto; overscroll-behavior: contain; padding: 8px 18px max(22px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
 @keyframes fade { from { opacity: 0; } } @keyframes rise { from { transform: translateY(60%); opacity: 0; } }

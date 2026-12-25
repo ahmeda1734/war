@@ -1,27 +1,37 @@
 // Draws the pictures that have to be files: the one in a shared link, and the sign on a phone's home screen.
-//   node tools/pictures.mjs        (needs playwright; the results are in public/ and belong in git)
+//   node tools/pictures.mjs [folder]     (needs playwright; the results are in public/ and belong in git)
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { alley, cat } from '../public/js/art/town.js';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { face, item, logo } from '../public/js/art/look.js';
 
 const { chromium } = createRequire(`${process.cwd()}/`)('playwright');
-const pub = fileURLToPath(new URL('../public/', import.meta.url));
-const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#7A1D22"/>${cat('#E0323B')}</svg>`;
-writeFileSync(`${pub}icon.svg`, `${icon}\n`);
+const pub = fileURLToPath(new URL('../public/', import.meta.url)), out = process.argv[2] ? `${process.argv[2]}/` : pub;
 
-const font = readFileSync(`${pub}fonts/lalezar-arabic.woff2`).toString('base64');
+/** One of the faces as a piece of a larger picture. The names of its colours are made its own. */
+let n = 0;
+const part = (svg, x, y, size) => {
+  const id = `p${n++}`, box = svg.match(/viewBox="([^"]+)"/)[1];
+  return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="${box}" overflow="visible">${svg.replace(/^<svg[^>]*>|<\/svg>$/g, '').replace(/id="/g, `id="${id}`).replace(/url\(#/g, `url(#${id}`).replace(/href="#/g, `href="#${id}`)}</svg>`;
+};
+const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1=".8" y1="0" x2=".2" y2="1"><stop stop-color="#8CE8DF"/><stop offset="1" stop-color="#1C5450"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/>${[[46, '#143B3B'], [41, '#FF6B57'], [36, '#FFBE4D'], [31, '#FFF3C4']].map(([r, c]) => `<circle cx="50" cy="50" r="${r}" fill="${c}"/>`).join('')}${part(face('1000', { bare: true }), 1, 6, 98)}</svg>`;
+writeFileSync(`${out}icon.svg`, `${icon}\n`);
+
+const font = readFileSync(`${pub}fonts/alexandria-arabic-700.woff2`).toString('base64');
 const browser = await chromium.launch();
-const shot = async (file, width, height, body) => {
+const shot = async (file, width, height, body, how = {}) => {
   const page = await browser.newPage({ viewport: { width, height } });
-  await page.setContent(`<html dir="rtl"><style>@font-face{font-family:L;src:url(data:font/woff2;base64,${font})}*{margin:0}body{background:#08080D;overflow:hidden}</style>${body}`);
-  await page.evaluate(() => document.fonts.load('80px L', 'مافيا').then(() => document.fonts.ready));
-  await page.screenshot({ path: pub + file });
+  await page.setContent(`<html dir="rtl"><style>@font-face{font-family:A;font-weight:700;src:url(data:font/woff2;base64,${font})}*{margin:0}body{overflow:hidden;background:#143B3B}svg{display:block}i{position:absolute}i>svg{width:100%;height:auto;overflow:visible}</style>${body}`);
+  await page.evaluate(() => document.fonts.load('700 40px A', 'مافيا').then(() => document.fonts.ready));
+  await page.screenshot({ path: out + file, ...how });
   await page.close();
 };
 await shot('icon.png', 180, 180, `<div style="width:180px">${icon}</div>`);
-await shot('og.png', 1200, 630, `<div dir="ltr" style="position:fixed;inset:0;overflow:hidden">
-  <svg viewBox="0 292 400 210" preserveAspectRatio="xMidYMid slice" style="position:absolute;left:-290px;top:0;width:1200px;height:630px">${alley()}</svg>
-  <div style="position:absolute;inset:0;background:linear-gradient(90deg,transparent 38%,#08080D 72%)"></div>
-  <div dir="rtl" style="position:absolute;left:600px;width:560px;top:70px;font-family:L;text-align:center;line-height:.86;color:#F3E9D4"><div style="font-size:236px">مافيا</div><div style="font-size:150px;color:#E0323B">المحلة</div><div style="font-size:42px;line-height:1.5;margin-top:22px">نام وعينك مفتوحة</div></div></div>`);
+const at = (svg, left, top, width, turn = 0) => `<i style="left:${left}px;top:${top}px;width:${width}px;transform:rotate(${turn}deg)">${svg}</i>`;
+await shot('og.jpg', 1200, 630, `<div dir="ltr" style="position:fixed;inset:0;overflow:hidden;background:radial-gradient(circle at 30% 52%,#fff,#CFF5F0 24%,#86DAD1 56%,#3C8A82)">
+  <b style="position:absolute;left:102px;top:62px;width:540px;height:540px;box-sizing:border-box;border-radius:50%;border:9px solid #5CF5DF;box-shadow:0 0 14px #5CF5DF,0 0 60px rgba(92,245,223,.75),inset 0 0 50px rgba(92,245,223,.5);background:linear-gradient(160deg,rgba(255,255,255,.7),rgba(82,171,160,.55))"></b>
+  ${at(face('3474', { bare: true }), 14, 306, 336)}${at(face('7906', { bare: true, marks: ['slipper'] }), 398, 306, 336)}${at(face('1000', { bare: true }), 152, 206, 440)}
+  ${at(item('knife'), 34, 60, 120, 38)}${at(item('slipper'), 590, 70, 130, -20)}
+  ${at(logo(), 700, 96, 450)}
+  <p dir="rtl" style="position:absolute;left:700px;width:450px;top:470px;font:700 38px/1.3 A;text-align:center;color:#0B2224">نام وعينك مفتوحة</p></div>`, { type: 'jpeg', quality: 86 });
 await browser.close();
