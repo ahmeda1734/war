@@ -44,10 +44,11 @@ npm run test:phones -- night      only the parts with that name; SHOTS=folder ke
 node tools/pictures.mjs           draws icon.svg, icon.png and og.jpg again after the art has changed
 ```
 
-`taps` measures thumbs in real time: let nothing else run beside it. Before every delivery: all of both, and look at the pictures of
-`shape` with your own eyes (`SHOTS=...`; `shape-auto` is the game without a referee on all five shapes). That no phone
+A part that fails tells what it pressed last and leaves a picture of that phone. Before every delivery: all of both, and look at the
+pictures of `shape` with your own eyes (`SHOTS=...`; `shape-auto` is the game without a referee on all five shapes). That no phone
 hears more than its own card is checked on the wire (`test/server.test.js`) and on the screens (`secrets`, `night`,
-`swap`, `auto`): extend them with every new character. `lint` in `phones.mjs` finds words that are cut, also a ي that lost its dots.
+`swap`, `auto`): extend them with every new character. `lint` in `phones.mjs` finds words that are cut, also a ي that lost
+its dots, and words in the colour of what they stand on.
 
 To try it alone: «كمّلها بوهميين» in the lobby adds pretend players, or open the link in more tabs. Every tab is its own player.
 
@@ -81,7 +82,7 @@ No build step: plain modules; Preact with htm and the QR maker (`lean-qr`) strai
    referee, `ASK` for a phone without one. If somebody gets an answer: `ANSWER`.
 3. What it does to others: `night.js` for the night, `expel()` and `kill()` in `game.js` for the day, `close()` in `auto.js` for the vote.
    What it may see: only in `view(id)`.
-4. Tests: a night in `test/night.test.js` or `test/auto.test.js`, and that nobody else hears of it in `test/phones/play.mjs`.
+4. Tests: a night in `test/roles.test.js`, the same without a referee in `test/auto.test.js`, and that nobody else hears of it in `test/phones/play.mjs`.
 
 ## Online
 

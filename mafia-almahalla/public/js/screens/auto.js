@@ -79,7 +79,7 @@ export function Vote() {
 
 const STEP = 260; // from one hand to the next
 export function Count() {
-  const { v } = S, a = v.auto, t = a.tally, me = myself(), [round, of] = a.round, all = Object.keys(t.votes), last = calm.matches ? 0 : 500 + all.length * STEP;
+  const { v } = S, a = v.auto, t = a.tally, me = myself(), [round, of] = a.round, all = Object.keys(t.votes), last = calm.matches || t.why === 'boom' ? 0 : 500 + all.length * STEP;
   const [told, tell] = useState(false), [done, press] = useSoon(a.done, () => act('ready'));
   const rows = Object.entries(t.n).sort((x, y) => y[1] - x[1]).map(([id, n]) => ({ s: seat(id), n, by: all.filter(k => t.votes[k] === id) })).filter(x => x.s);
   if (t.none) rows.push({ n: t.none, by: all.filter(k => !t.votes[k]) });

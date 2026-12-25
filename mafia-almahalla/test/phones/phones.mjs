@@ -31,7 +31,7 @@ export async function phone(browser, url, { size = SHAPES.big, calm = false, bef
   Object.assign(p, { errors: [], wire: [] });
   p.on('pageerror', e => p.errors.push(String(e)));
   p.on('console', m => { if (m.type() === 'error') p.errors.push(m.text().slice(0, 200)); });
-  p.on('websocket', ws => ws.on('framereceived', f => { p.wire.push(String(f.payload)); p.heardAt = Date.now(); }));
+  p.on('websocket', ws => ws.on('framereceived', f => { p.wire.push(String(f.payload)); p.heardAt = performance.now(); }));
   p.on('response', async r => { if (/json|event-stream|text\/plain/.test(r.headers()['content-type'] ?? '')) p.wire.push(await r.text().catch(() => '')); }); // long polling
   await p.goto(url);
   return p;
@@ -54,6 +54,9 @@ export const lint = p => p.evaluate(() => {
   const scrolls = s => /auto|scroll/.test(s.overflowY), held = [document.documentElement, document.body].some(e => /hidden|clip/.test(getComputedStyle(e).overflowY));
   const page = !held && document.scrollingElement.scrollHeight > H + 1; // can a thumb scroll the page itself?
   const pen = document.createElement('canvas').getContext('2d');
+  // how well a colour stands out against another one: 1 not at all, 21 black on white
+  const rgb = c => { const [r, g, b, a = 1] = c.match(/[\d.]+/g).map(Number); return { a, l: [r, g, b].reduce((s, v, i) => s + [.2126, .7152, .0722][i] * ((v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), 0) }; };
+  const apart = (a, b) => (Math.max(a.l, b.l) + .05) / (Math.min(a.l, b.l) + .05);
   while (walk.nextNode()) {
     const n = walk.currentNode, e = n.parentElement;
     if (!n.data.trim() || e.closest('script,style,noscript,[data-lint=off]')) continue;
@@ -71,6 +74,16 @@ export const lint = p => p.evaluate(() => {
       if (scrolls(s)) free = true; else if (s.overflowY === 'hidden' && !free) { top = Math.max(top, c.top); bottom = Math.min(bottom, c.bottom); }
     }
     if (hidden) continue;
+    // words in the colour of what they stand on: the nearest colour behind them, or the middle of a gradient
+    if (!e.closest(':disabled,[aria-disabled=true]')) for (let a = e; a; a = a.parentElement) {
+      const s = getComputedStyle(a), clip = s.backgroundClip === 'text' || s.webkitBackgroundClip === 'text';
+      if (clip || /url\(/.test(s.backgroundImage)) break;
+      const under = (s.backgroundImage === 'none' ? [s.backgroundColor] : s.backgroundImage.match(/rgba?\([^)]*\)/g) ?? []).map(rgb).filter(c => c.a > .6);
+      if (!under.length) continue;
+      const ink = rgb(getComputedStyle(e).color), clear = under.reduce((x, c) => x * apart(ink, c), 1) ** (1 / under.length);
+      if (ink.a > .5 && clear < 2.4) out.push(`hard to read (${clear.toFixed(1)}): «${t}» in ${e.className || e.tagName} on ${a.className || a.tagName}`);
+      break;
+    }
     // the ink itself: a line that is cut a little below its letters turns ي into ى
     if (n.data.trim() && range.getClientRects().length === 1) {
       const f = getComputedStyle(e);

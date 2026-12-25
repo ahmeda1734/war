@@ -3,9 +3,11 @@
 //   npm run test:phones -- night      only the parts with that name
 // Needs playwright (CHROMIUM=/path/to/chrome for another browser). SHOTS=folder keeps a picture of every screen.
 import assert from 'node:assert/strict';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { connect, createServer } from 'node:net';
+import { tmpdir } from 'node:os';
 import { serve } from '../../server/index.js';
 import { SHAPES, lint, lose, phone, sleep, until } from './phones.mjs';
 
@@ -16,15 +18,19 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const NAMES = [['علي', '0010', 'm'], ['زينب', '3474', 'f'], ['حسون', '2162', 'm'], ['مصطفى عبد الرزاق', '6821', 'm'], ['نور', '4a49', 'f'], ['أبو ياسر', '8223', 'm'], ['Sara', '1648', 'f'], ['كرّار', '7906', 'm'], ['رسل', '574c', 'f'], ['حيدر', '9a97', 'm'], ['شهد', '2449', 'f'], ['عباس أبو الگهوة', '052b', 'm'], ['دعاء', '3114', 'f']];
 const as = i => ({ before: m => { if (!localStorage.getItem('mahalla.me')) localStorage.setItem('mahalla.me', JSON.stringify(m)); }, arg: { name: NAMES[i][0], face: NAMES[i][1], g: NAMES[i][2] } });
 const btn = (p, name) => p.getByRole('button', { name }).first();
+/** What a part has pressed so far; told when it fails. */
+const story = new AsyncLocalStorage();
 /** Like a person, who first looks at a new page and does not press twice in the same place at once. main.js counts on both. */
 async function tap(p, b) {
+  const row = { p, what: String(b).replace(/^locator\(|\)$/g, ''), at: Date.now(), phase: view(p)?.phase }; story.getStore()?.push(row);
   await b.scrollIntoViewIfNeeded().catch(() => b.scrollIntoViewIfNeeded()); // drawn anew in this very moment
   const v = view(p), page = v && JSON.stringify([v.phase, v.n, v.auto?.stage, v.seats?.map(s => s.dead)]);
-  if (page !== p.page) { p.page = page; await sleep(400 - (Date.now() - p.heardAt)); }
+  if (page !== p.page) { p.page = page; await sleep(400 - (performance.now() - p.heardAt)); }
   const r = await b.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2, { last } = p;
-  if (last && Math.hypot(x - last.x, y - last.y) < 40) await sleep(500 - (Date.now() - last.at));
+  if (last && Math.hypot(x - last.x, y - last.y) < 40) await sleep(500 - (performance.now() - last.at));
   await b.click();
-  p.last = { x, y, at: Date.now() };
+  p.last = { x, y, at: performance.now() };
+  row.took = Date.now() - row.at;
 }
 const press = (p, name) => tap(p, btn(p, name));
 const text = p => p.evaluate(() => document.body.innerText);
@@ -401,6 +407,7 @@ const parts = {
     await tap(host, host.getByRole('radio', { name: 'التطبيق' })); await see('lobby'); await tap(host, host.getByRole('radio', { name: 'فوضى' }));
     game.act(view(host).me, { t: 'bots', to: 9 }); await host.getByText('٩ لاعبين').first().waitFor(); await see('chaos'); await press(host, /يختار من/); await see('who'); await press(host, 'سدّها');
     await press(host, 'وزّع الورق'); await every(p => p.waitForSelector('.hold')); await see('cards');
+    await Promise.all(all.slice(0, 5).map(p => hold(p, () => {}))); await see('seen'); // the last one has not looked yet
     for (const [k, list] of [['witch', 'inspector', 'bomber', 'matchmaker', 'power', 'sniper'], ['inspector', 'bomber', 'witch', 'ghost', 'trouble', 'eye']].entries()) {
       give([...list, 'mafia']); skip(); await every(p => p.waitForSelector('.auto')); await see(`${k}night`);
       const answer = async p => { const yes = p.getByRole('radio', { name: 'إي' }), f = p.locator('.pickme:not(:disabled)'); if (await yes.count()) return tap(p, yes); await tap(p, f.nth(3)); if (await btn(p, 'باقي واحد').count()) await tap(p, f.nth(5)); await p.locator('.pickme.on').first().waitFor(); };
@@ -421,14 +428,19 @@ const parts = {
     const way = await far(app.port, 280);
     await Promise.all([[way.url, 'far', 900], [app.url, 'near', 500]].map(async ([url, from, rest]) => {
       const { host: h, done } = await room(1, { url }), is = (a, b, what) => assert.deepEqual(a, b, `${from}: ${what}`);
-      const again = async () => { await h.mouse.click(h.last.x, h.last.y); h.last.at = Date.now(); await sleep(rest); };
-      const twice = async b => { await tap(h, b); await sleep(170); await again(); };
+      // The second press comes from the page itself, by its own clock: `ms` after the first one, or after `sel` has come up. From here it would be late on a busy computer.
+      const again = (ms, sel) => h.evaluate(([ms, sel]) => new Promise(done => addEventListener('click', ({ clientX, clientY }) => {
+        const go = () => setTimeout(() => { const e = document.elementFromPoint(clientX, clientY); if (!e.closest(':disabled')) e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX, clientY })); done(); }, ms);
+        const look = () => (document.querySelector(sel) ? go() : requestAnimationFrame(look));
+        if (sel) look(); else go();
+      }, { once: true, capture: true })), [ms, sel]);
+      const twice = async (b, ms = 170, sel) => { const second = again(ms, sel); await tap(h, b); await second; h.last.at = performance.now(); await sleep(rest); };
       const face = name => h.locator('.pickme', { hasText: name }).first(), night = () => view(h).desk.night, step = () => night().steps[night().i].id;
       await press(h, 'تجربها وحدك؟'); await press(h, '٤ لاعبين'); await btn(h, 'وزّع الورق').waitFor();
       await twice(btn(h, 'وزّع الورق')); is(view(h).phase, 'cards', 'dealt twice is not yet night');
       const men = view(h).seats.filter(s => s.card), [a, b] = men, bad = men.find(s => s.card.role === 'mafia'), good = men.find(s => s.card.role === 'citizen');
       // nothing seems to happen, so he presses again, and just then the night is here
-      await press(h, /نزّل الليل/); await h.waitForSelector('.stations'); await sleep(60); await again();
+      await twice(btn(h, /نزّل الليل/), 60, '.stations');
       is([view(h).phase, step()], ['night', 'doctor'], 'the first step is not passed over');
       await twice(face(a.name)); is(night().picks, { doctor: [a.id] }, 'a face pressed twice stays chosen');
       await press(h, 'التالي'); await face(b.name).click(); await sleep(rest);
@@ -644,8 +656,13 @@ let failed = 0;
 const queue = [...names], from = Date.now();
 await Promise.all(Array.from({ length: 4 }, async () => {
   for (let k; (k = queue.shift());) {
-    const t = Date.now();
-    try { await parts[k](); console.log(`✔ ${k} (${((Date.now() - t) / 1000).toFixed(1)}s)`); } catch (e) { failed++; console.log(`✖ ${k}\n${String(e.stack ?? e).slice(0, 2500)}`); }
+    const t = Date.now(), told = [];
+    try { await story.run(told, parts[k]); console.log(`✔ ${k} (${((Date.now() - t) / 1000).toFixed(1)}s)`); } catch (e) {
+      failed++; console.log(`✖ ${k}\n${String(e.stack ?? e).slice(0, 2500)}`);
+      for (const r of told.slice(-6)) console.log(`    ${((r.at - t) / 1000).toFixed(1)}s ${r.phase ?? ''} ${r.what} ${r.took === undefined ? 'never pressed' : `${r.took} ms`}`);
+      const { p } = told.at(-1) ?? {}, file = `${SHOTS ?? tmpdir()}/failed-${k}.png`;
+      if (p) console.log(`    then ${view(p)?.phase}: ${(await text(p).catch(() => '')).replace(/\s+/g, ' ').slice(0, 260)}\n    ${p.errors}\n    ${await p.screenshot({ path: file }).then(() => file, () => 'no picture')}`);
+    }
   }
 }));
 console.log(`${names.length - failed} of ${names.length} parts are fine, ${((Date.now() - from) / 1000).toFixed(0)}s`);
