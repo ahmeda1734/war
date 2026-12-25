@@ -5,12 +5,14 @@ import { serve } from '../server/index.js';
 
 let app;
 before(async () => { app = await serve({ log: () => {} }); });
-after(() => app.stop());
+after(() => { for (const p of phones) p.s.disconnect(); return app.stop(); }); // a test that failed must not keep the others waiting
 
 const get = (path, headers) => fetch(app.url + path, { headers });
+const phones = [];
 /** A phone without a screen. */
 function phone(transports = ['websocket']) {
   const s = io(app.url, { transports, forceNew: true }), p = { s, all: [] };
+  phones.push(p);
   s.onAny((e, d) => p.all.push([e, d]));
   p.ask = (e, m = {}) => s.timeout(4000).emitWithAck(e, m);
   p.view = () => p.all.findLast(([e]) => e === 'state')?.[1];
@@ -84,6 +86,18 @@ test('لعبة كاملة على الخط، وكل موبايل يوصله بس 
 });
 /** The key of a seat is only in the answer to join; for the test we ask the server. */
 const phoneSeat = async (p, code) => { const id = p.view().me; return [...app.rooms.find(code).seats].find(([, x]) => x === id)[0]; };
+
+test('الشاشة الجديدة توصل قبل جواب الضغطة، والموبايل يعتمد على هذا', async () => {
+  for (const way of ['websocket', 'polling']) {
+    const h = phone([way]), { code } = await h.ask('create', { who: { name: 'الحكم', face: '0000', g: 'm' } });
+    await h.until(v => v?.code === code);
+    for (const mafia of [2, 1, 3, 2]) {
+      await h.ask('act', { t: 'set', mafia });
+      assert.equal(h.view().set.mafia, mafia, `${way}: the answer came first`);
+    }
+    h.s.disconnect();
+  }
+});
 
 test('الدزّ الهواي والكلام الفارغ ينرفض بلا ما يوگع شي', async () => {
   const p = phone();

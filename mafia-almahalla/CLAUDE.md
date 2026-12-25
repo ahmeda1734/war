@@ -17,6 +17,9 @@ it.** Stage 1 is done. Next is stage 2: slippers, the forged card, sounds and th
 - **At night all players' phones are told the same and look the same**, whatever they hold and whether they are alive.
 - What the referee reads aloud is the same for him and for her, and the morning paper never says why nobody died.
 - Everything a player reads goes through `bend()` (`[هو|هي]`) and uses Arabic digits (`num()`).
+- **A press counts for what is under the thumb, on slow lines too.** What is pressed shows at once (`useSoon` in `ui.js`),
+  what only the server knows waits for its answer, and a message says what should be («these are dead»), never «the other
+  way round». `main.js` takes two quick presses in the same place for one; `data-quick` where every press counts.
 
 ## Run and test
 
@@ -24,7 +27,7 @@ it.** Stage 1 is done. Next is stage 2: slippers, the forged card, sounds and th
 npm ci
 npm run dev                       http://localhost:3000
 npm test                          rules, dealing, rooms, the words, the wire
-npm run test:phones               whole games on pretend phones, 13 parts side by side, about a minute (needs playwright)
+npm run test:phones               whole games on pretend phones, 14 parts side by side, one to two minutes (needs playwright)
 npm run test:phones -- night      only the parts with that name; SHOTS=folder keeps pictures
 node tools/pictures.mjs           draws icon.svg, icon.png and og.png again after the art has changed
 ```

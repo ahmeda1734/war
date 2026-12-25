@@ -85,14 +85,14 @@ export function Pose() {
     <div class="photo" ref=${photo}>
       <${Mug} face=${me.face} />
       ${flash > 0 && !calm.matches && html`<i class="flash" key=${flash} />`}
-      <div class="turns prev">${PARTS.map(([i, name]) => html`<${IBtn} is="next" label=${`${name}: القبله`} on=${() => change(turn(me.face, i, -1))} />`)}</div>
-      <div class="turns next">${PARTS.map(([i, name]) => html`<${IBtn} is="prev" label=${`${name}: البعده`} on=${() => change(turn(me.face, i))} />`)}</div>
+      <div class="turns prev" data-quick>${PARTS.map(([i, name]) => html`<${IBtn} is="next" label=${`${name}: القبله`} on=${() => change(turn(me.face, i, -1))} />`)}</div>
+      <div class="turns next" data-quick>${PARTS.map(([i, name]) => html`<${IBtn} is="prev" label=${`${name}: البعده`} on=${() => change(turn(me.face, i))} />`)}</div>
     </div>
     <label class="plate"><small>مطلوب</small><input value=${me.name} maxlength="24" placeholder="اكتب اسمك" autocomplete="off" enterkeyhint="done" aria-label="اسمك"
       onInput=${e => keepMe({ name: e.target.value })} onKeyDown=${e => { if (e.key === 'Enter') e.target.blur(); }} /></label>
     <div class="row">
       <div class="pick2" role="radiogroup" aria-label="شلون نحچي عنك">${[['m', 'هو'], ['f', 'هي']].map(([g, t]) => html`<button type="button" role="radio" aria-checked=${me.g === g} onClick=${() => keepMe({ g })}>${t}</button>`)}</div>
-      <${Btn} kind="plain" on=${() => change(randomFace())}><${Icon} is="dice" />وجه ثاني<//>
+      <${Btn} kind="plain" data-quick on=${() => change(randomFace())}><${Icon} is="dice" />وجه ثاني<//>
     </div>
   </div>`;
 }

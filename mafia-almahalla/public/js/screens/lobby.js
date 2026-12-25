@@ -5,7 +5,7 @@ import { act, inviteUrl } from '../net.js';
 import { ROLES } from '../shared/roles.js';
 import { bend, count, num } from '../shared/say.js';
 import { S, isHost, myself, seat, set, toast } from '../store.js';
-import { Btn, Glyph, IBtn, Icon, LYING, Mug, Name, Scene, Sheet, Stepper, Switch, cls, useMedia } from '../ui.js';
+import { Btn, Glyph, IBtn, Icon, LYING, Mug, Name, Scene, Sheet, Stepper, Switch, cls, useMedia, useSoon } from '../ui.js';
 
 const players = n => count(n, 'لاعب واحد', 'لاعبين', 'لاعبين', 'لاعب');
 
@@ -51,6 +51,7 @@ const HostRow = ({ role, set: cfg, plan }) => {
 /** The file: everything the host decides. */
 function File() {
   const { v } = S, { set: cfg, plan } = v, preset = PRESETS[cfg.preset], ref = seat(v.ref);
+  const [chosen, choose] = useSoon(cfg.preset, p => act('set', { preset: p }));
   return html`<section class="file">
     <h2>منو الحكم؟</h2>
     <div class="who"><${Mug} face=${ref.face} /><span><b><${Name}>${ref.name}<//></b><small>يشوف كل الورق ويمشّي اللعبة</small></span><${Btn} kind="plain" on=${() => set({ sheet: { is: 'ref' } })}>غيّره<//></div>
@@ -58,7 +59,7 @@ function File() {
 
     <h2>الورق</h2>
     <div class="presets" role="radiogroup" aria-label="التشكيلة">
-      ${['classic', 'surprise', 'gangs'].map(p => html`<button type="button" role="radio" aria-checked=${cfg.preset === p} onClick=${() => act('set', { preset: p })}>${PRESETS[p].name}</button>`)}
+      ${['classic', 'surprise', 'gangs'].map(p => html`<button type="button" role="radio" aria-checked=${chosen === p} onClick=${() => choose(p)}>${PRESETS[p].name}</button>`)}
       <button type="button" class="soon" onClick=${() => toast('الفوضى جاية ويه باقي الشخصيات.')}><${Icon} is="lock" />فوضى</button>
     </div>
     <p class="hint">${cfg.preset === 'custom' ? html`<b>${preset.name}:</b> ` : ''}${preset.note}</p>

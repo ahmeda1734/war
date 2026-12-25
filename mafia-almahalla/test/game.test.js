@@ -84,7 +84,7 @@ test('بالليل كل الموبايلات يوصلها نفس الشي بال
   for (const id of [...t.ids.slice(1), 'late']) assert.deepEqual(plain(id), plain('p1')); // alive, dead, mafia, or just arrived
   assert.deepEqual(Object.keys(plain('p1')).sort(), ['code', 'games', 'host', 'n', 'phase', 'ref']);
   const before = JSON.stringify(plain('p3'));
-  t.ref('pick', { step: 'mafia', id: 'p4' }); t.ref('fall', { id: 'p5' }); t.ref('step', { i: 2 }); t.ref('card', { id: 'p3', role: 'mafia' });
+  t.ref('pick', { step: 'mafia', id: 'p4' }); t.ref('fall', { ids: ['p4', 'p5'] }); t.ref('step', { i: 2 }); t.ref('card', { id: 'p3', role: 'mafia' });
   assert.equal(JSON.stringify(plain('p3')), before, 'nothing the referee does at night can be seen');
 });
 
@@ -131,8 +131,11 @@ test('عصابتين: يموت واحد من كل عصابة تضرب', () => {
 test('الحكم يصلّح منو مات قبل الصبح، والتصليح يبقى', () => {
   const t = started(6), [a, b] = t.has('citizen');
   t.ref('night'); t.ref('pick', { step: 'mafia', id: a });
-  t.ref('fall', { id: b }); t.ref('fall', { id: a });
-  assert.deepEqual(t.game.view('r').desk.night.dead, [b]);
+  const dead = () => t.game.view('r').desk.night.dead;
+  for (const ids of [[b], [b]]) { t.ref('fall', { ids }); assert.deepEqual(dead(), [b], 'said twice is the same'); }
+  t.ref('fall', { ids: [b, 'nobody', 7, null, b, 'r', '__proto__'] });
+  assert.deepEqual(dead(), [b], 'only players with a card');
+  for (const m of [{}, { ids: 'x' }, { ids: { length: 1 } }]) { t.ref('fall', m); assert.deepEqual(dead(), [b]); }
   t.ref('day');
   assert.equal(t.game.who(a).dead, null);
   assert.ok(t.game.who(b).dead);
@@ -434,7 +437,7 @@ test('فوضى: ناس تضغط أي شي بأي وقت، وما يخرب شي �
         t: act, id: any([...ids, ...junk]), step: any(['doctor', 'mafia', 'mafia1', 'detective', 'dawn', ...junk]), role: any([...roles, ...junk]), gang: any([1, 2, ...junk]),
         do: any(['start', 'pause', 'go', 'more', 'stop', ...junk]), ms: any([60_000, 1, ...junk]), win: any(['town', 'mafia', 1, 2, ...junk]), i: any([0, 1, 2, ...junk]), to: any([0, 4, 12, ...junk]),
         preset: any(['classic', 'surprise', 'gangs', 'custom', ...junk]), on: any([{ boss: true }, { doctor: false, boss: 'x' }, ...junk]), rules: any([{ reveal: false }, { reveal: true, calm: true }, ...junk]),
-        mafia: any([1, 2, ...junk]), citizens: any([null, null, null, 2]), name: any(['علي', 'x'.repeat(500), ...junk]), face: any(['1234', ...junk]), how: any(['vote', ...junk]),
+        mafia: any([1, 2, ...junk]), citizens: any([null, null, null, 2]), ids: any([[], [any(ids), any(ids)], [any(junk)], ...junk]), name: any(['علي', 'x'.repeat(500), ...junk]), face: any(['1234', ...junk]), how: any(['vote', ...junk]),
       };
       const who = rng() < 0.55 ? g.ref : rng() < 0.5 ? g.host : id;
       try { if (act !== 'stop' || rng() < 0.05) g.act(who, m); } catch (e) { if (!(e instanceof Oops)) throw e; }

@@ -132,15 +132,19 @@ export class Rooms {
     try { fn(); } catch (e) { console.error(`room ${room.code}:`, e); }
   }
 
-  /** Several changes in one go leave as one message, and every phone gets its own. */
+  /** Several changes in one go leave as one message. */
   mark(room) {
     if (room.dirty) return;
     room.dirty = true;
-    setImmediate(() => {
-      room.dirty = false;
-      this.guard(room, () => {
-        for (const [id, sock] of room.socks) if (room.game.who(id)) this.send(sock, 'state', room.game.view(id));
-      });
+    setImmediate(() => this.tell(room));
+  }
+
+  /** Every phone gets its own view. Right after a press this goes out before the answer to it: a phone counts on that. */
+  tell(room) {
+    if (!room.dirty) return;
+    room.dirty = false;
+    this.guard(room, () => {
+      for (const [id, sock] of room.socks) if (room.game.who(id)) this.send(sock, 'state', room.game.view(id));
     });
   }
 }

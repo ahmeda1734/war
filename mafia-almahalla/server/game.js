@@ -293,9 +293,7 @@ const ACTS = {
     this.night.dead = null; // count again
   } },
   fall: { by: REF, at: NIGHT, run(m) { // the referee corrects who died tonight
-    const s = this.aim(m.id, 'card'), now = this.night.dead ?? fallen(this.steps(), this.night.picks);
-    if (s.dead) return;
-    this.night.dead = now.includes(s.id) ? now.filter(x => x !== s.id) : [...now, s.id];
+    if (Array.isArray(m.ids)) this.night.dead = [...new Set(m.ids)].filter(id => { const s = this.who(id); return s?.card && !s.dead; });
   } },
   day: { by: REF, at: NIGHT, run() {
     const steps = this.steps(), dead = this.night.dead ?? fallen(steps, this.night.picks);

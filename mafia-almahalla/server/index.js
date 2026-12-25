@@ -100,6 +100,7 @@ export function serve({ port = 0, rng, log = console.log } = {}) {
       const s = sock.data.seat;
       if (!s) throw Object.assign(new Oops('ما نعرفك بهاي الغرفة.'), { gone: true });
       s.room.game.act(s.id, m);
+      rooms.tell(s.room);
     });
     on('leave', () => {
       const s = sock.data.seat;

@@ -5,7 +5,7 @@ import { act } from '../net.js';
 import { GANGS, ROLES, team } from '../shared/roles.js';
 import { bend, count, num, walk } from '../shared/say.js';
 import { S, save, seat, set } from '../store.js';
-import { Btn, Glyph, IBtn, Icon, Mug, Name, RoleTag, Scene, Sheet, cls } from '../ui.js';
+import { Btn, Glyph, IBtn, Icon, Mug, Name, RoleTag, Scene, Sheet, cls, useSoon } from '../ui.js';
 import { Headline, Timer } from './day.js';
 
 const players = () => S.v.seats.filter(s => s.id !== S.v.ref);
@@ -37,29 +37,35 @@ export function RefCards() {
 const NAMES = { doctor: 'الطبيب', mafia: 'المافيا', detective: 'المحقق', dawn: 'الصبح' };
 const call = step => CALL[step.id] ?? CALL[step.kind];
 
-function Pick({ step, picks, chosen, press }) {
-  const list = players().filter(s => s.card && !s.dead);
+/** Everybody who can still be pointed at. `chosen`: the ids of those who are. */
+function Pick({ step, chosen, press }) {
+  const list = players().filter(s => s.card && !s.dead), shot = !step || step.kind === 'mafia';
   return html`<div class="grid picks">${list.map(s => {
-    const ban = step?.ban[s.id], on = chosen ? chosen.includes(s.id) : picks[step.id] === s.id;
-    return html`<button type="button" class=${cls('pickme', on && 'on', step?.kind)} key=${s.id} disabled=${!!ban} aria-pressed=${on} onClick=${() => press(s, on)}>
-      <${Mug} face=${s.face} id=${s.id} dead=${on && (chosen || step.kind === 'mafia') ? 'night' : null} dim=${!!ban}>${!S.blind && html`<i class=${cls('corner', team(s.card.role))}><${Glyph} role=${s.card.role} /></i>`}<//><${Name}>${s.name}<//>${ban && html`<small>${ban === 'self' ? 'هو نفسه' : 'البارحة'}</small>`}</button>`;
+    const ban = step?.ban[s.id], on = chosen.includes(s.id);
+    return html`<button type="button" class=${cls('pickme', on && 'on', step?.kind)} key=${s.id} disabled=${!!ban} aria-pressed=${on} onClick=${() => press(s.id, on)}>
+      <${Mug} face=${s.face} id=${s.id} dead=${on && shot ? 'night' : null} dim=${!!ban}>${!S.blind && html`<i class=${cls('corner', team(s.card.role))}><${Glyph} role=${s.card.role} /></i>`}<//><${Name}>${s.name}<//>${ban && html`<small>${ban === 'self' ? 'هو نفسه' : 'البارحة'}</small>`}</button>`;
   })}</div>`;
 }
 
-function Dawn({ night }) {
-  const { steps, picks, dead } = night, hit = steps.filter(s => s.kind === 'mafia' && s.pick), saved = picks.doctor;
+function Dawn({ night, sure }) {
+  const { steps, picks } = night, hit = steps.filter(s => s.kind === 'mafia' && s.pick), saved = picks.doctor;
+  const [dead, mark] = useSoon(night.dead, ids => act('fall', { ids }));
   return html`<section class="say"><small>اقراها بصوت عالي</small><p class="big">${CALL.dawn}</p></section>
-    <ul class="facts">
+    ${!sure ? html`<p class="hint">دا نعدّهم…</p>` : html`<ul class="facts">
       ${hit.map(s => html`<li key=${s.id}><${Glyph} role="mafia" /><span>${s.gang ? GANGS[s.gang] : 'المافيا'} ${picks[s.id] ? html`ضربت <${Name}>${seat(picks[s.id])?.name}<//>` : 'ما اختارت أحد'}</span></li>`)}
       ${saved && html`<li><${Glyph} role="doctor" /><span>الطبيب حمى <${Name}>${seat(saved)?.name}<//></span></li>`}
     </ul>
     <h2>${dead.length ? `${count(dead.length, 'ميت واحد', 'ميتين اثنين', 'ميتين', 'ميت')} الليلة` : 'محد مات الليلة'}</h2>
     <p class="hint">إذا أكو غلط، دوس على الوجه وصلّحه.</p>
-    <${Pick} chosen=${dead} press=${s => act('fall', { id: s.id })} />`;
+    <${Pick} chosen=${dead} press=${(id, on) => mark(on ? dead.filter(x => x !== id) : [...dead, id])} />`}`;
 }
 
-function Step({ step, night, first }) {
-  const { v } = S, line = call(step), says = night.says[step.id], pick = night.picks[step.id];
+/** What the referee shows the detective. The empty box keeps its place, so the faces below do not move under the thumb. */
+const ANSWER = { none: ['؟', 'الجواب يطلع هنا'], mafia: ['مافيا', 'نزّل إبهامك، بلا صوت'], town: ['مو مافيا', 'ارفع إبهامك، بلا صوت'] };
+
+/** `told`: the server knows the pick, so its answer is about this one and not the one before. */
+function Step({ step, night, first, pick, choose, told }) {
+  const { v } = S, line = call(step), is = !pick || !told ? 'none' : night.says[step.id] ? 'mafia' : 'town';
   return html`<section class="say">
       <small>اقراها بصوت عالي</small>
       ${first && html`<p>${walk(CALL.open, v.n - 1, v.code)}</p>`}
@@ -69,20 +75,27 @@ function Step({ step, night, first }) {
     <div class="awake">${step.who.map(id => seat(id)).filter(Boolean).map(s => html`<span key=${s.id}><${Mug} face=${s.face} /><${Name}>${s.name}<//></span>`)}</div>
     ${step.decoy ? html`<p class="hint ghost"><${Icon} is="skull" />${TASK.decoy}</p>` : step.meet ? html`<p class="hint">${TASK.meet}</p>` : html`
       <h2>${TASK[step.kind]}</h2>
-      ${step.kind === 'detective' && pick && html`<div class=${cls('answer', says ? 'mafia' : 'town')} role="status"><b>${says ? 'مافيا' : 'مو مافيا'}</b><span>${says ? 'نزّل إبهامك' : 'ارفع إبهامك'}، بلا صوت</span></div>`}
-      <${Pick} step=${step} picks=${night.picks} press=${(s, on) => act('pick', { step: step.id, id: on ? null : s.id })} />`}
+      ${step.kind === 'detective' && html`<div class=${cls('answer', is)} role="status"><b>${ANSWER[is][0]}</b><span>${ANSWER[is][1]}</span></div>`}
+      <${Pick} step=${step} chosen=${[pick]} press=${(id, on) => choose(on ? null : id)} />`}
     <p class="then"><small>وبعدها</small>${line.sleep}</p>`;
 }
 
 export function RefNight() {
-  const { v } = S, { night } = v.desk, { steps, i } = night, step = steps[i], dawn = step.kind === 'dawn', go = n => act('step', { i: n });
-  useEffect(() => scrollTo(0, 0), [i]);
-  return html`<main class="page ref script" key=${i}>
+  const { night } = S.v.desk, [at, go, sure] = useSoon(night.i, i => act('step', { i })), i = Math.min(at, night.steps.length - 1);
+  return html`<${Station} key=${i} i=${i} go=${go} sure=${sure} />`;
+}
+
+/** One stop on the way through the night. `sure`: the server knows that we are here. */
+function Station({ i, go, sure }) {
+  const { v } = S, { night } = v.desk, { steps } = night, step = steps[i], dawn = step.kind === 'dawn';
+  const [pick, choose, told] = useSoon(night.picks[step.id] ?? null, id => act('pick', { step: step.id, id })), none = step.pick && !pick;
+  useEffect(() => scrollTo(0, 0), []);
+  return html`<main class="page ref script">
     <header class="top"><h1>ليلة ${num(v.n)}</h1><${Eye} /><${IBtn} is="people" label="كل الأدوار" on=${() => set({ sheet: { is: 'all' } })} /><${More} /></header>
     <ol class="stations">${steps.map((s, k) => html`<li key=${s.id}><button type="button" class=${cls(k === i && 'now', k < i && 'past')} aria-current=${k === i ? 'step' : null} onClick=${() => go(k)}>${s.kind === 'dawn' ? html`<${Icon} is="sun" />` : html`<${Glyph} role=${s.kind} />`}<span>${s.gang ? GANGS[s.gang].replace('عصابة ', '') : NAMES[s.kind]}</span></button></li>`)}</ol>
-    ${dawn ? html`<${Dawn} night=${night} />` : html`<${Step} step=${step} night=${night} first=${i === 0} />`}
+    ${dawn ? html`<${Dawn} night=${night} sure=${sure} />` : html`<${Step} step=${step} night=${night} first=${i === 0} pick=${pick} choose=${choose} told=${told} />`}
     <footer class="dock two"><${Btn} kind="plain" on=${() => (i ? go(i - 1) : act('back'))}>${i ? 'رجوع' : 'ألغي الليل'}<//>
-      ${dawn ? html`<${Btn} on=${() => act('day')}><${Icon} is="sun" />طلّع الصبح<//>` : html`<${Btn} kind=${step.pick && !night.picks[step.id] ? 'plain' : 'main'} on=${() => go(i + 1)}>${step.pick && !night.picks[step.id] ? 'التالي، بلا اختيار' : 'التالي'}<//>`}</footer>
+      ${dawn ? html`<${Btn} on=${() => act('day')}><${Icon} is="sun" />طلّع الصبح<//>` : html`<${Btn} kind=${none ? 'plain' : 'main'} on=${() => go(i + 1)}>${none ? 'التالي، بلا اختيار' : 'التالي'}<//>`}</footer>
   </main>`;
 }
 
@@ -96,7 +109,7 @@ export function RefDay() {
     <header class="top"><h1>نهار ${num(v.n)}</h1><${Eye} /><${More} /></header>
     <${Headline} />
     <section class="talk">
-      ${timer ? html`<${Timer} /><div class="acts">${timer.left > 0 && html`<${Btn} kind="plain" on=${() => t(timer.run ? 'pause' : 'go')}><${Icon} is=${timer.run ? 'pause' : 'play'} />${timer.run ? 'وگف' : 'كمّل'}<//>`}<${Btn} kind="plain" on=${() => t('more')}>زيد ${num(30)} ثانية<//><${Btn} kind="plain" on=${() => t('stop')}><${Icon} is="stop" />سدّه<//></div>`
+      ${timer ? html`<${Timer} /><div class="acts">${timer.left > 0 && html`<${Btn} kind="plain" on=${() => t(timer.run ? 'pause' : 'go')}><${Icon} is=${timer.run ? 'pause' : 'play'} />${timer.run ? 'وگف' : 'كمّل'}<//>`}<${Btn} kind="plain" data-quick on=${() => t('more')}>زيد ${num(30)} ثانية<//><${Btn} kind="plain" on=${() => t('stop')}><${Icon} is="stop" />سدّه<//></div>`
         : html`<h2>وقت الحچي</h2><div class="acts">${MINUTES.map(m => html`<${Btn} kind="plain" key=${m} on=${() => t('start', { ms: m * 60_000 })}>${count(m, 'دقيقة', 'دقيقتين', 'دقايق', 'دقيقة')}<//>`)}</div>`}
     </section>
     ${hint && html`<button type="button" class=${cls('verdict-hint', hint === 'town' ? 'town' : 'mafia')} onClick=${() => set({ sheet: { is: 'win' } })}><${Icon} is="warn" /><span>${hint === 'town' ? 'ما بقى مافيا. المحلة فازت.' : hint === 'mafia' ? 'المافيا صارت گد الباقين.' : `${GANGS[hint]} صارت گد الباقين.`}</span><b>خلّصها</b></button>`}

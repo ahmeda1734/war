@@ -31,7 +31,7 @@ export async function phone(browser, url, { size = SHAPES.big, calm = false, bef
   Object.assign(p, { errors: [], wire: [] });
   p.on('pageerror', e => p.errors.push(String(e)));
   p.on('console', m => { if (m.type() === 'error') p.errors.push(m.text().slice(0, 200)); });
-  p.on('websocket', ws => ws.on('framereceived', f => p.wire.push(String(f.payload))));
+  p.on('websocket', ws => ws.on('framereceived', f => { p.wire.push(String(f.payload)); p.heardAt = Date.now(); }));
   p.on('response', async r => { if (/json|event-stream|text\/plain/.test(r.headers()['content-type'] ?? '')) p.wire.push(await r.text().catch(() => '')); }); // long polling
   await p.goto(url);
   return p;

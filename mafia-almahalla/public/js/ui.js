@@ -36,10 +36,31 @@ export const Name = ({ children }) => html`<bdi class="name">${children}</bdi>`;
 /** The name of a character with its sign, in the colour of its team. */
 export const RoleTag = ({ card, short }) => card && html`<span class=${cls('role', team(card.role))}><${Glyph} role=${card.role} />${short ? ROLES[card.role].name : title(card.role, card.gang)}</span>`;
 
-export const Switch = ({ on, flip, off, label }) => html`<button type="button" role="switch" class="switch" aria-checked=${on} aria-label=${label} disabled=${off} onClick=${() => flip(!on)}><i /></button>`;
-export const Stepper = ({ n, min, max, to, label }) => html`<span class="stepper" role="group" aria-label=${label}>
-  <${IBtn} is="minus" label=${`${label}: أقل`} off=${n <= min} on=${() => to(n - 1)} /><b>${num(n)}</b><${IBtn} is="plus" label=${`${label}: أكثر`} off=${n >= max} on=${() => to(n + 1)} />
-</span>`;
+/**
+ * What is pressed shows at once, though the server hears of it a moment later: the next press belongs to what is on the
+ * screen. `send(value)` ends when the server has answered; by then its new view is here. → [value, press, settled]
+ */
+export function useSoon(now, send) {
+  const [soon, show] = useState(null), turn = useRef(0);
+  const press = async value => {
+    const mine = ++turn.current;
+    show({ value });
+    await send(value);
+    if (mine === turn.current) show(null);
+  };
+  return [soon ? soon.value : now, press, !soon];
+}
+
+export function Switch({ on: now, flip, off, label }) {
+  const [on, press] = useSoon(now, flip);
+  return html`<button type="button" role="switch" class="switch" aria-checked=${on} aria-label=${label} disabled=${off} onClick=${() => press(!on)}><i /></button>`;
+}
+export function Stepper({ n: now, min, max, to, label }) {
+  const [n, press] = useSoon(now, to);
+  return html`<span class="stepper" role="group" aria-label=${label} data-quick>
+    <${IBtn} is="minus" label=${`${label}: أقل`} off=${n <= min} on=${() => press(n - 1)} /><b>${num(n)}</b><${IBtn} is="plus" label=${`${label}: أكثر`} off=${n >= max} on=${() => press(n + 1)} />
+  </span>`;
+}
 
 /** A page that slides up from below. */
 export function Sheet({ title: head, close = () => set({ sheet: null }), paper, children }) {

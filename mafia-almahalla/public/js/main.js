@@ -48,20 +48,34 @@ const draw = () => {
 };
 onChange(draw);
 
+/* A thumb is quicker than the eye. Two presses in the same place within half a second are one, and a press on a page that
+   came up a moment ago was meant for the page before. Where every press counts there is `data-quick`. */
+let last = { x: 0, y: 0, at: -1e4 }, turned = -1e4;
+const turn = patch => { turned = performance.now(); set(patch); };
+document.addEventListener('click', e => {
+  const { clientX: x, clientY: y, timeStamp: at } = e, gap = at - last.at;
+  // no `detail`, or quicker than any thumb: keys, or a label that passes its press on to its switch
+  const again = e.detail > 0 && gap > 40 && gap < 450 && Math.hypot(x - last.x, y - last.y) < 32;
+  last = { x, y, at };
+  if ((!again && performance.now() - turned > 350) || e.target.closest?.('input,[data-quick]')) return;
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+
 heard.add((v, old) => {
   const lead = v.ref === v.me;
   tab.set('dark', v.phase === 'night' && !lead ? { n: v.n, code: v.code } : null);
   // what was open belongs to the phase before; at night no phone may show anything of its own
   if (v.phase !== old?.phase) {
     scrollTo(0, 0);
-    set({ sheet: null, show: null, studio: null, ...(v.phase === 'night' && !lead ? { toast: null } : {}) });
+    turn({ sheet: null, show: null, studio: null, ...(v.phase === 'night' && !lead ? { toast: null } : {}) });
   }
   if (v.phase === 'day') {
     const paper = `${v.code}/${v.games}/${v.n}`;
-    if (tab.get('read') !== paper) { tab.set('read', paper); set({ show: { is: 'paper' } }); }
+    if (tab.get('read') !== paper) { tab.set('read', paper); turn({ show: { is: 'paper' } }); }
     else if (old?.phase === 'day' && old.n === v.n) {
       const s = v.seats.find(s => s.dead && s.dead !== 'night' && !old.seats.find(o => o.id === s.id)?.dead);
-      if (s) set({ show: { is: 'fall', id: s.id, how: s.dead }, sheet: null });
+      if (s) turn({ show: { is: 'fall', id: s.id, how: s.dead }, sheet: null });
     }
   }
   awake();
