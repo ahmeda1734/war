@@ -10,7 +10,10 @@ Spec: `docs/design.md`.
   `tests/Tests.cs` (single parts), `tests/run-windows.ps1 -Part ...` (real copies, stops, cuts, torn disk, 5 GB file),
   `tests/window.ps1` (presses the real buttons, pictures of every screen, also written into the log as base64).
 - Without a window: `NaqlMalafati.exe --role old|new --headless ...`, see `src/Program.cs`.
-- `python3 tools/pack.py` makes `Taleemat.html` and the ZIP. `python3 tools/make_icon.py` draws the icon.
+- `[only window]` in the commit message runs only the window test.
+- Delivery: take the exe out of the build log of a run where everything passed (never one built elsewhere), `tools/crop_shots.py` for the
+  pictures, `python3 tools/pack.py EXE OUTDIR` for `Taleemat.html` and the ZIP, then a GitHub release `naql-malafati-N` from this branch.
+- `python3 tools/make_icon.py` draws the icon.
 
 ## Never break these
 - Old PC: read only. No call that writes, renames or deletes there, except our own folder `%LocalAppData%\NaqlMalafati`.

@@ -2,7 +2,7 @@
 param([string]$Exe = "$PSScriptRoot\..\out\NaqlMalafati.exe", [string]$Tests = "$PSScriptRoot\..\out\Tests.exe", [string]$Shots = "$PSScriptRoot\..\shots")
 $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
-Add-Type 'using System; using System.Runtime.InteropServices; public static class Win { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f); [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, int b, IntPtr c, uint d); [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr c); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, int e); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e); }'
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Win { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f); [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, int b, IntPtr c, uint d); [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr c); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, int e); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e); }'
 [void][Win]::SetProcessDpiAwarenessContext([IntPtr]-4)   # so that places on the screen are true on a sharp display too
 $Ui = [Windows.Automation.AutomationElement]; $Inside = [Windows.Automation.TreeScope]::Descendants; $script:bad = 0; $script:n = 0
 [void](mkdir $Shots -Force)
@@ -19,8 +19,8 @@ function Front($p) {
 }
 function Percent($p) { [double][regex]::Match((Texts $p), 'خلص \W*([\d.]+)%').Groups[1].Value }
 function Shot($name, $p) {
-    [void](Top $p); Front $p; $r = (Top $p).Current.BoundingRectangle; $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $x = [Math]::Max(0, [int]$r.X); $y = [Math]::Max(0, [int]$r.Y); $w = [Math]::Min([int]$r.Width, $s.Width - $x); $h = [Math]::Min([int]$r.Height, $s.Height - $y)
+    [void](Top $p); Front $p; $r = (Top $p).Current.BoundingRectangle; $sw = [Win]::GetSystemMetrics(0); $sh = [Win]::GetSystemMetrics(1)
+    $x = [Math]::Max(0, [int]$r.X); $y = [Math]::Max(0, [int]$r.Y); $w = [Math]::Min([int]$r.Width, $sw - $x); $h = [Math]::Min([int]$r.Height, $sh - $y)
     $b = [Drawing.Bitmap]::new($w, $h); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($x, $y, 0, 0, $b.Size); $g.Dispose()
     $script:n++; $b.Save(("{0}\{1:00}-{2}.png" -f $Shots, $script:n, $name)); $b.Dispose(); Say "      picture: $name"
 }
@@ -85,7 +85,7 @@ try {
     [void]$new.CloseMainWindow(); Is ($new.WaitForExit(15000)) 'the new window closes'; [void]$old.CloseMainWindow(); Is ($old.WaitForExit(15000)) 'the old window closes'
     Is (-not (Get-NetFirewallRule -DisplayName 'Naql Malafati' -ErrorAction SilentlyContinue)) 'the firewall opening is gone after closing'
     # The same screens on a sharp display where Windows makes everything half as big again.
-    Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 2; [void][Win]::SystemParametersInfo(0x9F, 2, [IntPtr]::Zero, 1); Start-Sleep 3
+    [void](Set-DisplayResolution -Width 1920 -Height 1080 -Force); Start-Sleep 2; [void][Win]::SystemParametersInfo(0x9F, 2, [IntPtr]::Zero, 1); Start-Sleep 3
     $old = Start-Old; $new = Start-New; [void](Wait-Text $new 'خلص النقل'); Say 'ok    opened again after the end it shows the end'; Shot 'sharp-done' $new; Shot 'sharp-old' $old
     Press $new 'غيّر الاختيار'; [void](Wait-Text $new 'شنو ننقل'); Shot 'sharp-choose' $new
 }
