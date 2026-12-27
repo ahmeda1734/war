@@ -73,7 +73,7 @@ namespace Naql
         static void Wording(string dir)
         {
             Eq(Fmt.Files(1), "ملف واحد", "1"); Eq(Fmt.Files(2), "ملفين", "2"); Eq(Fmt.Files(5), "5 ملفات", "5"); Eq(Fmt.Files(11), "11 ملف", "11"); Eq(Fmt.Files(1103), "1,103 ملفات", "1103");
-            Eq(Fmt.Size(1536), "1.5 KB", "size"); Eq(Fmt.Size(5L << 30), "5.0 GB", "gb"); Eq(Fmt.Time(30), "أقل من دقيقة", "t"); Eq(Fmt.Time(3 * 3600 + 120), "3 ساعات ودقيقتين", "t2"); Eq(Fmt.Time(86400), "يوم", "day");
+            Eq(Fmt.Size(1536), "1.5 كيلو", "size"); Eq(Fmt.Size(5L << 30), "5.0 گيگا", "gb"); Eq(Fmt.Time(30), "أقل من دقيقة", "t"); Eq(Fmt.Time(3 * 3600 + 120), "3 ساعات ودقيقتين", "t2"); Eq(Fmt.Time(86400), "يوم", "day");
             foreach (int c in new[] { 5, 32, 23, 100005, 100123, Code.Changed, 99999 }) Is(Words.Error(c).Length > 10, "words for " + c);
         }
 

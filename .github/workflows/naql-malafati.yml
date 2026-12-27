@@ -60,6 +60,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: program, path: naql-malafati/out }
       - run: ./tests/window.ps1
+        shell: powershell
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: shots, path: naql-malafati/shots }

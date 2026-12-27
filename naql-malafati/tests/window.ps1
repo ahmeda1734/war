@@ -1,6 +1,6 @@
-# Uses the real windows as the owner would: presses the buttons, reads the texts, takes pictures of every screen.
+﻿# For Windows PowerShell 5 (it can look inside trees and lists). Uses the real windows as the owner would: presses the buttons, reads the texts, takes pictures of every screen.
 param([string]$Exe = "$PSScriptRoot\..\out\NaqlMalafati.exe", [string]$Tests = "$PSScriptRoot\..\out\Tests.exe", [string]$Shots = "$PSScriptRoot\..\shots")
-$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 Add-Type 'using System; using System.Runtime.InteropServices; public static class Win { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, int e); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e); }'
 $Ui = [Windows.Automation.AutomationElement]; $Inside = [Windows.Automation.TreeScope]::Descendants; $script:bad = 0; $script:n = 0
@@ -40,11 +40,11 @@ try {
     $a = Wait-Text $old '(\d{3} \d{3})'; [void]($a -match '(\d{3} \d{3})'); $x = $Matches[1]; $b = Wait-Text $new '(\d{3} \d{3})'; [void]($b -match '(\d{3} \d{3})'); Is ($x -eq $Matches[1]) "both screens show the same number: $x"
     Shot 'old-ask' $old; Shot 'new-number' $new; Press $old 'موافق، نفس الرقم'
     $t = Wait-Text $new 'شنو ننقل'; Is ($t -match 'القرص X') 'drive X is listed'; Shot 'new-choose' $new
-    $all = [regex]::Match($t, '(?m)^([\d,]+) ملف[^\n]*(GB|MB)\s*$').Value
+    $all = [regex]::Match($t, '(?m)^([\d,]+) ملف[^\n]*(گيگا|ميگا)\s*$').Value
     # Space takes the tick off the chosen folder, a second time puts it back.
     $node = All $new | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.TreeItem' -and $_.Current.Name -match 'أفلام' } | Select-Object -First 1
     if (-not $node) { throw "no folder in the tree. There: $((All $new | ForEach-Object { $_.Current.ControlType.ProgrammaticName + ' ' + $_.Current.Name }) -join ' / ')" }
-    Front $new; Click $node; [Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 500; $less = [regex]::Match((Texts $new), '(?m)^([\d,]+) ملف[^\n]*(GB|MB)\s*$').Value
+    Front $new; Click $node; [Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 500; $less = [regex]::Match((Texts $new), '(?m)^([\d,]+) ملف[^\n]*(گيگا|ميگا)\s*$').Value
     Is ($less -and $less -ne $all) "taking the tick off changes the total: $all -> $less"; Shot 'new-choose-less' $new; [Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 400
     Press $new 'جرب فولدر صغير أول'; [void](Wait-Text $new 'التجربة نجحت'); Shot 'new-trial' $new
     Press $new 'تمام، انقل الباقي'; [void](Wait-Text $new 'دننقل ملفاتك من'); Start-Sleep 7; Shot 'new-copy' $new; Shot 'old-busy' $old

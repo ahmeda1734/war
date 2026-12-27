@@ -203,7 +203,7 @@ namespace Naql
                 string label = ""; if (e.Peer != null) foreach (var x in e.Peer.Drives) if (d.Name.StartsWith(x.Letter, StringComparison.OrdinalIgnoreCase)) label = x.Label;
                 name = "القرص " + d.Name[0] + (label == "" ? "" : " (" + label + ")");
             }
-            string mark = (d.Flags & Scanner.DPersonal) != 0 ? " – ملفات شخصية بمكان برامج" : (d.Flags & Scanner.DProgram) != 0 ? " – برنامج" : "";
+            string mark = d.Name.Equals("Windows", StringComparison.OrdinalIgnoreCase) && d.Up != null && d.Up.Up == null ? " – الخطوط بس" : (d.Flags & Scanner.DPersonal) != 0 ? " – ملفات شخصية بمكان برامج" : (d.Flags & Scanner.DProgram) != 0 ? " – برنامج" : "";
             string t = "\u200F" + name + "\u200F" + mark + "   " + (d.Files == 0 ? "فارغ" : Fmt.Size(d.Bytes) + "\u200F، " + Fmt.Files(d.Files));
             if (n.Text != t) n.Text = t;
             if (n.StateImageIndex != state[d.Id]) n.StateImageIndex = state[d.Id];
@@ -351,7 +351,7 @@ namespace Naql
             while (past.Count > 2 && (t - past.Peek().Key).TotalSeconds > 60) past.Dequeue();
             double sec = (t - past.Peek().Key).TotalSeconds, rate = sec < 1 ? 0 : ((p == Phase.Rechecking ? e.RecheckBytes : done) - past.Peek().Value) / sec;
             bool known = (p == Phase.Copying || p == Phase.Rechecking) && sec > 5 && rate > 0;
-            Set(time, known ? Fmt.Time((p == Phase.Rechecking ? tb - e.RecheckBytes : all - done) / rate) : p == Phase.Copying ? "نحسب…" : "–"); Set(speed, known ? "\u202A" + Fmt.Size((long)rate) + "/s\u202C" : "–");
+            Set(time, known ? Fmt.Time((p == Phase.Rechecking ? tb - e.RecheckBytes : all - done) / rate) : p == Phase.Copying ? "نحسب…" : "–"); Set(speed, known ? Fmt.Size((long)rate) + " بالثانية" : "–");
             Ui.SetPath(now, copying && p != Phase.Copying ? "" : e.Current);
             int bad = e.Failed + e.Quarantined; Set(failed, bad == 0 ? " " : "ما انتقل لحد هسه: " + Fmt.Files(bad) + ". الأسباب تطلع بالتقرير.");
             pause.Visible = copying || p == Phase.Checking; Rename(pause, p == Phase.Paused ? "كمّل" : "إيقاف مؤقت");

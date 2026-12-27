@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.IO;
 using System.Windows.Forms;
 
@@ -189,7 +188,7 @@ namespace Naql
     {
         public static Icon AppIcon() { try { return Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { return SystemIcons.Application; } }
 
-        /// <summary>Empty, ticked and half boxes for the folder tree.</summary>
+        /// <summary>Empty, ticked and half boxes for the folder tree. Windows keeps them in few colours and mirrors them, so: plain colours, drawn mirrored.</summary>
         public static ImageList Boxes()
         {
             int n = Ui.S(16); var l = new ImageList { ImageSize = new Size(n, n), ColorDepth = ColorDepth.Depth32Bit };
@@ -198,14 +197,14 @@ namespace Naql
                 var b = new Bitmap(n, n);
                 using (var g = Graphics.FromImage(b))
                 {
-                    g.SmoothingMode = SmoothingMode.AntiAlias; float u = n / 16f;
-                    using (var fill = new SolidBrush(k == 0 ? Color.White : Ui.Main)) g.FillRectangle(fill, u, u, 14 * u, 14 * u);
-                    using (var pen = new Pen(k == 0 ? Ui.Soft : Ui.Main, 1.4f * u)) g.DrawRectangle(pen, u, u, 14 * u, 14 * u);
+                    float u = n / 16f; var blue = Color.FromArgb(0, 102, 153);
+                    using (var fill = new SolidBrush(k == 0 ? Color.White : blue)) g.FillRectangle(fill, u, u, 13 * u, 13 * u);
+                    using (var pen = new Pen(k == 0 ? Color.FromArgb(102, 102, 102) : blue, 1)) g.DrawRectangle(pen, u, u, 13 * u, 13 * u);
                     using (var pen = new Pen(Color.White, 2.2f * u))
                         if (k == 1) g.DrawLines(pen, new[] { new PointF(4 * u, 8.2f * u), new PointF(7 * u, 11.2f * u), new PointF(12.2f * u, 5 * u) });
                         else if (k == 2) g.DrawLine(pen, 4.5f * u, 8 * u, 11.5f * u, 8 * u);
                 }
-                l.Images.Add(b);
+                b.RotateFlip(RotateFlipType.RotateNoneFlipX); l.Images.Add(b);
             }
             return l;
         }

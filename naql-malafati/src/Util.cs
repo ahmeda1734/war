@@ -40,8 +40,8 @@ namespace Naql
     {
         public static string Size(long b)
         {
-            if (b < 1024) return b + " B";
-            string[] u = { "KB", "MB", "GB", "TB" };
+            if (b < 1024) return b + " بايت";
+            string[] u = { "كيلو", "ميگا", "گيگا", "تيرا" };
             double v = b; int i = -1;
             do { v /= 1024; i++; } while (v >= 1000 && i < 3);
             return v.ToString(v < 10 ? "0.0" : "0", System.Globalization.CultureInfo.InvariantCulture) + " " + u[i];

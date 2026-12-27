@@ -134,9 +134,9 @@ namespace Naql
             foreach (St s in new[] { St.ProgramOff, St.NotPicked, St.CloudOnly, St.HaveFont })
                 if (left[s].Count > 0)
                     h.Append("<tr><td>").Append(s == St.ProgramOff ? "ملفات تشغيل" : s == St.NotPicked ? "فولدرات ما اخترتها" : s == St.CloudOnly ? "ملفات OneDrive" : "خطوط")
-                     .Append("</td><td>").Append(Fmt.N(left[s].Count)).Append("</td><td dir=ltr>").Append(Fmt.Size(Sum(left[s]))).Append("</td><td>").Append(H(Words.State(left[s][0]))).Append("</td></tr>");
+                     .Append("</td><td>").Append(Fmt.N(left[s].Count)).Append("</td><td>").Append(Fmt.Size(Sum(left[s]))).Append("</td><td>").Append(H(Words.State(left[s][0]))).Append("</td></tr>");
             foreach (var n in m.Notes)
-                if (n.Files > 0) h.Append("<tr>").Append(Path(n.Path)).Append("<td>").Append(Fmt.N(n.Files)).Append("</td><td dir=ltr>").Append(Fmt.Size(n.Bytes)).Append("</td><td>").Append(H(Words.Skipped(n))).Append("</td></tr>");
+                if (n.Files > 0) h.Append("<tr>").Append(Path(n.Path)).Append("<td>").Append(Fmt.N(n.Files)).Append("</td><td>").Append(Fmt.Size(n.Bytes)).Append("</td><td>").Append(H(Words.Skipped(n))).Append("</td></tr>");
             h.Append("</table>");
 
             var closed = m.Notes.FindAll(n => n.Why == Why.CannotOpen);
@@ -167,7 +167,7 @@ namespace Naql
 
         static void Row(StringBuilder h, string what, long n, long bytes)
         {
-            h.Append("<tr><td>").Append(what).Append("</td><td>").Append(Fmt.N(n)).Append("</td><td dir=ltr>").Append(Fmt.Size(bytes)).Append("</td></tr>");
+            h.Append("<tr><td>").Append(what).Append("</td><td>").Append(Fmt.N(n)).Append("</td><td>").Append(Fmt.Size(bytes)).Append("</td></tr>");
         }
 
         static void Files(StringBuilder h, string title, List<FileRec> l, string why)

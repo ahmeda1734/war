@@ -31,12 +31,12 @@ namespace Naql
 
         public OldHost(Identity me) { this.me = me; Drives = FindDrives(); }
 
-        /// <summary>Every disk that is there, also plugged-in flash drives. Not CDs and not network places.</summary>
+        /// <summary>Every disk that is there, also plugged-in flash drives. Not CDs and not network places. A locked disk stays in the list, so the report can say so.</summary>
         static string[] FindDrives()
         {
             var l = new List<string>();
             foreach (var d in DriveInfo.GetDrives())
-                if ((d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable) && d.IsReady) l.Add(d.Name.Substring(0, 1).ToUpperInvariant());
+                if (d.DriveType == DriveType.Fixed || (d.DriveType == DriveType.Removable && d.IsReady)) l.Add(d.Name.Substring(0, 1).ToUpperInvariant());
             return l.ToArray();
         }
 
@@ -185,8 +185,11 @@ namespace Naql
                 var w = new W().S(Environment.MachineName).S(WinInfo.Name).I(WinInfo.Build).I(Sys.SleepMinutes()).S(Environment.UserName).I(host.Drives.Length);
                 foreach (string l in host.Drives)
                 {
-                    var d = new DriveInfo(l);
-                    w.S(l).S(d.VolumeLabel).L(d.TotalSize).L(d.TotalFreeSpace);
+                    string label = ""; long total = 0, free = 0;
+                    try { var d = new DriveInfo(l); label = d.VolumeLabel; total = d.TotalSize; free = d.TotalFreeSpace; }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                    w.S(l).S(label).L(total).L(free);
                 }
                 return w;
             }
