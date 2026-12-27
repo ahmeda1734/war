@@ -2,7 +2,7 @@
 param([string]$Exe = "$PSScriptRoot\..\out\NaqlMalafati.exe", [string]$Tests = "$PSScriptRoot\..\out\Tests.exe", [string]$Shots = "$PSScriptRoot\..\shots")
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
-Add-Type 'using System; using System.Runtime.InteropServices; public static class Win { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, int e); }'
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Win { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, int e); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e); }'
 $Ui = [Windows.Automation.AutomationElement]; $Inside = [Windows.Automation.TreeScope]::Descendants; $script:bad = 0; $script:n = 0
 [void](mkdir $Shots -Force)
 function Say($t) { Write-Host ("{0:HH:mm:ss} {1}" -f (Get-Date), $t) }
@@ -18,10 +18,11 @@ function Shot($name, $p) {
     $b = [Drawing.Bitmap]::new($w, $h); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($x, $y, 0, 0, $b.Size); $g.Dispose()
     $script:n++; $b.Save(("{0}\{1:00}-{2}.png" -f $Shots, $script:n, $name)); $b.Dispose(); Say "      picture: $name"
 }
+function Click($e) { $r = $e.Current.BoundingRectangle; [void][Win]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 60; [Win]::mouse_event(2, 0, 0, 0, 0); [Win]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 120 }
 function Press($p, $name) {
-    $b = All $p | Where-Object { $_.Current.Name -eq $name -and $_.Current.IsEnabled } | Select-Object -First 1
+    $b = $null; foreach ($i in 1..25) { $b = All $p | Where-Object { $_.Current.Name -eq $name -and $_.Current.IsEnabled -and -not $_.Current.IsOffscreen } | Select-Object -First 1; if ($b) { break }; Start-Sleep -Milliseconds 200 }
     if (-not $b) { throw "no button '$name'. On screen:`n$(Texts $p)" }
-    $b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Say "      pressed: $name"
+    Front $p; Click $b; Say "      pressed: $name"
 }
 $work = 'D:\w'; if (Test-Path $work) { cmd /c "rd /s /q \\?\$work" }; $src = "$work\src"; [void](mkdir $src); subst X: $src
 $rnd = [Random]::new(3)
@@ -42,13 +43,14 @@ try {
     $all = [regex]::Match($t, '(?m)^([\d,]+) ملف[^\n]*(GB|MB)\s*$').Value
     # Space takes the tick off the chosen folder, a second time puts it back.
     $node = All $new | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.TreeItem' -and $_.Current.Name -match 'أفلام' } | Select-Object -First 1
-    $node.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Front $new; [Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 500; $less = [regex]::Match((Texts $new), '(?m)^([\d,]+) ملف[^\n]*(GB|MB)\s*$').Value
+    if (-not $node) { throw "no folder in the tree. There: $((All $new | ForEach-Object { $_.Current.ControlType.ProgrammaticName + ' ' + $_.Current.Name }) -join ' / ')" }
+    Front $new; Click $node; [Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 500; $less = [regex]::Match((Texts $new), '(?m)^([\d,]+) ملف[^\n]*(GB|MB)\s*$').Value
     Is ($less -and $less -ne $all) "taking the tick off changes the total: $all -> $less"; Shot 'new-choose-less' $new; [Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 400
     Press $new 'جرب فولدر صغير أول'; [void](Wait-Text $new 'التجربة نجحت'); Shot 'new-trial' $new
-    Press $new 'تمام، انقل الباقي'; [void](Wait-Text $new 'ديننقل من'); Start-Sleep 7; Shot 'new-copy' $new; Shot 'old-busy' $old
-    Press $new 'إيقاف مؤقت'; [void](Wait-Text $new 'موگف مؤقتاً'); Shot 'new-paused' $new; Press $new 'كمّل'; [void](Wait-Text $new 'ديننقل من')
+    Press $new 'تمام، انقل الباقي'; [void](Wait-Text $new 'دننقل ملفاتك من'); Start-Sleep 7; Shot 'new-copy' $new; Shot 'old-busy' $old
+    Press $new 'إيقاف مؤقت'; [void](Wait-Text $new 'موگف مؤقتاً'); Shot 'new-paused' $new; Press $new 'كمّل'; [void](Wait-Text $new 'دننقل ملفاتك من')
     $old.Kill(); $old.WaitForExit(); [void](Wait-Text $new 'مو ظاهرة بالشبكة'); Shot 'new-waiting' $new
-    $old = Start-Old; [void](Wait-Text $new 'ديننقل من'); Say 'ok    it went on alone after the old PC came back, without asking again'
+    $old = Start-Old; [void](Wait-Text $new 'دننقل ملفاتك من'); Say 'ok    it went on alone after the old PC came back, without asking again'
     [void](Wait-Text $new 'خلص النقل' 240); Start-Sleep -Milliseconds 300; Shot 'new-done' $new; $t = Texts $new; Is ($t -match 'وصلت، وكل ملف انفحص') 'the end screen says everything came'
 }
 catch { $script:bad++; Say "FAIL  $_`n$($_.ScriptStackTrace)" }

@@ -125,11 +125,16 @@ namespace Naql
             orders.Add(() =>
             {
                 Setup(dest, programs, "trial");
-                Func<DirRec, bool> below = x => { while (x != null && x != d) x = x.Up; return x != null; };
-                CopyPass(f => below(f.Dir));
-                FinishDirs(below);
-                Phase = Phase.TrialDone;
+                CopyTrial();
             });
+        }
+
+        void CopyTrial()
+        {
+            Func<DirRec, bool> below = x => { while (x != null && x != Trial) x = x.Up; return x != null; };
+            CopyPass(f => below(f.Dir));
+            FinishDirs(below);
+            Phase = Phase.TrialDone;
         }
 
         void Cut() { var c = line; if (c != null) c.Dispose(); }
@@ -177,8 +182,10 @@ namespace Naql
                 catch (DestException e)
                 {
                     Log.Add("new: " + e.Message);
-                    Problem = Words.Dest(e.Win32); pause = true; go.Reset(); Phase = Phase.Paused; go.WaitOne();
-                    a = () => { Mend(); Work(); };
+                    Problem = Words.Dest(e.Win32);
+                    if (Phase == Phase.Choosing) return;   // nothing was copied yet: the owner picks another place or less
+                    pause = true; go.Reset(); Phase = Phase.Paused; go.WaitOne();
+                    a = () => { Mend(); if (Job.Stage == "trial") CopyTrial(); else Work(); };
                 }
                 catch (Exception e) { Log.Add("new: " + e); Problem = e.Message; Phase = Phase.Broken; return; }
         }

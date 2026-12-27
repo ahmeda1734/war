@@ -281,6 +281,7 @@ namespace Naql
 
         public override void Tick()
         {
+            if (started && e.Phase == Phase.Choosing && e.Problem != null) { string p = e.Problem; e.Problem = null; started = false; Enabled = true; Touch(); Ui.Say(p.Replace("، واضغط «كمّل»", "").Replace(" واضغط «كمّل»", " وجرب مرة ثانية")); Count(); }
             if (started || state == null) return;
             if (Cursor.Position != mouse) { mouse = Cursor.Position; if (Form.ActiveForm != null) Touch(); }
             var left = startAt - DateTime.Now;
@@ -334,7 +335,7 @@ namespace Naql
             long tb = Interlocked.Read(ref e.TotalBytes), db = Interlocked.Read(ref e.DoneBytes) + Math.Max(0, Interlocked.Read(ref e.FlyBytes)), tf = e.TotalFiles, df = e.DoneFiles;
             bool copying = p == Phase.Copying || p == Phase.Waiting || p == Phase.Paused, whole = df >= tf;
             if (p != was) { was = p; past.Clear(); }
-            Set(head, p == Phase.Paused ? "موگف مؤقتاً" : p == Phase.Waiting ? (whole ? "نرجع نتصل بالحاسبة القديمة…" : "ننتظر الحاسبة القديمة…") : p == Phase.Checking ? "نفحص النتيجة" : p == Phase.Antivirus ? "Windows Defender ديفحص الملفات المنقولة" : p == Phase.Rechecking ? "نقرا كل ملف من جديد ونقارنه بالأصل" : "ديننقل من «" + e.PeerName + "»");
+            Set(head, p == Phase.Paused ? "موگف مؤقتاً" : p == Phase.Waiting ? (whole ? "نرجع نتصل بالحاسبة القديمة…" : "ننتظر الحاسبة القديمة…") : p == Phase.Checking ? "نفحص النتيجة" : p == Phase.Antivirus ? "Windows Defender ديفحص الملفات المنقولة" : p == Phase.Rechecking ? "نقرا كل ملف من جديد ونقارنه بالأصل" : "دننقل ملفاتك من «" + e.PeerName + "»");
             string n = p == Phase.Paused ? e.Problem : p == Phase.Waiting && past.Count > 25 ? "الحاسبة القديمة مو ظاهرة بالشبكة. تأكد إنها شغالة والبرنامج مفتوح بيها. دنحاول وحدنا كل چم ثانية، ومن ترجع يكمل." : p == Phase.Antivirus ? "ملفاتك كلها وصلت. هذا الفحص ممكن ياخذ وقت طويل، وتگدر تستعمل الحاسبة عادي بهالوقت." : null;
             note.Visible = n != null; if (n != null) Set(note, n);
 

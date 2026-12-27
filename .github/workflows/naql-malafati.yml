@@ -29,7 +29,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2025]
-        part: [units, basic, kill, cut, big, bad, power, trial, look]
+        part: [units, basic, kill, cut, big, bad, power, trial, look, winget]
         include:
           - { os: windows-2022, part: units }
           - { os: windows-2022, part: basic }
@@ -43,7 +43,9 @@ jobs:
         with: { name: program, path: naql-malafati/out }
       - if: matrix.part == 'units'
         run: ./out/Tests.exe
-      - if: matrix.part != 'units'
+      - if: matrix.part == 'winget'
+        run: ./tests/check-winget.ps1
+      - if: matrix.part != 'units' && matrix.part != 'winget'
         run: ./tests/run-windows.ps1 -Part ${{ matrix.part }}
   window:
     needs: build
