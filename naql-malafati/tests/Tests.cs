@@ -251,7 +251,7 @@ namespace Naql
                     catch (SocketException) { }
                     catch (ObjectDisposedException) { }
                     // A real lost line gives no goodbye: abort instead of closing politely.
-                    a.LingerState = b.LingerState = new LingerOption(true, 0); a.Close(); b.Close();
+                    foreach (var s in new[] { a, b }) try { s.LingerState = new LingerOption(true, 0); s.Close(); } catch (ObjectDisposedException) { } catch (SocketException) { }
                 };
                 new Thread(pump) { IsBackground = true }.Start(new[] { a, b }); new Thread(pump) { IsBackground = true }.Start(new[] { b, a });
             }

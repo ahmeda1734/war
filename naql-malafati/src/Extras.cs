@@ -30,18 +30,18 @@ namespace Naql
             "notepad++|Notepad++.Notepad++", "telegram desktop|Telegram.TelegramDesktop", "zoom|Zoom.Zoom", "discord|Discord.Discord", "viber|Rakuten.Viber", "signal|OpenWhisperSystems.Signal",
             "anydesk|AnyDesk.AnyDesk", "teamviewer|TeamViewer.TeamViewer", "ultraviewer|DucFabulous.UltraViewer", "internet download manager|Tonec.InternetDownloadManager",
             "free download manager|SoftDeluxe.FreeDownloadManager", "qbittorrent|qBittorrent.qBittorrent", "k-lite|CodecGuide.K-LiteCodecPack.Standard", "potplayer|Daum.PotPlayer",
-            "kmplayer|PandoraTV.KMPlayer", "gom player|GOMLab.GOMPlayer", "mpc-hc|clsid2.mpc-hc", "aimp|AIMP.AIMP", "winamp|Winamp.Winamp", "spotify|Spotify.Spotify", "itunes|Apple.iTunes",
+            "gom player|GOMLab.GOMPlayer", "mpc-hc|clsid2.mpc-hc", "aimp|AIMP.AIMP", "winamp|Winamp.Winamp", "spotify|Spotify.Spotify", "itunes|Apple.iTunes",
             "google drive|Google.GoogleDrive", "dropbox|Dropbox.Dropbox", "libreoffice|TheDocumentFoundation.LibreOffice", "wps office|Kingsoft.WPSOffice", "apache openoffice|Apache.OpenOffice",
             "gimp|GIMP.GIMP.3", "inkscape|Inkscape.Inkscape", "krita|KDE.Krita", "paint.net|dotPDN.PaintDotNet", "irfanview|IrfanSkiljan.IrfanView", "xnviewmp|XnSoft.XnViewMP",
             "faststone image viewer|FastStone.Viewer", "blender|BlenderFoundation.Blender", "canva|Canva.Canva", "capcut|ByteDance.CapCut", "audacity|Audacity.Audacity", "obs studio|OBSProject.OBSStudio",
             "handbrake|HandBrake.HandBrake", "bandicam|BandicamCompany.Bandicam", "sharex|ShareX.ShareX", "lightshot|Skillbrains.Lightshot", "greenshot|Greenshot.Greenshot",
             "ccleaner|Piriform.CCleaner", "revo uninstaller|RevoUninstaller.RevoUninstaller", "malwarebytes|Malwarebytes.Malwarebytes", "crystaldiskinfo|CrystalDewWorld.CrystalDiskInfo",
             "cpu-z|CPUID.CPU-Z", "cpuid cpu-z|CPUID.CPU-Z", "techpowerup gpu-z|TechPowerUp.GPU-Z", "cpuid hwmonitor|CPUID.HWMonitor", "everything|voidtools.Everything",
-            "filezilla|TimKosse.FileZilla.Client", "winscp|WinSCP.WinSCP", "putty|PuTTY.PuTTY", "wireshark|WiresharkFoundation.Wireshark", "oracle vm virtualbox|Oracle.VirtualBox", "oracle virtualbox|Oracle.VirtualBox",
+            "winscp|WinSCP.WinSCP", "putty|PuTTY.PuTTY", "wireshark|WiresharkFoundation.Wireshark", "oracle vm virtualbox|Oracle.VirtualBox", "oracle virtualbox|Oracle.VirtualBox",
             "python 3|Python.Python.3.13", "git|Git.Git", "microsoft visual studio code|Microsoft.VisualStudioCode", "node.js|OpenJS.NodeJS.LTS", "java 8|Oracle.JavaRuntimeEnvironment",
-            "android studio|Google.AndroidStudio", "unity hub|Unity.UnityHub", "arduino ide|ArduinoSA.IDE.stable", "code::blocks|Codeblocks.Codeblocks", "geogebra|GeoGebra.Classic",
+            "android studio|Google.AndroidStudio", "unity hub|Unity.UnityHub", "arduino ide|ArduinoSA.IDE.stable", "geogebra|GeoGebra.Classic",
             "google earth pro|Google.EarthPro", "calibre|calibre.calibre", "steam|Valve.Steam", "epic games launcher|EpicGames.EpicGamesLauncher", "ubisoft connect|Ubisoft.Connect",
-            "ea app|ElectronicArts.EADesktop", "bluestacks|BlueStack.BlueStacks", "ldplayer|XuanZhi.LDPlayer", "dwg trueview|Autodesk.DWGTrueView", "microsoft teams|Microsoft.Teams", "powertoys|Microsoft.PowerToys" };
+            "ea app|ElectronicArts.EADesktop", "bluestacks|BlueStack.BlueStacks", "microsoft teams|Microsoft.Teams", "powertoys|Microsoft.PowerToys" };
 
         // Small parts that arrive with other programs or with Windows itself.
         static readonly string[] Parts = { "microsoft visual c++", "microsoft .net", "microsoft windows desktop runtime", "microsoft asp.net", "windows sdk", "microsoft update health", "microsoft edge",

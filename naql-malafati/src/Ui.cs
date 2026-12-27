@@ -17,13 +17,13 @@ namespace Naql
         static float scale = 1;
         public static int S(int v) { return (int)Math.Round(v * scale); }
 
-        public static int Run(string role, string home, int port)
+        public static int Run(string role, string home, int port, string[] drives)
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) scale = g.DpiX / 96f;
             Application.ThreadException += (s, e) => Log.Add("window: " + e.Exception);
-            Application.Run(role == "old" ? (Form)new OldWindow(home, port) : new NewWindow(home, port));
+            Application.Run(role == "old" ? (Form)new OldWindow(home, port, drives) : new NewWindow(home, port));
             return 0;
         }
 
@@ -220,9 +220,10 @@ namespace Naql
         readonly List<Request> waiting = new List<Request>();
         Request shown; string state = "";
 
-        public OldWindow(string home, int port) : base("الحاسبة القديمة", "منها ننقل الملفات. هذا البرنامج يقرا بس، وما يمسح ولا يغير أي شي هنا.", "new", "هاي مو القديمة؟ اضغط هنا وخليها «الجديدة»")
+        public OldWindow(string home, int port, string[] drives) : base("الحاسبة القديمة", "منها ننقل الملفات. هذا البرنامج يقرا بس، وما يمسح ولا يغير أي شي هنا.", "new", "هاي مو القديمة؟ اضغط هنا وخليها «الجديدة»")
         {
             host = new OldHost(new Identity(home, "old"));
+            if (drives != null) host.Drives = drives;
             host.Approve = Ask;
             host.Start(port);
             FormClosing += (s, e) => { if (host.Connected && e.CloseReason == CloseReason.UserClosing && !Ui.Ask("النقل بعده ما خلص. إذا سديت البرنامج هنا يوگف النقل، ومن تفتحه يكمل من مكانه.\n\nتسده؟")) e.Cancel = true; };

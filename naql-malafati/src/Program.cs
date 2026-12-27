@@ -38,7 +38,7 @@ namespace Naql
             only = new Mutex(true, "Global\\NaqlMalafati-" + role, out first);
             if (!first) { Ui.AlreadyOpen(); return 1; }
             Firewall.Open();
-            try { return Ui.Run(role, home, port); }
+            try { return Ui.Run(role, home, port, o.Has("drives") ? o.Get("drives", "").ToUpperInvariant().Split(',') : null); }
             finally { Firewall.Close(); GC.KeepAlive(only); }
         }
 
@@ -95,6 +95,7 @@ namespace Naql
                         else e.Begin(o.Get("dest", @"C:\FromOld"), o.Has("exec"));
                     }
                     if (p == Phase.Choosing && o.Has("look")) { Look(e); return 0; }
+                    if (p == Phase.Choosing && asked && e.Problem != null) return 3;
                     if (p == Phase.Done && !asked && (o.Has("again") || o.Has("update"))) { asked = true; if (o.Has("again")) e.Retry(); else e.Update(); while (e.Phase == Phase.Done) Thread.Sleep(20); continue; }
                     if (p == Phase.TrialDone) return 0;
                     if (p == Phase.Done) return e.Failed + e.Quarantined + e.Edited == 0 ? 0 : 2;

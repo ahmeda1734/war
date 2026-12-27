@@ -157,6 +157,8 @@ try {
             $grow.WaitForExit()
             $lock.Dispose(); $code = Finish (Start-New "--port $port --again"); Is (Test-Path "$dest\X\مفتوح.docx") "after closing it, trying again brings it (result $code)"
             $final = Sha "$src\يتغير.log"; Is (@(Get-ChildItem "$dest\X\يتغير*" | Where-Object { (Sha $_.FullName) -eq $final }).Count -eq 1) "a file that kept changing is there in its last state ($(@(Get-ChildItem "$dest\X\يتغير*").Name -join ', '))"
+            $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"; Copy-Item $Exe "$work\copy.exe"; & $mp -Scan -ScanType 3 -File "$work\copy.exe" -DisableRemediation | Out-Host; $mpCode = $LASTEXITCODE
+            $own = @(Get-MpThreatDetection | Where-Object { "$($_.Resources)" -match 'copy\.exe|NaqlMalafati' }); Is ($mpCode -eq 0 -and -not $own) "Defender finds nothing in the program itself ($mpCode)"
         }
         'power' {
             # The new PC's disk is torn away in the middle, as in a power cut: what Windows still held in memory is lost.
