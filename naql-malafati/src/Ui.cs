@@ -254,8 +254,16 @@ namespace Naql
         {
             public WaitPage(OldHost h)
             {
-                Put(Ui.Text("ننتظر الحاسبة الجديدة…", 18, true));
-                Put(Ui.Text("١. خلي هذا البرنامج مفتوح هنا.\n٢. افتح نفس البرنامج بالحاسبة الجديدة.\n٣. من تلگى هاي الحاسبة، راح يطلع هنا رقم وتضغط «موافق».", 12.5f, false, null, 14));
+                if (h.Peer == null)
+                {
+                    Put(Ui.Text("ننتظر الحاسبة الجديدة…", 18, true));
+                    Put(Ui.Text("١. خلي هذا البرنامج مفتوح هنا.\n٢. افتح نفس البرنامج بالحاسبة الجديدة.\n٣. من تلگى هاي الحاسبة، راح يطلع هنا رقم وتضغط «موافق».", 12.5f, false, null, 14));
+                }
+                else
+                {
+                    Put(Ui.Text("الجديدة مو متصلة هسه", 18, true));
+                    Put(Ui.Text("شوف شاشة الحاسبة الجديدة:\n• إذا مكتوب بيها «خلص النقل»، تگدر تسد هذا البرنامج.\n• إذا بعدها ما خلصت، خليه مفتوح. يرجعون يتصلون وحدهم ويكمل النقل.", 12.5f, false, null, 14));
+                }
                 string s = Ui.SleepWords(Sys.SleepMinutes(), "هاي الحاسبة");
                 if (s != null) Put(Ui.Text(s, 11, false, Ui.Soft));
                 Put(Ui.Link("افتح إعدادات النوم مال ويندوز", (o, e) => Ui.Open(WinInfo.Build >= 10240 ? "ms-settings:powersleep" : "control.exe")));

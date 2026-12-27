@@ -413,7 +413,7 @@ namespace Naql
             list = Put(new ListView { View = View.Details, CheckBoxes = true, FullRowSelect = true, Dock = DockStyle.Fill, Font = Ui.F(11), RightToLeft = RightToLeft.Yes, RightToLeftLayout = true, HeaderStyle = ColumnHeaderStyle.Nonclickable }, true);
             list.Columns.Add("البرنامج", Ui.S(430)); list.Columns.Add("النسخة القديمة", Ui.S(150)); list.Columns.Add("الحالة", Ui.S(210));
             var a = new ListViewGroup("يتنصب وحده"); var b = new ListViewGroup("تنصبه بنفسك من موقعه أو من ملفه"); list.Groups.Add(a); list.Groups.Add(b);
-            foreach (var x in e.Apps) list.Items.Add(new ListViewItem(new[] { x.Name, x.Version ?? "", "" }) { Group = x.Winget != null ? a : b, Tag = x.Winget });
+            foreach (var x in e.Apps) list.Items.Add(new ListViewItem(new[] { "\u202A" + x.Name + "\u202C", "\u202A" + x.Version + "\u202C", x.Winget != null ? "" : "تنصبه إنت" }) { Group = x.Winget != null ? a : b, Tag = x.Winget, ForeColor = x.Winget != null ? Ui.Ink : Ui.Soft });
             list.ItemCheck += (s, v) => { if (list.Items[v.Index].Tag == null || busy) v.NewValue = busy ? v.CurrentValue : CheckState.Unchecked; };
             note = Put(Ui.Text(" ", 11, false, Ui.Soft));
             go = Ui.Btn("نصّب اللي عليها صح", (s, v) => Install(), true);
