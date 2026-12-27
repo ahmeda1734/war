@@ -125,7 +125,7 @@ namespace Naql
     sealed class ChoosePage : Page
     {
         const int WaitMinutes = 5;
-        readonly Engine e; readonly Manifest m; readonly TreeView tree; readonly Label room, total, count; readonly CheckBox exe; readonly Button start, trial; readonly ListView kinds; readonly LinkLabel where;
+        readonly Engine e; readonly Manifest m; readonly TreeView tree; readonly Label room, total, count; readonly CheckBox exe; readonly Button start, trial; readonly ListView kinds; readonly LinkLabel where; readonly Page side;
         string dest; byte[] state; DateTime startAt = DateTime.Now.AddMinutes(WaitMinutes); bool started, dialog; Point mouse;
 
         public ChoosePage(Engine engine)
@@ -138,7 +138,7 @@ namespace Naql
             tree = new TreeView { Dock = DockStyle.Fill, Font = Ui.F(11), StateImageList = Pictures.Boxes(), ItemHeight = Ui.S(27), RightToLeft = RightToLeft.Yes, RightToLeftLayout = true, ShowLines = false, BorderStyle = BorderStyle.FixedSingle, HideSelection = false, Margin = new Padding(Ui.S(16), 0, 0, 0), ShowNodeToolTips = true };
             two.Controls.Add(tree, 0, 0);
 
-            var side = new Page { Padding = Padding.Empty, Margin = Padding.Empty };
+            side = new Page { Padding = Padding.Empty, Margin = Padding.Empty };
             two.Controls.Add(side, 1, 0);
             total = side.Put(Ui.Text(" ", 14, true, Ui.Main, 4));
             kinds = side.Put(new ListView { View = View.Details, HeaderStyle = ColumnHeaderStyle.None, BorderStyle = BorderStyle.None, Dock = DockStyle.Fill, Font = Ui.F(10.5f), RightToLeft = RightToLeft.Yes, RightToLeftLayout = true, FullRowSelect = true, Margin = new Padding(0, 0, 0, Ui.S(4)) }, true);
@@ -281,6 +281,7 @@ namespace Naql
 
         public override void Tick()
         {
+            side.Unstick();
             if (started && e.Phase == Phase.Choosing && e.Problem != null) { string p = e.Problem; e.Problem = null; started = false; Enabled = true; Touch(); Ui.Say(p.Replace("، واضغط «كمّل»", "").Replace(" واضغط «كمّل»", " وجرب مرة ثانية")); Count(); }
             if (started || state == null) return;
             if (Cursor.Position != mouse) { mouse = Cursor.Position; if (Form.ActiveForm != null) Touch(); }

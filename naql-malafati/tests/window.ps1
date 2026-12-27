@@ -66,7 +66,7 @@ try {
     [void][Win]::SetCursorPos([int]($r.X + 60), [int]($r.Bottom - 20)); [Win]::mouse_event(2, 0, 0, 0, 0); [Win]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 200; [Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 500
     $back = [regex]::Match((Texts $new), '(?m)^([\d,]+) ملف[^\n]*(گيگا|ميگا)\s*$').Value; Is ($back -eq $all) "and back on again: $back"
     Press $new 'جرب فولدر صغير أول'; [void](Wait-Text $new 'التجربة نجحت'); Shot 'new-trial' $new
-    Press $new 'تمام، انقل الباقي'; [void](Wait-Text $new 'دننقل ملفاتك من'); Start-Sleep 7; Shot 'new-copy' $new; Shot 'old-busy' $old
+    Press $new 'تمام، انقل الباقي'; [void](Wait-Text $new 'دننقل ملفاتك من'); Start-Sleep 6; foreach ($i in 1..60) { if ((Percent $new) -gt 6) { break }; Start-Sleep -Milliseconds 500 }; Shot 'new-copy' $new; Shot 'old-busy' $old
     $before = Percent $new; Press $new 'إيقاف مؤقت'; [void](Wait-Text $new 'موگف مؤقتاً'); Start-Sleep 1; $at = Percent $new; Is ($before -gt 5 -and $at -ge $before) "a pause keeps the progress: $before% -> $at%"; Shot 'new-paused' $new; Press $new 'كمّل'; [void](Wait-Text $new 'دننقل ملفاتك من')
     $old.Kill(); $old.WaitForExit(); [void](Wait-Text $new 'مو ظاهرة بالشبكة'); $lost = Percent $new; Is ($lost -ge $at) "a lost line keeps the progress: $at% -> $lost%"; Shot 'new-waiting' $new
     $old = Start-Old; [void](Wait-Text $new 'دننقل ملفاتك من'); Say 'ok    it went on alone after the old PC came back, without asking again'

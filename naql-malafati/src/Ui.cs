@@ -123,7 +123,18 @@ namespace Naql
             RowStyles.Add(fill ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
             RowCount = RowStyles.Count;
             Controls.Add(c, 0, RowCount - 1);
+            if (fill) stretchy = c;
             return c;
+        }
+
+        Control stretchy; Size seen; int tries;
+
+        /// <summary>A stretching row keeps Windows Forms' scroll bar alive after it is no longer needed. Then the page is measured anew.</summary>
+        public void Unstick()
+        {
+            if (Size != seen) { seen = Size; tries = 0; }
+            if (stretchy == null || !VerticalScroll.Visible || stretchy.Height <= Math.Max(1, stretchy.MinimumSize.Height) || ++tries > 3) return;
+            AutoScroll = false; PerformLayout(); AutoScroll = true; PerformLayout();
         }
         public void Rest() { Put(new Panel { Height = 1, Margin = Padding.Empty }, true); }
         public virtual void Tick() { }
@@ -149,7 +160,7 @@ namespace Naql
             low = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, BackColor = Ui.Back, Padding = new Padding(Ui.S(22), Ui.S(4), Ui.S(22), Ui.S(4)) };
             var l = Ui.Link(swap, (s, e) => Restart(otherRole)); l.Dock = DockStyle.None; low.Controls.Add(l);
             Controls.Add(place); Controls.Add(top); Controls.Add(low);
-            timer.Tick += (s, e) => { Pulse(); if (Now != null) Now.Tick(); };
+            timer.Tick += (s, e) => { Pulse(); if (Now != null) { Now.Unstick(); Now.Tick(); } };
             Shown += (s, e) => timer.Start();
         }
 
@@ -163,7 +174,7 @@ namespace Naql
             var was = Now; Now = p;
             place.SuspendLayout(); place.Controls.Add(p); if (was != null) { place.Controls.Remove(was); was.Dispose(); }
             place.ResumeLayout(true);
-            p.Tick();
+            p.Unstick(); p.Tick();
         }
 
         void Restart(string role)
