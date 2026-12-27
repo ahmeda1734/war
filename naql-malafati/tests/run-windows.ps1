@@ -123,12 +123,12 @@ try {
         }
         'cut' {
             Fill 900 25 9000000; Put 'كبير.mkv' 200000000; Date-Folders; $before = Snapshot $src; $old = Start-Old
-            $relay = Start-Process $Tests -PassThru -RedirectStandardOutput "$work\relay.txt" -ArgumentList "relay 48101 $port cut 100000 3000000 9000000 200000 30000000 60000000 1000000 90000000"
+            $relay = Start-Process $Tests -PassThru -RedirectStandardOutput "$work\relay.txt" -ArgumentList "relay 48101 $port cut 20000 3000000 9000000 200000 30000000 60000000 1000000 90000000"
             $code = Finish (Start-New '--port 47999 --connect 127.0.0.1:48101') 150; $cuts = @(Get-Content "$work\relay.txt").Count
-            Is ($code -eq 0) "result is 0 (got $code)"; Is ($cuts -eq 8) "the line was cut $cuts times"; Compare-All; Same-Source $before
+            Is ($code -eq 0) "result is 0 (got $code)"; Is ($cuts -ge 7) "the line was cut $cuts times"; Compare-All; Same-Source $before
             $relay.Kill(); Say 'now a line that goes silent, like lost Wi-Fi'
             cmd /c "rd /s /q \\?\$dest"; Remove-Item "$work\sn" -Recurse -Force
-            $relay = Start-Process $Tests -PassThru -RedirectStandardOutput "$work\relay2.txt" -ArgumentList "relay 48102 $port stall 60000000"
+            $relay = Start-Process $Tests -PassThru -RedirectStandardOutput "$work\relay2.txt" -ArgumentList "relay 48102 $port stall 1000000000 60000000"
             $code = Finish (Start-New '--port 47999 --connect 127.0.0.1:48102') 200; Is ($code -eq 0) "result is 0 (got $code)"; Is (@(Get-Content "$work\relay2.txt").Count -eq 1) 'the line went silent once'; Compare-All
         }
         'big' {

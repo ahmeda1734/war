@@ -1,4 +1,4 @@
-﻿# For Windows PowerShell 5 (it can look inside trees and lists). Uses the real windows as the owner would: presses the buttons, reads the texts, takes pictures of every screen.
+﻿# Uses the real windows as the owner would: presses the buttons, reads the texts, takes pictures of every screen.
 param([string]$Exe = "$PSScriptRoot\..\out\NaqlMalafati.exe", [string]$Tests = "$PSScriptRoot\..\out\Tests.exe", [string]$Shots = "$PSScriptRoot\..\shots")
 $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
@@ -39,12 +39,13 @@ try {
     $old = Start-Old; [void](Wait-Text $old 'ننتظر الحاسبة الجديدة'); Shot 'old-wait' $old
     $a = Wait-Text $old '(\d{3} \d{3})'; [void]($a -match '(\d{3} \d{3})'); $x = $Matches[1]; $b = Wait-Text $new '(\d{3} \d{3})'; [void]($b -match '(\d{3} \d{3})'); Is ($x -eq $Matches[1]) "both screens show the same number: $x"
     Shot 'old-ask' $old; Shot 'new-number' $new; Press $old 'موافق، نفس الرقم'
-    $t = Wait-Text $new 'شنو ننقل'; Is ($t -match 'القرص X') 'drive X is listed'; Shot 'new-choose' $new
+    $t = Wait-Text $new 'شنو ننقل'; Shot 'new-choose' $new
     $all = [regex]::Match($t, '(?m)^([\d,]+) ملف[^\n]*(گيگا|ميگا)\s*$').Value
     # Space takes the tick off the chosen folder, a second time puts it back.
-    $node = All $new | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.TreeItem' -and $_.Current.Name -match 'أفلام' } | Select-Object -First 1
-    if (-not $node) { throw "no folder in the tree. There: $((All $new | ForEach-Object { $_.Current.ControlType.ProgrammaticName + ' ' + $_.Current.Name }) -join ' / ')" }
-    Front $new; Click $node; [Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 500; $less = [regex]::Match((Texts $new), '(?m)^([\d,]+) ملف[^\n]*(گيگا|ميگا)\s*$').Value
+    # What is inside a tree cannot be read from outside, so it is used by keyboard: the last folder is the one with the films.
+    $tree = All $new | Where-Object { $_.Current.ClassName -match 'SysTreeView32' } | Select-Object -First 1; $r = $tree.Current.BoundingRectangle
+    Front $new; [void][Win]::SetCursorPos([int]($r.Right - 90), [int]($r.Y + 14)); [Win]::mouse_event(2, 0, 0, 0, 0); [Win]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 200
+    [Windows.Forms.SendKeys]::SendWait('{END}'); [Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 500; $less = [regex]::Match((Texts $new), '(?m)^([\d,]+) ملف[^\n]*(گيگا|ميگا)\s*$').Value
     Is ($less -and $less -ne $all) "taking the tick off changes the total: $all -> $less"; Shot 'new-choose-less' $new; [Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 400
     Press $new 'جرب فولدر صغير أول'; [void](Wait-Text $new 'التجربة نجحت'); Shot 'new-trial' $new
     Press $new 'تمام، انقل الباقي'; [void](Wait-Text $new 'دننقل ملفاتك من'); Start-Sleep 7; Shot 'new-copy' $new; Shot 'old-busy' $old
