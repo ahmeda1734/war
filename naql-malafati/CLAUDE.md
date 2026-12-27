@@ -12,7 +12,8 @@ Spec: `docs/design.md`.
 - Without a window: `NaqlMalafati.exe --role old|new --headless ...`, see `src/Program.cs`.
 - `[only window]` in the commit message runs only the window test.
 - Delivery: take the exe out of the build log of a run where everything passed (never one built elsewhere), `tools/crop_shots.py` for the
-  pictures, `python3 tools/pack.py EXE OUTDIR` for `Taleemat.html` and the ZIP, then a GitHub release `naql-malafati-N` from this branch.
+  pictures, `python3 tools/pack.py EXE OUTDIR` for `Taleemat.html` and the ZIP, then commit it as `download/NaqlMalafati.zip` with `[skip ci]`
+  (the README links to it; cloud sessions may not create GitHub releases).
 - `python3 tools/make_icon.py` draws the icon.
 
 ## Never break these
