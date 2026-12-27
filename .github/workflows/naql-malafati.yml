@@ -1,5 +1,4 @@
-# Builds and tests the file-transfer program in naql-malafati/ on real Windows.
-# Runs only for this branch; it does not touch the games.
+# Builds "naql-malafati" and tries it on real Windows. Touches nothing else in this repository.
 name: naql-malafati
 on:
   push:
@@ -7,29 +6,45 @@ on:
     paths: ['naql-malafati/**', '.github/workflows/naql-malafati.yml']
 permissions:
   contents: read
+concurrency:
+  group: naql-malafati
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: naql-malafati
+    shell: pwsh
 jobs:
-  probe:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          dotnet build src -c Release --nologo -v q -o out
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet build tests -c Release --nologo -v q -o out
+          if ($LASTEXITCODE) { exit 1 }
+          Get-FileHash out/NaqlMalafati.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: program, path: naql-malafati/out }
+  test:
+    needs: build
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, windows-2022]
+        os: [windows-2025]
+        part: [units, basic, kill, cut, big, bad, power, trial, look]
+        include:
+          - { os: windows-2022, part: units }
+          - { os: windows-2022, part: basic }
+          - { os: windows-2022, part: kill }
+    name: ${{ matrix.part }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - name: facts
-        shell: pwsh
-        run: |
-          $k = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-          "OS: $($k.ProductName) build $($k.CurrentBuild) $($k.DisplayVersion)"
-          "NET: $((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full').Release)"
-          "Interactive: $([Environment]::UserInteractive) session $((Get-Process -Id $PID).SessionId) user $env:USERNAME"
-          "Admin: $(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators'))"
-          "Dotnet: $(dotnet --version)"
-          "Winget: $((Get-Command winget -ErrorAction SilentlyContinue).Source)"
-          Get-PSDrive -PSProvider FileSystem | ForEach-Object { "Drive $($_.Name): free $([math]::Round($_.Free/1GB,1)) GB" }
-          try { $s = Get-MpComputerStatus; "Defender: AM=$($s.AMServiceEnabled) RTP=$($s.RealTimeProtectionEnabled) sig=$($s.AntivirusSignatureLastUpdated)" } catch { "Defender status error: $_" }
-          "MpCmdRun: $(Test-Path "$env:ProgramFiles\Windows Defender\MpCmdRun.exe")"
-          "LongPaths: $((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem').LongPathsEnabled)"
-          Add-Type -AssemblyName System.Windows.Forms
-          "Screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
-          "Explorer running: $([bool](Get-Process explorer -ErrorAction SilentlyContinue))"
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: program, path: naql-malafati/out }
+      - if: matrix.part == 'units'
+        run: ./out/Tests.exe
+      - if: matrix.part != 'units'
+        run: ./tests/run-windows.ps1 -Part ${{ matrix.part }}
