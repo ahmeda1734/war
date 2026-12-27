@@ -136,7 +136,7 @@ namespace Naql
             if (stretchy == null || !VerticalScroll.Visible || stretchy.Height <= Math.Max(1, stretchy.MinimumSize.Height) || ++tries > 3) return;
             AutoScroll = false; PerformLayout(); AutoScroll = true; PerformLayout();
         }
-        public void Rest() { Put(new Panel { Height = 1, Margin = Padding.Empty }, true); }
+        public void Rest() { Put(new Panel { Height = 1, Dock = DockStyle.Fill, Margin = Padding.Empty }, true); }
         public virtual void Tick() { }
     }
 
