@@ -180,7 +180,6 @@ try {
             Fill 300 6 3000000; Put 'Users\علي\Downloads\setup.exe' 5000; Date-Folders; $old = Start-Old
             $code = Finish (Start-New "--port $port --trial --exec"); $n = @([IO.Directory]::EnumerateFiles("$dest\X", '*', 'AllDirectories')).Count
             Is ($code -eq 0 -and $n -gt 1 -and $n -lt 60) "the trial copied one small folder ($n files): $((Select-String -Path "$work\new.log" -Pattern 'trial (.*)').Matches[0].Groups[1].Value)"; $n = Whole 'after the trial'
-            # The old PC sits behind its own firewall: it cannot be reached, so it has to call the new one.
             $code = Finish (Start-New "--port $port --exec"); Is ($code -eq 0) "then everything, programs too (got $code)"; Compare-All
         }
         'look' {

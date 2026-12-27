@@ -87,7 +87,8 @@ namespace Naql
         const int Rows = 300;
 
         static string H(string s) { return WebUtility.HtmlEncode(s ?? ""); }
-        static string Path(string s) { return "<td class=p dir=ltr>" + H(s) + "</td>"; }
+        /// <summary>Each folder name keeps its own direction, so that two Arabic names do not swap places.</summary>
+        static string Path(string s) { return "<td class=p dir=ltr><bdi>" + H(s).Replace("\\", "</bdi>\\<bdi>") + "</bdi></td>"; }
 
         public static string Write(Engine e)
         {
@@ -112,7 +113,7 @@ namespace Naql
              .Append("th{background:#eef1f5}.p{text-align:left;font-family:Consolas,'Segoe UI',monospace;font-size:14px;word-break:break-all}.ok,.no{padding:12px 16px;font-size:18px;font-weight:600}")
              .Append(".ok{background:#dff3e4;color:#14532d}.no{background:#fdecc8;color:#6b3d00}.s{color:#5a6675}</style>");
             h.Append("<h1>تقرير النقل</h1><p class=s>").Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm")).Append(" — من «").Append(H(e.PeerName)).Append("» إلى «")
-             .Append(H(Environment.MachineName)).Append("»، بالمكان <bdi dir=ltr>").Append(H(e.Job.Dest)).Append("</bdi></p>");
+             .Append(H(Environment.MachineName)).Append("»، بالمكان <bdi dir=ltr>").Append(H(Fmt.Shown(e.Job.Dest))).Append("</bdi></p>");
             h.Append(bad == 0 ? "<p class=ok>كل الملفات اللي اخترتها انتقلت، وكل ملف انفحص بالبصمة وطلع مطابق للأصل.</p>"
                 : "<p class=no>انتقل " + Fmt.Files(left[St.Done].Count) + "، و" + Fmt.Files(bad) + " ما انتقل. القائمة والأسباب جوّه.</p>");
 

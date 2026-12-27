@@ -12,6 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Tests.cs" />
+    <EmbeddedResource Include="NaqlTest.ttf" LogicalName="font" />
     <Compile Include="../src/*.cs" Exclude="../src/Program.cs;../src/Ui*.cs" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />

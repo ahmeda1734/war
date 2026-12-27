@@ -165,7 +165,8 @@ namespace Naql
         {
             string e = Kinds.Ext(name);
             if (Always.Contains(e)) return size > 0;
-            if (e == "msg") return size >= 10 * 1024;   // Outlook mail; programs keep tiny text files with this ending
+            // Outlook mail; programs keep tiny text files and uninstaller texts with this ending.
+            if (e == "msg") return size >= 10 * 1024 && !name.StartsWith("unins", StringComparison.OrdinalIgnoreCase);
             if (From100K.Contains(e)) return size >= 100 * 1024;
             if (From1M.Contains(e)) return size >= 1 << 20;
             return Is(name, "Bookmarks") && folder.IndexOf(@"\User Data\", StringComparison.OrdinalIgnoreCase) >= 0

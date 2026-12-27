@@ -79,7 +79,7 @@ namespace Naql
         public volatile Phase Phase = Phase.Searching;
         public volatile string Number, PeerName, Current, Problem;
         public volatile PeerInfo Peer; public volatile Manifest M; public volatile Job Job;
-        public long FoundFiles, FoundBytes, TotalFiles, TotalBytes, DoneFiles, DoneBytes, FlyBytes, RecheckBytes;
+        public long FoundFiles, FoundBytes, TotalFiles, TotalBytes, DoneFiles, DoneBytes, FlyBytes, KeptBytes, RecheckBytes;
         public int Failed, Renamed, Quarantined, Edited;
         /// <summary>Copied by an earlier, finished run and since then moved or deleted here by the owner.</summary>
         public int Moved;
@@ -495,8 +495,39 @@ namespace Naql
                 if (f.State == St.Done) { df++; db += f.Size; }
                 if (f.State == St.Done || f.State == St.Pending) { tf++; tb += f.Size; }
             }
-            TotalFiles = tf; TotalBytes = tb; DoneFiles = df; DoneBytes = db; FlyBytes = 0;
+            TotalFiles = tf; TotalBytes = tb; DoneFiles = df; DoneBytes = db; FlyBytes = 0; CountKept();
             foreach (var f in M.Files) if (f.State == St.Done && f.Alt != null) Renamed++;
+        }
+
+        readonly Dictionary<int, long> kept = new Dictionary<int, long>();
+
+        /// <summary>What is safe on the disk of an unfinished big file. It counts as progress, so that a pause does not look like a loss.</summary>
+        void Keep(int index, long bytes)
+        {
+            lock (kept)
+            {
+                long had; kept.TryGetValue(index, out had);
+                if (bytes > 0) kept[index] = bytes; else kept.Remove(index);
+                Interlocked.Add(ref KeptBytes, bytes - had);
+            }
+        }
+
+        void CountKept()
+        {
+            lock (kept) { kept.Clear(); KeptBytes = 0; }
+            if (!Directory.Exists(Job.Tmp)) return;
+            foreach (string map in Directory.GetFiles(Job.Tmp, "*.map"))
+                try
+                {
+                    int i;
+                    if (!int.TryParse(Path.GetFileNameWithoutExtension(map), out i) || i < 0 || i >= M.Files.Count || M.Files[i].State != St.Pending) continue;
+                    byte[] b = File.ReadAllBytes(map);
+                    if (b.Length < 16) continue;
+                    var f = M.Files[i]; var r = new R(b);
+                    if (r.L() == f.Size && r.L() == f.M && File.Exists(Part(f, ".part"))) Keep(i, Math.Min(f.Size, (b.Length - 16) / 32 * (long)Pool.Block));
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
         }
 
         void Reset(Func<FileRec, bool> which)
@@ -694,7 +725,7 @@ namespace Naql
             if (e != 0) { x.H.Dispose(); throw new DestException(e); }
             if (start == 0) Fs.DropOwn(Part(f, ".map")); else Log.Add("new: continuing " + f.Source + " from block " + start);
             x.Got = (long)start * Pool.Block;
-            Interlocked.Add(ref FlyBytes, x.Got);
+            Interlocked.Add(ref FlyBytes, x.Got); Keep(f.Index, 0);
             return x;
         }
 
@@ -737,13 +768,16 @@ namespace Naql
 
         void KeepPart(Incoming x)
         {
-            Interlocked.Add(ref FlyBytes, -x.Got);
             if (x.Buf != null) Pool.Put(x.Buf);
-            if (x.H == null) return;
-            try { if (x.Size >= KeepFrom && x.Sums.Count > x.Saved) SaveMap(x); }
+            try { if (x.H != null && x.Size >= KeepFrom && x.Sums.Count > x.Saved) SaveMap(x); }
             catch (DestException) { }
             catch (IOException) { }
-            x.H.Dispose();
+            finally
+            {
+                if (x.H != null) x.H.Dispose();
+                if (x.Size >= KeepFrom) Keep(x.F.Index, (long)x.Saved * Pool.Block);
+                Interlocked.Add(ref FlyBytes, -x.Got);
+            }
         }
 
         void Forget(Incoming x)

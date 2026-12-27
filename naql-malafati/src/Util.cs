@@ -70,6 +70,22 @@ namespace Naql
         }
 
         static string Two(string a, string b) { return b == null ? a : a + " و" + b; }
+
+        /// <summary>A path for the screen. Without the hidden marks, two Arabic folder names next to each other would swap places.</summary>
+        public static string Shown(string path)
+        {
+            var p = path.Split('\\');
+            for (int i = 0; i < p.Length; i++) if (StartsArabic(p[i])) p[i] = "\u202B" + p[i] + "\u202C";
+            return string.Join("\\\u200E", p);
+        }
+
+        static bool StartsArabic(string s)
+        {
+            foreach (char c in s)
+                if (c >= 0x590 && c <= 0x8FF || c >= 0xFB1D && c <= 0xFEFC) return true;
+                else if (char.IsLetter(c)) return false;
+            return false;
+        }
     }
 
     static class Hash

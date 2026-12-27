@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Management;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
@@ -301,25 +302,104 @@ namespace Naql
 
     static class FontSetup
     {
-        /// <summary>Gives the copied fonts to Windows' own font installer. Returns how many it took.</summary>
-        public static int Install(Manifest m, string dest)
+        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern int AddFontResourceExW(string file, uint flags, IntPtr zero);
+        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern bool RemoveFontResourceExW(string file, uint flags, IntPtr zero);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SendNotifyMessageW(IntPtr window, uint msg, IntPtr w, IntPtr l);
+        const uint OnlyMe = 0x10, FontChange = 0x1D;
+
+        public sealed class Result
         {
-            int n = 0;
+            public int Added, Had;
+            public readonly List<string> Refused = new List<string>();
+
+            static string N(int n) { return Fmt.Plural(n, "خط واحد", "خطين", "خطوط", "خط"); }
+
+            public string Words()
+            {
+                var t = new List<string>();
+                if (Added > 0) t.Add("انضاف " + N(Added) + " لويندوز.");
+                if (Had > 0) t.Add(N(Had) + " موجود أصلاً بهاي الحاسبة.");
+                if (Refused.Count > 0)
+                {
+                    t.Add("ويندوز رفض " + N(Refused.Count) + ":");
+                    for (int i = 0; i < Refused.Count && i < 10; i++) t.Add("• " + Refused[i]);
+                    if (Refused.Count > 10) t.Add("و" + N(Refused.Count - 10) + " غيرهن.");
+                }
+                return string.Join("\n", t.ToArray());
+            }
+        }
+
+        /// <summary>Puts the copied fonts into Windows the way an installer does. Never replaces one; a file that Windows does not accept is named.</summary>
+        public static Result Install(Manifest m, string dest)
+        {
+            var r = new Result();
+            string fonts = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
+            foreach (var f in m.Files)
+            {
+                if ((f.Flags & Scanner.FFont) == 0 || f.State != St.Done) continue;
+                string from = dest + "\\" + f.Rel, why = null;
+                try
+                {
+                    if (AddFontResourceExW(from, OnlyMe, IntPtr.Zero) == 0) why = "الملف خربان أو نوعه ما يعرفه ويندوز.";
+                    else
+                    {
+                        RemoveFontResourceExW(from, OnlyMe, IntPtr.Zero);
+                        byte[] b = File.ReadAllBytes(from);
+                        string name = NameOf(b) ?? Path.GetFileNameWithoutExtension(f.Name);
+                        using (var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts", true))
+                        {
+                            if (key.GetValue(name + " (TrueType)") != null || key.GetValue(name + " (OpenType)") != null) { r.Had++; continue; }
+                            string to = fonts + "\\" + f.Name;
+                            for (int i = 2; File.Exists(to); i++) to = fonts + "\\" + Path.GetFileNameWithoutExtension(f.Name) + " " + i + Path.GetExtension(f.Name);
+                            File.Copy(from, to);
+                            key.SetValue(name + (b[0] == 'O' ? " (OpenType)" : " (TrueType)"), Path.GetFileName(to));
+                            AddFontResourceExW(to, 0, IntPtr.Zero);
+                        }
+                        r.Added++;
+                    }
+                }
+                catch (Exception e) { why = e.Message; }
+                if (why != null) { r.Refused.Add(f.Name + " – " + why); Log.Add("fonts: " + f.Name + " refused: " + why); }
+            }
+            SendNotifyMessageW((IntPtr)0xFFFF, FontChange, IntPtr.Zero, IntPtr.Zero);   // tells open programs
+            Log.Add("fonts: " + r.Added + " added, " + r.Had + " were there, " + r.Refused.Count + " refused");
+            return r;
+        }
+
+        /// <summary>The full name written inside a font file, null when there is none. A collection gives all its names.</summary>
+        public static string NameOf(byte[] b)
+        {
             try
             {
-                string fonts = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
-                dynamic folder = ((dynamic)Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"))).NameSpace(0x14);
-                foreach (var f in m.Files)
-                {
-                    if ((f.Flags & Scanner.FFont) == 0 || f.State != St.Done) continue;
-                    if (!File.Exists(fonts + "\\" + f.Name)) folder.CopyHere(dest + "\\" + f.Rel, 0x614);
-                    if (File.Exists(fonts + "\\" + f.Name)) n++;
-                }
+                if (I32(b, 0) != 0x74746366) return One(b, 0);   // "ttcf"
+                var all = new List<string>();
+                for (int i = 0, n = Math.Min(I32(b, 8), 64); i < n; i++) { string s = One(b, I32(b, 12 + 4 * i)); if (s != null && !all.Contains(s)) all.Add(s); }
+                return all.Count == 0 ? null : string.Join(" & ", all.ToArray());
             }
-            catch (Exception e) { Log.Add("fonts: " + e.Message); }
-            Log.Add("fonts: " + n + " installed");
-            return n;
+            catch (IndexOutOfRangeException) { return null; }
+            catch (ArgumentException) { return null; }
         }
+
+        static string One(byte[] b, int at)
+        {
+            for (int i = 0, tables = U16(b, at + 4); i < tables; i++)
+            {
+                int t = at + 12 + 16 * i;
+                if (I32(b, t) != 0x6E616D65) continue;   // "name"
+                int table = I32(b, t + 8), text = table + U16(b, table + 4), best = 0; string name = null;
+                for (int k = 0, count = U16(b, table + 2); k < count; k++)
+                {
+                    int e = table + 6 + 12 * k, system = U16(b, e), rank = system == 3 ? (U16(b, e + 4) == 0x409 ? 3 : 2) : system == 1 ? 1 : 0;
+                    if (U16(b, e + 6) != 4 || rank <= best) continue;
+                    best = rank; name = (system == 3 ? Encoding.BigEndianUnicode : Encoding.ASCII).GetString(b, text + U16(b, e + 10), U16(b, e + 8)).Trim();
+                }
+                return string.IsNullOrEmpty(name) ? null : name;
+            }
+            return null;
+        }
+
+        static int U16(byte[] b, int i) { return b[i] << 8 | b[i + 1]; }
+        static int I32(byte[] b, int i) { return U16(b, i) << 16 | U16(b, i + 2); }
     }
 
     /// <summary>Lets this program through Windows' firewall while it runs, for the home network only.</summary>

@@ -34,7 +34,7 @@ namespace Naql
             Sys.StayAwake(p != Phase.Done);   // after the end this PC may sleep again
             bool working = p == Phase.Copying || p == Phase.Waiting || p == Phase.Paused || p == Phase.Checking || p == Phase.Antivirus || p == Phase.Rechecking;
             if (working && Now is WorkPage) { shown = p; return; }
-            shown = p;
+            shown = p; MaySwap(p == Phase.Searching || p == Phase.Refused || p == Phase.Broken);
             if (working) Go(new WorkPage(e));
             else if (p == Phase.Searching) Go(new SearchPage(e));
             else if (p == Phase.Pairing) Go(new NumberPage(e));
@@ -236,7 +236,7 @@ namespace Naql
             kinds.EndUpdate();
             exe.Text = "انقل ملفات التشغيل هم (exe, msi, bat)" + (pn > 0 ? "\n" + Fmt.Files(pn) + "، " + Fmt.Size(pb) : "");
             long free = Fs.Free(dest); bool fits = free < 0 || free > bytes - done + (200 << 20);
-            where.Text = "المكان: \u202A" + dest + "\u202C   (غيّره)"; where.LinkArea = new LinkArea(where.Text.IndexOf('('), where.Text.Length - where.Text.IndexOf('('));
+            where.Text = "المكان: \u202A" + Fmt.Shown(dest) + "\u202C   (غيّره)"; where.LinkArea = new LinkArea(where.Text.IndexOf('('), where.Text.Length - where.Text.IndexOf('('));
             room.Text = free < 0 ? "ما گدرت أعرف المساحة الفارغة بهذا المكان." : fits ? "المساحة الفارغة بيه: " + Fmt.Size(free) + " (تكفي)" : "المساحة الفارغة بيه " + Fmt.Size(free) + " وما تكفي. غيّر المكان أو شيل فولدرات.";
             room.ForeColor = fits ? Ui.Soft : Ui.Warn;
             start.Enabled = fits && files > 0; trial.Enabled = fits && files > 0 && (e.Job == null || e.Job.Stage != "trial");
@@ -332,7 +332,7 @@ namespace Naql
         public override void Tick()
         {
             var p = e.Phase;
-            long tb = Interlocked.Read(ref e.TotalBytes), db = Interlocked.Read(ref e.DoneBytes) + Math.Max(0, Interlocked.Read(ref e.FlyBytes)), tf = e.TotalFiles, df = e.DoneFiles;
+            long tb = Interlocked.Read(ref e.TotalBytes), db = Interlocked.Read(ref e.DoneBytes) + Interlocked.Read(ref e.KeptBytes) + Math.Max(0, Interlocked.Read(ref e.FlyBytes)), tf = e.TotalFiles, df = e.DoneFiles;
             bool copying = p == Phase.Copying || p == Phase.Waiting || p == Phase.Paused, whole = df >= tf;
             if (p != was) { was = p; past.Clear(); }
             Set(head, p == Phase.Paused ? "موگف مؤقتاً" : p == Phase.Waiting ? (whole ? "نرجع نتصل بالحاسبة القديمة…" : "ننتظر الحاسبة القديمة…") : p == Phase.Checking ? "نفحص النتيجة" : p == Phase.Antivirus ? "Windows Defender ديفحص الملفات المنقولة" : p == Phase.Rechecking ? "نقرا كل ملف من جديد ونقارنه بالأصل" : "دننقل ملفاتك من «" + e.PeerName + "»");
@@ -391,7 +391,7 @@ namespace Naql
             var more = Ui.Row(Ui.Btn("برامج القديمة", (s, a) => apps()));
             string marks = e.Job.Dest + "\\" + Bookmarks.Folder; int fonts = FontCount(e);
             if (Directory.Exists(marks)) more.Controls.Add(Ui.Btn("مفضلة المتصفح", (s, a) => { Ui.Say("راح ينفتح فولدر المفضلة.\n\nبكروم أو إيدج: افتح المتصفح، اضغط Ctrl+Shift+O، ومن النقاط الثلاث اختار «استيراد» (Import)، واختار الملف.\nبفايرفوكس: Ctrl+Shift+O، ثم «استيراد ونسخ احتياطي» ثم «استعادة»."); Ui.Open(marks); }));
-            if (fonts > 0) more.Controls.Add(Ui.Btn("نصّب الخطوط (" + Fmt.N(fonts) + ")", (s, a) => { ((Button)s).Enabled = false; int n = FontSetup.Install(e.M, e.Job.Dest); Ui.Say(n == fonts ? "انضافت الخطوط لويندوز." : "انضاف " + Fmt.N(n) + " من " + Fmt.N(fonts) + ". الباقي ويندوز 11 رفضها."); }));
+            if (fonts > 0) more.Controls.Add(Ui.Btn("نصّب الخطوط (" + Fmt.N(fonts) + ")", (s, a) => { ((Button)s).Enabled = false; Ui.Say(FontSetup.Install(e.M, e.Job.Dest).Words()); }));
             Put(more);
             Put(Ui.Text("هسه شتسوي:", 12.5f, true, null, 2));
             Put(Ui.Text("١. افتح ملفاتك وشوف كم صورة وفيديو وملف PDF من أماكن مختلفة.\n٢. سد البرنامج بالحاسبة القديمة. وإذا حولت لواير بين الحاسبتين، شيله.\n٣. لا تمسح القديمة هسه. خليها شهر على الأقل، لحد ما تتأكد ما ناقصك شي.", 11.5f)); Rest();

@@ -36,7 +36,7 @@ namespace Naql
         /// <summary>For paths and English names: reads from left to right and shortens long paths in the middle.</summary>
         public static Label PathText(string s, float size = 10)
         {
-            return new Label { Text = s, Font = F(size), ForeColor = Soft, AutoSize = false, Height = S(24), Dock = DockStyle.Fill, RightToLeft = RightToLeft.No, TextAlign = ContentAlignment.MiddleRight, AutoEllipsis = false, UseMnemonic = false, Margin = new Padding(0, 0, 0, S(6)) };
+            return new Label { Text = Fmt.Shown(s), Font = F(size), ForeColor = Soft, AutoSize = false, Height = S(24), Dock = DockStyle.Fill, RightToLeft = RightToLeft.No, TextAlign = ContentAlignment.MiddleRight, AutoEllipsis = false, UseMnemonic = false, Margin = new Padding(0, 0, 0, S(6)) };
         }
 
         public static void SetPath(Label l, string path)
@@ -51,7 +51,7 @@ namespace Naql
                     int keep = (t.Length - 4) / 2;
                     t = path.Substring(0, Math.Min(keep, 40)) + "…" + path.Substring(path.Length - (t.Length - 2 - Math.Min(keep, 40)));
                 }
-            l.Text = t;
+            l.Text = Fmt.Shown(t);
         }
 
         public static Button Btn(string s, EventHandler click, bool main = false)
@@ -135,6 +135,7 @@ namespace Naql
         readonly Panel place = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
         readonly Timer timer = new Timer { Interval = 200 };
         protected Page Now;
+        readonly Control low;
 
         protected Shell(string head, string sub, string otherRole, string swap)
         {
@@ -145,7 +146,7 @@ namespace Naql
             Icon = Pictures.AppIcon();
             var top = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, BackColor = Ui.Main, Padding = new Padding(Ui.S(28), Ui.S(12), Ui.S(28), Ui.S(12)), ColumnCount = 1 };
             top.Controls.Add(Ui.Text(head, 16, true, Color.White, 0)); top.Controls.Add(Ui.Text(sub, 10.5f, false, Color.FromArgb(205, 224, 236), 0));
-            var low = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, BackColor = Ui.Back, Padding = new Padding(Ui.S(22), Ui.S(4), Ui.S(22), Ui.S(4)) };
+            low = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, BackColor = Ui.Back, Padding = new Padding(Ui.S(22), Ui.S(4), Ui.S(22), Ui.S(4)) };
             var l = Ui.Link(swap, (s, e) => Restart(otherRole)); l.Dock = DockStyle.None; low.Controls.Add(l);
             Controls.Add(place); Controls.Add(top); Controls.Add(low);
             timer.Tick += (s, e) => { Pulse(); if (Now != null) Now.Tick(); };
@@ -153,6 +154,9 @@ namespace Naql
         }
 
         protected abstract void Pulse();
+
+        /// <summary>The line for changing sides is only of use before the two PCs have met.</summary>
+        protected void MaySwap(bool on) { if (low.Visible != on) low.Visible = on; }
 
         protected void Go(Page p)
         {
@@ -244,7 +248,7 @@ namespace Naql
             Request r; lock (waiting) r = waiting.Count > 0 ? waiting[waiting.Count - 1] : null;
             string want = r != null ? "ask" + r.Number : host.Connected ? "on" : "wait";
             if (want == state) return;
-            state = want; shown = r;
+            state = want; shown = r; MaySwap(want == "wait" && host.Peer == null);
             if (r != null) { Go(new AskPage(r.Name, r.Number, yes => shown.Answer = yes)); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); }
             else if (host.Connected) Go(new BusyPage(host));
             else Go(new WaitPage(host));

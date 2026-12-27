@@ -2,7 +2,7 @@
 param([string]$Exe = "$PSScriptRoot\..\out\NaqlMalafati.exe", [string]$Tests = "$PSScriptRoot\..\out\Tests.exe", [string]$Shots = "$PSScriptRoot\..\shots")
 $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
-Add-Type 'using System; using System.Runtime.InteropServices; public static class Win { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, int e); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e); }'
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Win { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, int e); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e); }'
 $Ui = [Windows.Automation.AutomationElement]; $Inside = [Windows.Automation.TreeScope]::Descendants; $script:bad = 0; $script:n = 0
 [void](mkdir $Shots -Force)
 function Say($t) { Write-Host ("{0:HH:mm:ss} {1}" -f (Get-Date), $t) }
@@ -11,7 +11,12 @@ function Top($p) { foreach ($i in 1..100) { $p.Refresh(); if ($p.HasExited) { th
 function All($p) { (Top $p).FindAll($Inside, [Windows.Automation.Condition]::TrueCondition) }
 function Texts($p) { (All $p | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join "`n" }
 function Wait-Text($p, $re, $sec = 40) { $end = (Get-Date).AddSeconds($sec); do { $t = Texts $p; if ($t -match $re) { return $t }; Start-Sleep -Milliseconds 150 } while ((Get-Date) -lt $end); Shot 'missing' $p; throw "never saw '$re'. On screen:`n$t" }
-function Front($p) { [Win]::keybd_event(0x12, 0, 0, 0); [void][Win]::ShowWindow($p.MainWindowHandle, 9); [void][Win]::SetForegroundWindow($p.MainWindowHandle); [Win]::keybd_event(0x12, 0, 2, 0); Start-Sleep -Milliseconds 350 }
+# On top of everything for a moment: works even when Windows does not let us give the focus away.
+function Front($p) {
+    [Win]::keybd_event(0x12, 0, 0, 0); [void][Win]::ShowWindow($p.MainWindowHandle, 9); [void][Win]::SetForegroundWindow($p.MainWindowHandle); [Win]::keybd_event(0x12, 0, 2, 0)
+    foreach ($z in -1, -2) { [void][Win]::SetWindowPos($p.MainWindowHandle, [IntPtr]$z, 0, 0, 0, 0, 3) }; Start-Sleep -Milliseconds 350
+}
+function Percent($p) { [double][regex]::Match((Texts $p), 'خلص \W*([\d.]+)%').Groups[1].Value }
 function Shot($name, $p) {
     [void](Top $p); Front $p; $r = (Top $p).Current.BoundingRectangle; $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds
     $x = [Math]::Max(0, [int]$r.X); $y = [Math]::Max(0, [int]$r.Y); $w = [Math]::Min([int]$r.Width, $s.Width - $x); $h = [Math]::Min([int]$r.Height, $s.Height - $y)
@@ -60,8 +65,8 @@ try {
     $back = [regex]::Match((Texts $new), '(?m)^([\d,]+) ملف[^\n]*(گيگا|ميگا)\s*$').Value; Is ($back -eq $all) "and back on again: $back"
     Press $new 'جرب فولدر صغير أول'; [void](Wait-Text $new 'التجربة نجحت'); Shot 'new-trial' $new
     Press $new 'تمام، انقل الباقي'; [void](Wait-Text $new 'دننقل ملفاتك من'); Start-Sleep 7; Shot 'new-copy' $new; Shot 'old-busy' $old
-    Press $new 'إيقاف مؤقت'; [void](Wait-Text $new 'موگف مؤقتاً'); Shot 'new-paused' $new; Press $new 'كمّل'; [void](Wait-Text $new 'دننقل ملفاتك من')
-    $old.Kill(); $old.WaitForExit(); [void](Wait-Text $new 'مو ظاهرة بالشبكة'); Shot 'new-waiting' $new
+    $before = Percent $new; Press $new 'إيقاف مؤقت'; [void](Wait-Text $new 'موگف مؤقتاً'); Start-Sleep 1; $at = Percent $new; Is ($before -gt 5 -and $at -ge $before) "a pause keeps the progress: $before% -> $at%"; Shot 'new-paused' $new; Press $new 'كمّل'; [void](Wait-Text $new 'دننقل ملفاتك من')
+    $old.Kill(); $old.WaitForExit(); [void](Wait-Text $new 'مو ظاهرة بالشبكة'); $lost = Percent $new; Is ($lost -ge $at) "a lost line keeps the progress: $at% -> $lost%"; Shot 'new-waiting' $new
     $old = Start-Old; [void](Wait-Text $new 'دننقل ملفاتك من'); Say 'ok    it went on alone after the old PC came back, without asking again'
     [void](Wait-Text $new 'خلص النقل' 240); Start-Sleep -Milliseconds 300; Shot 'new-done' $new; $t = Texts $new; Is ($t -match 'وصلت، وكل ملف انفحص') 'the end screen says everything came'
     [void](Wait-Text $old 'مو متصلة هسه'); Shot 'old-after' $old
@@ -69,7 +74,8 @@ try {
 catch { $script:bad++; Say "FAIL  $_`n$($_.ScriptStackTrace)" }
 try {
     if ($new -and -not $new.HasExited) { Press $new 'برامج القديمة'; [void](Wait-Text $new 'نصّب اللي عليها صح'); Shot 'new-programs' $new; Press $new 'رجوع'; [void](Wait-Text $new 'خلص النقل')
-        Press $new 'نصّب الخطوط (2)'; $t = Box $new; Is ($t -match '1 من 2') "fonts: $t"; Is (Test-Path "$env:windir\Fonts\NaqlTest.ttf") 'the good font is in Windows now'
+        Press $new 'نصّب الخطوط (2)'; $t = Box $new; Is ($t -match 'انضاف خط واحد' -and $t -match 'Broken Test.ttf') "fonts: $($t -replace '\s+', ' ')"
+        $f = powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; ([Drawing.Text.InstalledFontCollection]::new().Families | Where-Object { `$_.Name -eq 'Naql Test' }).Name"; Is ($f -eq 'Naql Test') 'programs see the new font'
     }
     $r = Get-ChildItem 'C:\FromOld\_تقرير النقل\*.html' | Select-Object -Last 1; Copy-Item $r $Shots\report.html
     $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"; Start-Process $edge -Wait -ArgumentList '--headless', '--disable-gpu', "--screenshot=$Shots\report.png", '--window-size=1000,1500', "file:///$($Shots -replace '\\','/')/report.html"

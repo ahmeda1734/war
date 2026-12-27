@@ -32,7 +32,7 @@ namespace Naql
             if (a.Length > 0 && a[0] == "install") { int r = Winget.Install(a[1], null); Console.WriteLine(r); return Winget.IsThere(r) ? 0 : 1; }
             string dir = Path.Combine(Path.GetTempPath(), "naql-tests-" + System.Diagnostics.Process.GetCurrentProcess().Id);
             Directory.CreateDirectory(dir);
-            foreach (var t in new Action<string>[] { Bytes, Lines, Wording, Sorting, FolderRules, Lists, Links, Handshakes, CallBack, Marks, Files, Apps })
+            foreach (var t in new Action<string>[] { Bytes, Lines, Wording, Paths, Sorting, FolderRules, Lists, Links, Handshakes, CallBack, Marks, Files, Apps })
                 try { t(dir); } catch (Exception e) { bad++; Console.WriteLine("FAIL " + t.Method.Name + ": " + e); }
             Console.WriteLine(good + " passed, " + bad + " failed");
             return bad == 0 ? 0 : 1;
@@ -77,12 +77,21 @@ namespace Naql
             foreach (int c in new[] { 5, 32, 23, 100005, 100123, Code.Changed, 99999 }) Is(Words.Error(c).Length > 10, "words for " + c);
         }
 
+        static void Paths(string dir)
+        {
+            Eq(Fmt.Shown(@"C:\Users\Ali"), "C:\\\u200EUsers\\\u200EAli", "plain"); Eq(Fmt.Shown(@"D:\صور\2019 رحلة\a صورة.jpg"), "D:\\\u200E\u202Bصور\u202C\\\u200E\u202B2019 رحلة\u202C\\\u200Ea صورة.jpg", "arabic");
+            byte[] font; using (var s = typeof(Tests).Assembly.GetManifestResourceStream("font")) { font = new byte[s.Length]; s.Read(font, 0, font.Length); }
+            Eq(FontSetup.NameOf(font), "Naql Test Regular", "font name"); Eq(FontSetup.NameOf(new byte[1000]), null, "no font"); Eq(FontSetup.NameOf(new byte[3]), null, "short");
+            for (int i = 0; i < font.Length; i += 7) { var b = (byte[])font.Clone(); b[i] ^= 0xFF; FontSetup.NameOf(b); }   // damaged ones must not break it
+        }
+
         static void Sorting(string dir)
         {
             Eq(Kinds.Of("صورة.JPG"), Kind.Photo, "jpg"); Eq(Kinds.Of("a.b.pdf"), Kind.Pdf, "pdf"); Eq(Kinds.Of("setup.EXE"), Kind.Program, "exe"); Eq(Kinds.Of("بدون نوع"), Kind.Other, "none"); Eq(Kinds.Of("x."), Kind.Other, "dot");
             foreach (string x in "exe msi bat scr vbs cmd com".Split(' ')) Eq(Kinds.Of("a." + x), Kind.Program, x);
             Is(ScanRules.IsPersonal(@"C:\Users\a\AppData\Local\Google\Chrome\User Data\Default\", "Bookmarks", 900), "bookmarks");
             Is(ScanRules.IsPersonal(@"C:\ProgramData\x\", "backup.mdb", 10), "database"); Is(!ScanRules.IsPersonal(@"C:\Program Files\x\", "icon.png", 5000), "icon"); Is(ScanRules.IsPersonal(@"C:\Program Files\x\", "دليل.pdf", 5000000), "pdf");
+            Is(ScanRules.IsPersonal(@"C:\Program Files\x\", "رسالة.msg", 50000), "mail"); Is(!ScanRules.IsPersonal(@"C:\Program Files\x\", "unins000.msg", 25000), "uninstaller"); Is(!ScanRules.IsPersonal(@"C:\Program Files\x\", "ar.msg", 1500), "tcl");
         }
 
         static void FolderRules(string dir)
