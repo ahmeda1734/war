@@ -1,0 +1,67 @@
+# Uses the real windows as the owner would: presses the buttons, reads the texts, takes pictures of every screen.
+param([string]$Exe = "$PSScriptRoot\..\out\NaqlMalafati.exe", [string]$Tests = "$PSScriptRoot\..\out\Tests.exe", [string]$Shots = "$PSScriptRoot\..\shots")
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Win { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, int e); }'
+$A = [Windows.Automation.AutomationElement]; $T = [Windows.Automation.TreeScope]; $script:bad = 0; $script:n = 0
+[void](mkdir $Shots -Force)
+function Say($t) { Write-Host ("{0:HH:mm:ss} {1}" -f (Get-Date), $t) }
+function Is($ok, $what) { if ($ok) { Say "ok    $what" } else { $script:bad++; Say "FAIL  $what" } }
+function Top($p) { foreach ($i in 1..100) { $p.Refresh(); if ($p.HasExited) { throw "program ended with $($p.ExitCode)" }; if ($p.MainWindowHandle -ne 0) { return $A::FromHandle($p.MainWindowHandle) }; Start-Sleep -Milliseconds 100 }; throw 'no window' }
+function All($p) { (Top $p).FindAll($T::Descendants, [Windows.Automation.Condition]::TrueCondition) }
+function Texts($p) { (All $p | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join "`n" }
+function Wait-Text($p, $re, $sec = 40) { $end = (Get-Date).AddSeconds($sec); do { $t = Texts $p; if ($t -match $re) { return $t }; Start-Sleep -Milliseconds 150 } while ((Get-Date) -lt $end); Shot 'missing' $p; throw "never saw '$re'. On screen:`n$t" }
+function Front($p) { [Win]::keybd_event(0x12, 0, 0, 0); [void][Win]::ShowWindow($p.MainWindowHandle, 9); [void][Win]::SetForegroundWindow($p.MainWindowHandle); [Win]::keybd_event(0x12, 0, 2, 0); Start-Sleep -Milliseconds 350 }
+function Shot($name, $p) {
+    [void](Top $p); Front $p; $r = (Top $p).Current.BoundingRectangle; $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $x = [Math]::Max(0, [int]$r.X); $y = [Math]::Max(0, [int]$r.Y); $w = [Math]::Min([int]$r.Width, $s.Width - $x); $h = [Math]::Min([int]$r.Height, $s.Height - $y)
+    $b = [Drawing.Bitmap]::new($w, $h); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($x, $y, 0, 0, $b.Size); $g.Dispose()
+    $script:n++; $b.Save(("{0}\{1:00}-{2}.png" -f $Shots, $script:n, $name)); $b.Dispose(); Say "      picture: $name"
+}
+function Press($p, $name) {
+    $b = All $p | Where-Object { $_.Current.Name -eq $name -and $_.Current.IsEnabled } | Select-Object -First 1
+    if (-not $b) { throw "no button '$name'. On screen:`n$(Texts $p)" }
+    $b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Say "      pressed: $name"
+}
+$work = 'D:\w'; if (Test-Path $work) { cmd /c "rd /s /q \\?\$work" }; $src = "$work\src"; [void](mkdir $src); subst X: $src
+$rnd = [Random]::new(3)
+function Put($rel, $size) { $p = "$src\$rel"; [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($p)); $b = [byte[]]::new($size); $rnd.NextBytes($b); [IO.File]::WriteAllBytes($p, $b); [IO.File]::SetLastWriteTime($p, [datetime]::new(2012 + $rnd.Next(12), 1 + $rnd.Next(12), 1 + $rnd.Next(28))) }
+1..46 | ForEach-Object { Put "Users\Ali\Pictures\رحلة أربيل 2019\صورة $_.jpg" ($rnd.Next(900000, 3000000)) }; 1..60 | ForEach-Object { Put "Users\Ali\Pictures\العيد\IMG_$_.jpg" ($rnd.Next(500000, 2000000)) }
+1..14 | ForEach-Object { Put "Users\Ali\Documents\عقود\عقد $_.pdf" ($rnd.Next(200000, 900000)) }; 1..9 | ForEach-Object { Put "Users\Ali\Documents\شغل\جدول $_.xlsx" 60000 }; Put 'Users\Ali\Documents\شغل\تصميم.psd' 9000000; Put 'Users\Ali\Documents\شغل\خريطة البيت.dwg' 3000000
+1..6 | ForEach-Object { Put "Users\Ali\Downloads\setup$_.exe" 5000000 }; 1..20 | ForEach-Object { Put "Users\Ali\Music\أغنية $_.mp3" 4000000 }; Put 'Users\Ali\Desktop\ملاحظات.txt' 900; Put 'Windows\System32\a.dll' 100; Put 'Windows\Fonts\Thuluth Test.ttf' 1000
+Put 'Program Files\Accounting\data.mdb' 4000000; Put 'Users\Ali\AppData\Roaming\x\backup.pst' 6000000; [void](mkdir "$src\أفلام العائلة"); 1..5 | ForEach-Object { & $Tests big "$src\أفلام العائلة\عرس $_.mp4" 1500000000 }
+[IO.File]::WriteAllText((New-Item -Force "$src\Users\Ali\AppData\Local\Google\Chrome\User Data\Default\Bookmarks").FullName, '{"roots":{"bookmark_bar":{"type":"folder","name":"x","children":[{"type":"url","name":"a","url":"https://example.com"}]}}}')
+$old = $new = $null
+function Start-Old { Start-Process $Exe -PassThru -ArgumentList "--role old --drives X --state $work\so --port 46871" }
+try {
+    $new = Start-Process $Exe -PassThru -ArgumentList "--role new --state $work\sn --port 46871"; [void](Wait-Text $new 'ندور على الحاسبة'); Shot 'new-search' $new
+    $old = Start-Old; [void](Wait-Text $old 'ننتظر الحاسبة الجديدة'); Shot 'old-wait' $old
+    $a = Wait-Text $old '(\d{3} \d{3})'; [void]($a -match '(\d{3} \d{3})'); $x = $Matches[1]; $b = Wait-Text $new '(\d{3} \d{3})'; [void]($b -match '(\d{3} \d{3})'); Is ($x -eq $Matches[1]) "both screens show the same number: $x"
+    Shot 'old-ask' $old; Shot 'new-number' $new; Press $old 'موافق، نفس الرقم'
+    $t = Wait-Text $new 'شنو ننقل'; Is ($t -match 'القرص X') 'drive X is listed'; Shot 'new-choose' $new
+    $all = [regex]::Match($t, '(?m)^([\d,]+) ملف[^\n]*(GB|MB)\s*$').Value
+    # Space takes the tick off the chosen folder, a second time puts it back.
+    $node = All $new | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.TreeItem' -and $_.Current.Name -match 'أفلام' } | Select-Object -First 1
+    $node.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Front $new; [Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 500; $less = [regex]::Match((Texts $new), '(?m)^([\d,]+) ملف[^\n]*(GB|MB)\s*$').Value
+    Is ($less -and $less -ne $all) "taking the tick off changes the total: $all -> $less"; Shot 'new-choose-less' $new; [Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 400
+    Press $new 'جرب فولدر صغير أول'; [void](Wait-Text $new 'التجربة نجحت'); Shot 'new-trial' $new
+    Press $new 'تمام، انقل الباقي'; [void](Wait-Text $new 'ديننقل من'); Start-Sleep 7; Shot 'new-copy' $new; Shot 'old-busy' $old
+    Press $new 'إيقاف مؤقت'; [void](Wait-Text $new 'موگف مؤقتاً'); Shot 'new-paused' $new; Press $new 'كمّل'; [void](Wait-Text $new 'ديننقل من')
+    $old.Kill(); $old.WaitForExit(); [void](Wait-Text $new 'مو ظاهرة بالشبكة'); Shot 'new-waiting' $new
+    $old = Start-Old; [void](Wait-Text $new 'ديننقل من'); Say 'ok    it went on alone after the old PC came back, without asking again'
+    [void](Wait-Text $new 'خلص النقل' 240); Start-Sleep -Milliseconds 300; Shot 'new-done' $new; $t = Texts $new; Is ($t -match 'وصلت، وكل ملف انفحص') 'the end screen says everything came'
+    Press $new 'برامج الحاسبة القديمة' -ErrorAction SilentlyContinue
+}
+catch { if ("$_" -notmatch 'برامج الحاسبة') { $script:bad++; Say "FAIL  $_`n$($_.ScriptStackTrace)" } }
+try {
+    if ($new -and -not $new.HasExited) { Press $new 'برامج القديمة'; [void](Wait-Text $new 'نصّب اللي عليها صح'); Shot 'new-programs' $new; Press $new 'رجوع'; [void](Wait-Text $new 'خلص النقل') }
+    $r = Get-ChildItem 'C:\FromOld\_تقرير النقل\*.html' | Select-Object -Last 1; Copy-Item $r $Shots\report.html
+    $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"; Start-Process $edge -Wait -ArgumentList '--headless', '--disable-gpu', "--screenshot=$Shots\report.png", '--window-size=1000,1500', "file:///$($Shots -replace '\\','/')/report.html"
+    Is (Test-Path ([Environment]::GetFolderPath('DesktopDirectory') + '\نقل ملفاتي.lnk')) 'an icon is on the desktop'
+    [void]$new.CloseMainWindow(); Is ($new.WaitForExit(15000)) 'the new window closes'; [void]$old.CloseMainWindow(); Is ($old.WaitForExit(15000)) 'the old window closes'
+    Is (-not (Get-NetFirewallRule -DisplayName 'Naql Malafati' -ErrorAction SilentlyContinue)) 'the firewall opening is gone after closing'
+}
+catch { $script:bad++; Say "FAIL  $_`n$($_.ScriptStackTrace)" }
+finally { foreach ($p in $old, $new) { if ($p -and -not $p.HasExited) { $p.Kill() } }; foreach ($l in 'sn\new', 'so\old') { if (Test-Path "$work\$l.log") { Copy-Item "$work\$l.log" $Shots } } }
+Say "window: $(if ($script:bad) { "$($script:bad) FAILED" } else { 'all good' })"
+exit $(if ($script:bad) { 1 } else { 0 })

@@ -14,7 +14,7 @@ function Is($ok, $what) { if ($ok) { Say "ok    $what" } else { $script:bad++; S
 function Long($p) { "\\?\$p" }
 function Put($rel, $size, [switch]$No, $when = $null, $attr = $null) {
     $p = Long "$src\$rel"; [void][IO.Directory]::CreateDirectory($p.Substring(0, $p.LastIndexOf('\')))
-    $b = if ($size -is [string]) { [Text.Encoding]::UTF8.GetBytes($size) } else { $x = [byte[]]::new($size); $rnd.NextBytes($x); $x }
+    if ($size -is [string]) { $b = [Text.Encoding]::UTF8.GetBytes($size) } else { $b = [byte[]]::new($size); $rnd.NextBytes($b) }
     [IO.File]::WriteAllBytes($p, $b)
     $t = if ($when) { [datetime]$when } else { [datetime]::new(2010 + $rnd.Next(15), 1 + $rnd.Next(12), 1 + $rnd.Next(28), $rnd.Next(24), $rnd.Next(60), $rnd.Next(60), $rnd.Next(1000)) }
     [IO.File]::SetCreationTimeUtc($p, $t.AddDays(3)); [IO.File]::SetLastWriteTimeUtc($p, $t)
@@ -106,11 +106,11 @@ try {
         'kill' {
             Fill 1500 30 9000000; Put 'كبير 1.mkv' 180000000; Put 'كبير 2.mkv' 150000000; Date-Folders; $before = Snapshot $src
             $old = Start-Old; $kills = 0; $ids = @{}
-            for ($i = 1; $i -le 12; $i++) {
+            for ($i = 1; $i -le 9; $i++) {
                 $new = Start-New
-                if ($new.WaitForExit($rnd.Next(500, 1900))) { Say "finished in run $i"; break }
+                if ($new.WaitForExit($rnd.Next(2200, 4200))) { Say "finished in run $i"; break }
                 $new.Kill(); $new.WaitForExit(); $kills++
-                if ($i % 4 -eq 0) { $old.Kill(); $old.WaitForExit(); $old = Start-Old; Say '      the old PC was restarted too' }
+                if ($i % 3 -eq 0) { $old.Kill(); $old.WaitForExit(); $old = Start-Old; Say '      the old PC was restarted too' }
                 $n = Whole "after stop $i"
                 # A finished file must stay the very same file on the disk, not be written again.
                 foreach ($k in @($ids.Keys)) { if ((fsutil file queryFileID "$dest\X\$k") -ne $ids[$k]) { $script:bad++; Say "FAIL  written again: $k" } }
@@ -118,17 +118,17 @@ try {
             }
             $code = if ($new.HasExited -and $new.ExitCode -eq 0) { 0 } else { Finish (Start-New) }
             Is ($code -eq 0) "result is 0 after $kills stops (got $code)"; foreach ($k in $ids.Keys) { if ((fsutil file queryFileID "$dest\X\$k") -ne $ids[$k]) { $script:bad++; Say "FAIL  written again: $k" } }
-            Is ($kills -ge 4) "it was really stopped in the middle ($kills times)"; Compare-All; Same-Source $before
+            Is ($kills -ge 4 -and $ids.Count -ge 4) "it was really stopped in the middle ($kills times, $($ids.Count) finished files watched)"; Compare-All; Same-Source $before
         }
         'cut' {
             Fill 900 25 9000000; Put 'كبير.mkv' 200000000; Date-Folders; $before = Snapshot $src; $old = Start-Old
             $relay = Start-Process $Tests -PassThru -RedirectStandardOutput "$work\relay.txt" -ArgumentList "relay 47001 $port cut 100000 3000000 9000000 200000 30000000 60000000 1000000 90000000"
-            $code = Finish (Start-New '--port 47999 --connect 127.0.0.1:47001'); $cuts = @(Get-Content "$work\relay.txt").Count
+            $code = Finish (Start-New '--port 47999 --connect 127.0.0.1:47001') 150; $cuts = @(Get-Content "$work\relay.txt").Count
             Is ($code -eq 0) "result is 0 (got $code)"; Is ($cuts -eq 8) "the line was cut $cuts times"; Compare-All; Same-Source $before
             $relay.Kill(); Say 'now a line that goes silent, like lost Wi-Fi'
             cmd /c "rd /s /q \\?\$dest"; Remove-Item "$work\sn" -Recurse -Force
             $relay = Start-Process $Tests -PassThru -RedirectStandardOutput "$work\relay2.txt" -ArgumentList "relay 47002 $port stall 60000000"
-            $code = Finish (Start-New '--port 47999 --connect 127.0.0.1:47002'); Is ($code -eq 0) "result is 0 (got $code)"; Is (@(Get-Content "$work\relay2.txt").Count -eq 1) 'the line went silent once'; Compare-All
+            $code = Finish (Start-New '--port 47999 --connect 127.0.0.1:47002') 200; Is ($code -eq 0) "result is 0 (got $code)"; Is (@(Get-Content "$work\relay2.txt").Count -eq 1) 'the line went silent once'; Compare-All
         }
         'big' {
             [void](mkdir "$src\أفلام"); & $Tests big "$src\أفلام\فلم كبير.mkv" 5400000000; $yes.Add('أفلام\فلم كبير.mkv'); Put 'أفلام\صغير.txt' 50; Date-Folders; $before = Snapshot $src; $old = Start-Old
@@ -142,6 +142,9 @@ try {
             Put 'فايروس تجريبي.txt' ('X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-' + 'STANDARD-ANTIVIRUS-TEST-FILE!$H+H*') -No; Date-Folders
             [void](mkdir "$dest\X\نفس الاسم"); Set-Content "$dest\X\نفس الاسم\مختلف.txt" 'هذا موجود أصلاً' -NoNewline; Set-Content "$dest\X\نفس الاسم\مطابق.txt" 'نفس الشي' -NoNewline; $keep = Sha "$dest\X\نفس الاسم\مختلف.txt"
             $lock = [IO.File]::Open("$src\مفتوح.docx", 'Open', 'ReadWrite', 'None'); $grow = Start-Process $Tests -PassThru -ArgumentList "grow $src\يتغير.log 6000"
+            # This test machine tells Defender to ignore its drives; a home PC does not.
+            $pref = Get-MpPreference; foreach ($x in $pref.ExclusionPath) { Remove-MpPreference -ExclusionPath $x }; Set-MpPreference -DisableRealtimeMonitoring $false -DisableIOAVProtection $false -DisableArchiveScanning $false
+            Say "Defender: excluded before: $($pref.ExclusionPath -join ' '), real time now: $((Get-MpComputerStatus).RealTimeProtectionEnabled)"
             $old = Start-Old
             $p = Start-Process $Exe -PassThru -ArgumentList ('--role new --headless --dest {0} --state {1}\sn --log {1}\new.log --port {2}' -f $dest, $work, $port)
             $code = Finish $p; Is ($code -eq 2) "result says some files did not come (got $code)"
@@ -150,8 +153,9 @@ try {
             $html = Get-Content (Get-ChildItem "$dest\_تقرير النقل\*.html" | Sort-Object LastWriteTime | Select-Object -Last 1) -Raw
             Is ($html -match 'مفتوح\.docx.{0,60}مفتوح ببرنامج ثاني') 'the report says why the open file did not come'
             Is (-not (Test-Path "$dest\X\فايروس تجريبي.txt")) 'the test virus was taken away'; Is ($html -match 'فايروس تجريبي\.txt.{0,80}مضاد الفايروس') 'the report says so'; Is ($html -match 'EICAR') 'and names it'
-            $grow.WaitForExit(); $final = Sha "$src\يتغير.log"; Is (@(Get-ChildItem "$dest\X\يتغير*" | Where-Object { (Sha $_.FullName) -eq $final }).Count -eq 1 -or $html -match 'يتغير\.log.{0,80}چان يتغير') 'a file that kept changing came whole at the end, or is in the report'
+            $grow.WaitForExit()
             $lock.Dispose(); $code = Finish (Start-New "--port $port --again"); Is (Test-Path "$dest\X\مفتوح.docx") "after closing it, trying again brings it (result $code)"
+            $final = Sha "$src\يتغير.log"; Is (@(Get-ChildItem "$dest\X\يتغير*" | Where-Object { (Sha $_.FullName) -eq $final }).Count -eq 1) "a file that kept changing is there in its last state ($(@(Get-ChildItem "$dest\X\يتغير*").Name -join ', '))"
         }
         'power' {
             # The new PC's disk is torn away in the middle, as in a power cut: what Windows still held in memory is lost.

@@ -299,6 +299,29 @@ namespace Naql
         }
     }
 
+    static class FontSetup
+    {
+        /// <summary>Gives the copied fonts to Windows' own font installer. Returns how many it took.</summary>
+        public static int Install(Manifest m, string dest)
+        {
+            int n = 0;
+            try
+            {
+                string fonts = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
+                dynamic folder = ((dynamic)Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"))).NameSpace(0x14);
+                foreach (var f in m.Files)
+                {
+                    if ((f.Flags & Scanner.FFont) == 0 || f.State != St.Done) continue;
+                    if (!File.Exists(fonts + "\\" + f.Name)) folder.CopyHere(dest + "\\" + f.Rel, 0x614);
+                    if (File.Exists(fonts + "\\" + f.Name)) n++;
+                }
+            }
+            catch (Exception e) { Log.Add("fonts: " + e.Message); }
+            Log.Add("fonts: " + n + " installed");
+            return n;
+        }
+    }
+
     /// <summary>Lets this program through Windows' firewall while it runs, for the home network only.</summary>
     static class Firewall
     {

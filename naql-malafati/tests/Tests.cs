@@ -24,7 +24,7 @@ namespace Naql
 
         static int Main(string[] a)
         {
-            Console.OutputEncoding = Encoding.UTF8;
+            try { Console.OutputEncoding = Encoding.UTF8; } catch (IOException) { }
             if (a.Length > 0 && a[0] == "relay") return Relay(int.Parse(a[1]), int.Parse(a[2]), a[3] == "stall", Array.ConvertAll(Rest(a, 4), long.Parse));
             if (a.Length > 0 && a[0] == "big") return Big(a[1], long.Parse(a[2]));
             if (a.Length > 0 && a[0] == "grow") return Grow(a[1], int.Parse(a[2]));

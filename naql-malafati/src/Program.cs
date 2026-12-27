@@ -35,14 +35,16 @@ namespace Naql
             Sys.StayAwake(true);
             if (o.Has("headless")) return role == "old" ? OldOnly(o, home, port) : NewOnly(o, home, port);
             bool first;
-            using (new Mutex(true, "Global\\NaqlMalafati-" + role, out first))
-            {
-                if (!first) { Ui.AlreadyOpen(); return 1; }
-                Firewall.Open();
-                try { return Ui.Run(role, home, port); }
-                finally { Firewall.Close(); }
-            }
+            only = new Mutex(true, "Global\\NaqlMalafati-" + role, out first);
+            if (!first) { Ui.AlreadyOpen(); return 1; }
+            Firewall.Open();
+            try { return Ui.Run(role, home, port); }
+            finally { Firewall.Close(); GC.KeepAlive(only); }
         }
+
+        static Mutex only;
+        /// <summary>Before starting again in the other role.</summary>
+        public static void Release() { if (only != null) { only.Dispose(); only = null; } }
 
         static int OldOnly(Options o, string home, int port)
         {

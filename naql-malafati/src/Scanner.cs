@@ -74,7 +74,7 @@ namespace Naql
             {
                 if (f.IsDir) continue;
                 string path = n.Path + "\\" + f.Name;
-                if (f.IsLink) { Note(path, Why.Link, 0); continue; }
+                if (f.IsLink) { if (n.Mode == Mode.Personal) n.T.Files++; else Note(path, Why.Link, 0); continue; }
                 byte flags = f.IsCloudOnly ? FCloud : (byte)0;
                 if (n.Mode == Mode.Fonts) { if (!ScanRules.IsFont(f.Name)) continue; flags |= FFont; }
                 else if (n.Mode == Mode.Windows || n.Mode == Mode.OldWindows) continue;
@@ -97,7 +97,7 @@ namespace Naql
                 if (d.IsLink)
                 {
                     // Windows' own compatibility links (hidden + system) are only counted.
-                    if ((d.Attrs & (Fs.Hidden | Fs.System)) == (Fs.Hidden | Fs.System)) SystemLinks++; else Note(path, Why.Link, 0);
+                    if ((d.Attrs & (Fs.Hidden | Fs.System)) == (Fs.Hidden | Fs.System) || n.Mode == Mode.Personal) SystemLinks++; else Note(path, Why.Link, 0);
                     continue;
                 }
                 Why why;

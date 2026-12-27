@@ -48,3 +48,15 @@ jobs:
         run: ./out/Tests.exe
       - if: matrix.part != 'units'
         run: ./tests/run-windows.ps1 -Part ${{ matrix.part }}
+  window:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: program, path: naql-malafati/out }
+      - run: ./tests/window.ps1
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: naql-malafati/shots }

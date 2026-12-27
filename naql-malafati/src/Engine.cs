@@ -110,6 +110,8 @@ namespace Naql
         /// <summary>Copies only what is new or changed on the old PC since last time.</summary>
         public void Update() { orders.Add(() => { foreach (var f in M.Files) if (f.State == St.Done) f.Past = true; SetStage("check"); Work(); }); }
         public void Recheck() { orders.Add(RecheckAll); }
+        /// <summary>Back to the list with the ticks; what was copied stays copied.</summary>
+        public void ChooseAgain() { orders.Add(() => Phase = Phase.Choosing); }
         public void NewScan() { orders.Add(() => { Job = null; LookAtOldPc(); }); }
         public void SkipLastLook() { skipLook = true; Cut(); }
         public void SkipVirus() { skipVirus = true; }
@@ -285,6 +287,7 @@ namespace Naql
                             if (c != null) c.Dispose();
                             Number = null;
                             if (!IsLost(e)) throw;
+                            if (Environment.TickCount - lastTrouble > 15000) { lastTrouble = Environment.TickCount; Log.Add("new: could not get in: " + e.Message); }
                         }
                     }
                     Nap(1500);
@@ -293,7 +296,7 @@ namespace Naql
             finally { back.Stop(); }
         }
 
-        byte[] server;
+        byte[] server; int lastTrouble = Environment.TickCount - 60000;
 
         IEnumerable<Func<Conn>> Ways(byte[] only, TcpListener back, int backPort)
         {

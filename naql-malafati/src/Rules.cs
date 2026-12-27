@@ -86,7 +86,7 @@ namespace Naql
         // Inside program folders these hold only the owner's things, so everything in them is taken.
         static readonly string[] Whole = { @"\MobileSync", @"\Thunderbird\Profiles", @"\Microsoft\Signatures", @"\Microsoft\Sticky Notes",
             @"\Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe\LocalState", @"\.minecraft\saves", @"\Microsoft\Office\UnsavedFiles", @"\bookmarkbackups" };
-        static readonly HashSet<string> Always = Set("pst|mdb|accdb|doc|docx|xls|xlsx|ppt|pptx|pub|psd|cdr|dwg|mdf|ldf|fdb|gdb|one|eml|msg|vcf|kdbx");
+        static readonly HashSet<string> Always = Set("pst|mdb|accdb|doc|docx|xls|xlsx|ppt|pptx|pub|psd|cdr|dwg|mdf|ldf|fdb|gdb|one|eml|vcf|kdbx");
         static readonly HashSet<string> From100K = Set("pdf|jpg|jpeg|heic|tif|tiff|bmp|cr2|nef|arw|dng|rtf|csv");
         static readonly HashSet<string> From1M = Set("mp4|mov|avi|mkv|wmv|3gp|mpg|vob|mp3|m4a|wav|amr|flac|bak|zip|rar|7z|png");
 
@@ -165,6 +165,7 @@ namespace Naql
         {
             string e = Kinds.Ext(name);
             if (Always.Contains(e)) return size > 0;
+            if (e == "msg") return size >= 10 * 1024;   // Outlook mail; programs keep tiny text files with this ending
             if (From100K.Contains(e)) return size >= 100 * 1024;
             if (From1M.Contains(e)) return size >= 1 << 20;
             return Is(name, "Bookmarks") && folder.IndexOf(@"\User Data\", StringComparison.OrdinalIgnoreCase) >= 0
