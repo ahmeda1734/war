@@ -23,7 +23,8 @@ function Put($rel, $size, [switch]$No, $when = $null, $attr = $null) {
 }
 # Gives every folder its own old date, inner ones first, as the owner's folders have.
 function Date-Folders {
-    $all = [IO.Directory]::GetDirectories((Long $src), '*', 'AllDirectories') | Sort-Object Length -Descending; $i = 0
+    $o = [IO.EnumerationOptions]::new(); $o.RecurseSubdirectories = $true; $o.AttributesToSkip = 'ReparsePoint'
+    $all = [IO.Directory]::GetDirectories((Long $src), '*', $o) | Sort-Object Length -Descending; $i = 0
     foreach ($d in $all) { $i++; $t = [datetime]::new(2008, 1, 1).AddHours($i * 7); [IO.Directory]::SetCreationTimeUtc($d, $t); [IO.Directory]::SetLastWriteTimeUtc($d, $t.AddDays(9)) }
 }
 function Snapshot($root) {

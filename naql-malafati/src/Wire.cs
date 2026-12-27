@@ -293,7 +293,8 @@ namespace Naql
             }
         }
 
-        public static List<Found> Search(int port, int waitMs, int myTcpPort)
+        /// <param name="everyone">Also asks every address of small networks one by one, for routers that swallow broadcasts.</param>
+        public static List<Found> Search(int port, int waitMs, int myTcpPort, bool everyone)
         {
             var found = new List<Found>();
             var socks = new List<UdpClient>();
@@ -311,6 +312,7 @@ namespace Naql
                         byte[] ip = a.Address.GetAddressBytes(), mask = a.IPv4Mask.GetAddressBytes();
                         for (int i = 0; i < 4; i++) ip[i] |= (byte)~mask[i];
                         u.Send(msg, msg.Length, new IPEndPoint(new IPAddress(ip), port));
+                        if (everyone) AskEach(u, msg, a, port);
                     }
                     catch (SocketException) { }
                 }
@@ -336,6 +338,20 @@ namespace Naql
             }
             finally { foreach (var u in socks) u.Close(); }
             return found;
+        }
+
+        static void AskEach(UdpClient u, byte[] msg, UnicastIPAddressInformation a, int port)
+        {
+            byte[] m = a.IPv4Mask.GetAddressBytes(), me = a.Address.GetAddressBytes();
+            uint mask = (uint)(m[0] << 24 | m[1] << 16 | m[2] << 8 | m[3]), ip = (uint)(me[0] << 24 | me[1] << 16 | me[2] << 8 | me[3]), hosts = ~mask;
+            if (hosts < 2 || hosts > 1023) return;
+            for (uint h = 1; h < hosts; h++)
+            {
+                uint x = (ip & mask) | h;
+                if (x == ip) continue;
+                u.Send(msg, msg.Length, new IPEndPoint(new IPAddress(new[] { (byte)(x >> 24), (byte)(x >> 16), (byte)(x >> 8), (byte)x }), port));
+                if (h % 32 == 0) Thread.Sleep(5);
+            }
         }
 
         /// <summary>Old PC: answers questions until the socket is closed. Tells the caller who asked.</summary>

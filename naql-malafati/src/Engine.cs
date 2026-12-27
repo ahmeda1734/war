@@ -207,6 +207,8 @@ namespace Naql
             FinishDirs(null);
             if (Compare(true) > 0) { CopyPass(null); Phase = Phase.Checking; FinishDirs(null); Compare(false); }
             Current = null;
+            var rest = new List<FindData>();
+            if (Fs.List(Job.Tmp, rest) == 0) foreach (var x in rest) if (!x.IsDir) Fs.DropOwn(Job.Tmp + "\\" + x.Name);
             Bookmarks.Export(M, Job.Dest);
             MarkThreats();
             ReportFile = Report.Write(this);
@@ -296,11 +298,11 @@ namespace Naql
             finally { back.Stop(); }
         }
 
-        byte[] server; int lastTrouble = Environment.TickCount - 60000;
+        int searches; byte[] server; int lastTrouble = Environment.TickCount - 60000;
 
         IEnumerable<Func<Conn>> Ways(byte[] only, TcpListener back, int backPort)
         {
-            foreach (var f in Finder.Search(port, 1500, backPort))
+            foreach (var f in Finder.Search(port, 1500, backPort, ++searches % 5 == 0))
                 if ((only == null || Hash.Same(only, 0, f.Id, 0, 16)) && !Hash.Same(f.Id, 0, me.Id, 0, 16))
                     yield return () => { var c = Conn.Dial(f.Ip, f.Port, Silence, 3000); lastIp = f.Ip; lastPort = f.Port; return c; };
             if (back.Pending()) yield return () => new Conn(back.AcceptSocket(), Silence);

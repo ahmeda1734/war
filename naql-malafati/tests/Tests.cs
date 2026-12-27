@@ -32,7 +32,7 @@ namespace Naql
             if (a.Length > 0 && a[0] == "install") { int r = Winget.Install(a[1], null); Console.WriteLine(r); return Winget.IsThere(r) ? 0 : 1; }
             string dir = Path.Combine(Path.GetTempPath(), "naql-tests-" + System.Diagnostics.Process.GetCurrentProcess().Id);
             Directory.CreateDirectory(dir);
-            foreach (var t in new Action<string>[] { Bytes, Lines, Wording, Sorting, FolderRules, Lists, Links, Handshakes, Marks, Files, Apps })
+            foreach (var t in new Action<string>[] { Bytes, Lines, Wording, Sorting, FolderRules, Lists, Links, Handshakes, CallBack, Marks, Files, Apps })
                 try { t(dir); } catch (Exception e) { bad++; Console.WriteLine("FAIL " + t.Method.Name + ": " + e); }
             Console.WriteLine(good + " passed, " + bad + " failed");
             return bad == 0 ? 0 : 1;
@@ -176,6 +176,19 @@ namespace Naql
             var thief = new Identity(dir + "\\t", "new"); thief.Keep(old.Id, Hash.Random(32));
             Eq(Meet(old, thief, false, out a, out b), "no out", "a wrong key does not get in");
             Is(!File.ReadAllText(dir + "\\h\\old.keys").Contains(Convert.ToBase64String(old.Key(neu.Id))), "key is not kept open");
+        }
+
+        /// <summary>The old PC's firewall lets nobody in: it must hear the question and call the new PC itself.</summary>
+        static void CallBack(string dir)
+        {
+            using (var h = new OldHost(new Identity(dir + "\\cb", "old")) { Drives = new string[0], Approve = (n, num, gone) => true })
+            using (var e = new Engine(dir + "\\cb", new Identity(dir + "\\cb", "new"), 46999))
+            {
+                h.Start(46999); h.Port = 1;   // it now tells everyone a door that is shut
+                e.Start();
+                for (int i = 0; i < 300 && e.Phase != Phase.Choosing; i++) Thread.Sleep(100);
+                Eq(e.Phase, Phase.Choosing, "the old PC called back"); Eq(e.PeerName, Environment.MachineName, "its name");
+            }
         }
 
         static void Marks(string dir)

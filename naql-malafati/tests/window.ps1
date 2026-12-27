@@ -3,12 +3,12 @@ param([string]$Exe = "$PSScriptRoot\..\out\NaqlMalafati.exe", [string]$Tests = "
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 Add-Type 'using System; using System.Runtime.InteropServices; public static class Win { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, int e); }'
-$A = [Windows.Automation.AutomationElement]; $T = [Windows.Automation.TreeScope]; $script:bad = 0; $script:n = 0
+$Ui = [Windows.Automation.AutomationElement]; $Inside = [Windows.Automation.TreeScope]::Descendants; $script:bad = 0; $script:n = 0
 [void](mkdir $Shots -Force)
 function Say($t) { Write-Host ("{0:HH:mm:ss} {1}" -f (Get-Date), $t) }
 function Is($ok, $what) { if ($ok) { Say "ok    $what" } else { $script:bad++; Say "FAIL  $what" } }
-function Top($p) { foreach ($i in 1..100) { $p.Refresh(); if ($p.HasExited) { throw "program ended with $($p.ExitCode)" }; if ($p.MainWindowHandle -ne 0) { return $A::FromHandle($p.MainWindowHandle) }; Start-Sleep -Milliseconds 100 }; throw 'no window' }
-function All($p) { (Top $p).FindAll($T::Descendants, [Windows.Automation.Condition]::TrueCondition) }
+function Top($p) { foreach ($i in 1..100) { $p.Refresh(); if ($p.HasExited) { throw "program ended with $($p.ExitCode)" }; if ($p.MainWindowHandle -ne 0) { return $Ui::FromHandle($p.MainWindowHandle) }; Start-Sleep -Milliseconds 100 }; throw 'no window' }
+function All($p) { (Top $p).FindAll($Inside, [Windows.Automation.Condition]::TrueCondition) }
 function Texts($p) { (All $p | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join "`n" }
 function Wait-Text($p, $re, $sec = 40) { $end = (Get-Date).AddSeconds($sec); do { $t = Texts $p; if ($t -match $re) { return $t }; Start-Sleep -Milliseconds 150 } while ((Get-Date) -lt $end); Shot 'missing' $p; throw "never saw '$re'. On screen:`n$t" }
 function Front($p) { [Win]::keybd_event(0x12, 0, 0, 0); [void][Win]::ShowWindow($p.MainWindowHandle, 9); [void][Win]::SetForegroundWindow($p.MainWindowHandle); [Win]::keybd_event(0x12, 0, 2, 0); Start-Sleep -Milliseconds 350 }
@@ -50,9 +50,8 @@ try {
     $old.Kill(); $old.WaitForExit(); [void](Wait-Text $new 'مو ظاهرة بالشبكة'); Shot 'new-waiting' $new
     $old = Start-Old; [void](Wait-Text $new 'ديننقل من'); Say 'ok    it went on alone after the old PC came back, without asking again'
     [void](Wait-Text $new 'خلص النقل' 240); Start-Sleep -Milliseconds 300; Shot 'new-done' $new; $t = Texts $new; Is ($t -match 'وصلت، وكل ملف انفحص') 'the end screen says everything came'
-    Press $new 'برامج الحاسبة القديمة' -ErrorAction SilentlyContinue
 }
-catch { if ("$_" -notmatch 'برامج الحاسبة') { $script:bad++; Say "FAIL  $_`n$($_.ScriptStackTrace)" } }
+catch { $script:bad++; Say "FAIL  $_`n$($_.ScriptStackTrace)" }
 try {
     if ($new -and -not $new.HasExited) { Press $new 'برامج القديمة'; [void](Wait-Text $new 'نصّب اللي عليها صح'); Shot 'new-programs' $new; Press $new 'رجوع'; [void](Wait-Text $new 'خلص النقل') }
     $r = Get-ChildItem 'C:\FromOld\_تقرير النقل\*.html' | Select-Object -Last 1; Copy-Item $r $Shots\report.html
@@ -63,5 +62,7 @@ try {
 }
 catch { $script:bad++; Say "FAIL  $_`n$($_.ScriptStackTrace)" }
 finally { foreach ($p in $old, $new) { if ($p -and -not $p.HasExited) { $p.Kill() } }; foreach ($l in 'sn\new', 'so\old') { if (Test-Path "$work\$l.log") { Copy-Item "$work\$l.log" $Shots } } }
+# The pictures also go to the log, for places that cannot fetch them otherwise.
+foreach ($f in Get-ChildItem $Shots\*.png, $Shots\*.html, $Shots\*.log) { $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f)); Write-Host "@@file $($f.Name)"; for ($i = 0; $i -lt $b.Length; $i += 16000) { Write-Host $b.Substring($i, [Math]::Min(16000, $b.Length - $i)) }; Write-Host '@@end' }
 Say "window: $(if ($script:bad) { "$($script:bad) FAILED" } else { 'all good' })"
 exit $(if ($script:bad) { 1 } else { 0 })

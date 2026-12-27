@@ -31,6 +31,7 @@ namespace Naql
         {
             var p = e.Phase;
             if (p == shown || apps) return;
+            Sys.StayAwake(p != Phase.Done);   // after the end this PC may sleep again
             bool working = p == Phase.Copying || p == Phase.Waiting || p == Phase.Paused || p == Phase.Checking || p == Phase.Antivirus || p == Phase.Rechecking;
             if (working && Now is WorkPage) { shown = p; return; }
             shown = p;
@@ -123,7 +124,7 @@ namespace Naql
     /// <summary>Every drive and folder with a tick. All start ticked; without a choice everything goes.</summary>
     sealed class ChoosePage : Page
     {
-        const int WaitMinutes = 10;
+        const int WaitMinutes = 5;
         readonly Engine e; readonly Manifest m; readonly TreeView tree; readonly Label room, total, count; readonly CheckBox exe; readonly Button start, trial; readonly ListView kinds; readonly LinkLabel where;
         string dest; byte[] state; DateTime startAt = DateTime.Now.AddMinutes(WaitMinutes); bool started, dialog; Point mouse;
 

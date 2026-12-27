@@ -6,9 +6,6 @@ on:
     paths: ['naql-malafati/**', '.github/workflows/naql-malafati.yml']
 permissions:
   contents: read
-concurrency:
-  group: naql-malafati
-  cancel-in-progress: true
 defaults:
   run:
     working-directory: naql-malafati

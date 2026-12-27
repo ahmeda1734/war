@@ -36,7 +36,8 @@ namespace Naql
                 {
                     foreach (string l in letters)
                     {
-                        var root = new Node { Path = l + ":", Name = l + ":", Mode = Mode.Normal };
+                        // A flash drive can simply be plugged into the new PC, so it starts without a tick.
+                        var root = new Node { Path = l + ":", Name = l + ":", Mode = Mode.Normal, Flags = new System.IO.DriveInfo(l).DriveType == System.IO.DriveType.Removable ? DOff : (byte)0 };
                         Emit(root);
                         Walk(root);
                     }

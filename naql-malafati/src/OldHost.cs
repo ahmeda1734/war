@@ -29,13 +29,14 @@ namespace Naql
         public long SentBytes, SentFiles;
         public bool Connected { get { return live > 0; } }
 
-        public OldHost(Identity me) { this.me = me; Drives = FixedDrives(); }
+        public OldHost(Identity me) { this.me = me; Drives = FindDrives(); }
 
-        public static string[] FixedDrives()
+        /// <summary>Every disk that is there, also plugged-in flash drives. Not CDs and not network places.</summary>
+        static string[] FindDrives()
         {
             var l = new List<string>();
             foreach (var d in DriveInfo.GetDrives())
-                if (d.DriveType == DriveType.Fixed && d.IsReady) l.Add(d.Name.Substring(0, 1).ToUpperInvariant());
+                if ((d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable) && d.IsReady) l.Add(d.Name.Substring(0, 1).ToUpperInvariant());
             return l.ToArray();
         }
 
@@ -53,6 +54,7 @@ namespace Naql
                     try { s = tcp.AcceptSocket(); }
                     catch (SocketException) { if (stop.IsCancellationRequested) return; continue; }
                     catch (ObjectDisposedException) { return; }
+                    catch (InvalidOperationException) { return; }
                     asks = 0;
                     var c = new Conn(s, Silence);
                     Run(() => Serve(c));

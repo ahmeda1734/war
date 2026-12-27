@@ -11,11 +11,12 @@
     <DebugType>none</DebugType>
     <Optimize>true</Optimize>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Version>1.0.0</Version>
     <Product>نقل ملفاتي</Product>
     <AssemblyTitle>نقل ملفاتي</AssemblyTitle>
-    <Company>-</Company>
+    <Company>Naql Malafati</Company>
     <EnableDefaultItems>false</EnableDefaultItems>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <AutomaticBindingRedirects>false</AutomaticBindingRedirects>
