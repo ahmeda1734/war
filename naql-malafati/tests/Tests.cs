@@ -218,6 +218,11 @@ namespace Naql
             using (var h = Fs.OpenWrite(deep + "\\b", false, out e)) { }
             Eq(Fs.MoveNew(deep + "\\b", f), 183, "never replaces"); Eq(Fs.Attr(f, out a), 0, "still there"); Eq(a.Size, 1000L, "untouched");
             Eq(Fs.SetAttr(deep + "\\b", Fs.ReadOnly | Fs.Hidden), 0, "read only"); Eq(Fs.MoveNew(deep + "\\b", deep + "\\c"), 0, "read-only files can be renamed"); Fs.DropOwn(deep + "\\c"); Eq(Fs.Attr(deep + "\\c", out a), 2, "dropped");
+            foreach (bool keep in new[] { true, false })
+            {
+                Fs.OpenWrite(dir + "\\half", true, out e).Dispose(); Fs.SetAttr(dir + "\\half", Fs.ReadOnly | Fs.Hidden);
+                using (var h = Fs.OpenWrite(dir + "\\half", keep, out e)) Eq(e, 0, "goes on with a half file that is marked read-only, keep " + keep);
+            }
             Eq(Fs.WriteState(dir + "\\s", new byte[3]), 0, "state"); Eq(Fs.WriteState(dir + "\\s", new byte[4]), 0, "state again"); Eq(new FileInfo(dir + "\\s").Length, 4L, "newer"); Is(Fs.Free(dir + "\\not\\yet") > 0, "free space of a folder to come");
             Is(Sys.SleepMinutes() >= -1, "sleep"); Is(Sys.AllowReadAll(), "backup right");
         }

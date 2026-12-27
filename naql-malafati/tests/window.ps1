@@ -2,7 +2,8 @@
 param([string]$Exe = "$PSScriptRoot\..\out\NaqlMalafati.exe", [string]$Tests = "$PSScriptRoot\..\out\Tests.exe", [string]$Shots = "$PSScriptRoot\..\shots")
 $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
-Add-Type 'using System; using System.Runtime.InteropServices; public static class Win { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, int e); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e); }'
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Win { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint f); [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, int b, IntPtr c, uint d); [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr c); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, int e); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e); }'
+[void][Win]::SetProcessDpiAwarenessContext([IntPtr]-4)   # so that places on the screen are true on a sharp display too
 $Ui = [Windows.Automation.AutomationElement]; $Inside = [Windows.Automation.TreeScope]::Descendants; $script:bad = 0; $script:n = 0
 [void](mkdir $Shots -Force)
 function Say($t) { Write-Host ("{0:HH:mm:ss} {1}" -f (Get-Date), $t) }
@@ -24,14 +25,14 @@ function Shot($name, $p) {
     $script:n++; $b.Save(("{0}\{1:00}-{2}.png" -f $Shots, $script:n, $name)); $b.Dispose(); Say "      picture: $name"
 }
 function Click($e) { $r = $e.Current.BoundingRectangle; [void][Win]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); Start-Sleep -Milliseconds 60; [Win]::mouse_event(2, 0, 0, 0, 0); [Win]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 120 }
-# A message box is a window of its own: read it, take its picture and press Enter.
-function Box($p) {
-    foreach ($i in 1..150) {
-        $w = $Ui::RootElement.FindAll([Windows.Automation.TreeScope]::Children, [Windows.Automation.PropertyCondition]::new($Ui::ProcessIdProperty, $p.Id)) | Where-Object { $_.Current.ClassName -eq '#32770' } | Select-Object -First 1
-        if ($w) { $t = ($w.FindAll($Inside, [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }) -join ' / '; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Milliseconds 300; return $t }
-        Start-Sleep -Milliseconds 100
+# A message box is a window of its own that belongs to ours: read it, take its picture and press its button.
+function Box($p, $picture) {
+    foreach ($i in 1..60) {
+        $w = @(All $p) + @($Ui::RootElement.FindAll([Windows.Automation.TreeScope]::Children, [Windows.Automation.PropertyCondition]::new($Ui::ProcessIdProperty, $p.Id))) | Where-Object { $_.Current.ClassName -eq '#32770' } | Select-Object -First 1
+        if ($w) { Start-Sleep -Milliseconds 300; $in = $w.FindAll($Inside, [Windows.Automation.Condition]::TrueCondition); $t = ($in | ForEach-Object { $_.Current.Name }) -join ' / '; Shot $picture $p; Click ($in | Where-Object { $_.Current.ClassName -eq 'Button' } | Select-Object -First 1); Start-Sleep -Milliseconds 300; return $t }
+        Start-Sleep -Milliseconds 200
     }
-    throw 'no message box came'
+    Shot 'missing' $p; throw 'no message box came'
 }
 function Press($p, $name) {
     $b = $null; foreach ($i in 1..25) { $b = All $p | Where-Object { $_.Current.Name -eq $name -and $_.Current.IsEnabled -and -not $_.Current.IsOffscreen } | Select-Object -First 1; if ($b) { break }; Start-Sleep -Milliseconds 200 }
@@ -48,8 +49,9 @@ Put 'Program Files\Accounting\data.mdb' 4000000; Put 'Users\Ali\AppData\Roaming\
 [IO.File]::WriteAllText((New-Item -Force "$src\Users\Ali\AppData\Local\Google\Chrome\User Data\Default\Bookmarks").FullName, '{"roots":{"bookmark_bar":{"type":"folder","name":"x","children":[{"type":"url","name":"a","url":"https://example.com"}]}}}')
 $old = $new = $null
 function Start-Old { Start-Process $Exe -PassThru -ArgumentList "--role old --drives X --state $work\so --port 46871" }
+function Start-New { Start-Process $Exe -PassThru -ArgumentList "--role new --state $work\sn --port 46871" }
 try {
-    $new = Start-Process $Exe -PassThru -ArgumentList "--role new --state $work\sn --port 46871"; [void](Wait-Text $new 'ندور على الحاسبة'); Shot 'new-search' $new
+    $new = Start-New; [void](Wait-Text $new 'ندور على الحاسبة'); Shot 'new-search' $new
     $old = Start-Old; [void](Wait-Text $old 'ننتظر الحاسبة الجديدة'); Shot 'old-wait' $old
     $a = Wait-Text $old '(\d{3} \d{3})'; [void]($a -match '(\d{3} \d{3})'); $x = $Matches[1]; $b = Wait-Text $new '(\d{3} \d{3})'; [void]($b -match '(\d{3} \d{3})'); Is ($x -eq $Matches[1]) "both screens show the same number: $x"
     Shot 'old-ask' $old; Shot 'new-number' $new; Press $old 'موافق، نفس الرقم'
@@ -74,7 +76,7 @@ try {
 catch { $script:bad++; Say "FAIL  $_`n$($_.ScriptStackTrace)" }
 try {
     if ($new -and -not $new.HasExited) { Press $new 'برامج القديمة'; [void](Wait-Text $new 'نصّب اللي عليها صح'); Shot 'new-programs' $new; Press $new 'رجوع'; [void](Wait-Text $new 'خلص النقل')
-        Press $new 'نصّب الخطوط (2)'; $t = Box $new; Is ($t -match 'انضاف خط واحد' -and $t -match 'Broken Test.ttf') "fonts: $($t -replace '\s+', ' ')"
+        Press $new 'نصّب الخطوط (2)'; $t = Box $new 'new-fonts'; Is ($t -match 'انضاف خط واحد' -and $t -match 'Broken Test.ttf') "fonts: $($t -replace '\s+', ' ')"
         $f = powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; ([Drawing.Text.InstalledFontCollection]::new().Families | Where-Object { `$_.Name -eq 'Naql Test' }).Name"; Is ($f -eq 'Naql Test') 'programs see the new font'
     }
     $r = Get-ChildItem 'C:\FromOld\_تقرير النقل\*.html' | Select-Object -Last 1; Copy-Item $r $Shots\report.html
@@ -82,6 +84,10 @@ try {
     Is (Test-Path ([Environment]::GetFolderPath('DesktopDirectory') + '\نقل ملفاتي.lnk')) 'an icon is on the desktop'
     [void]$new.CloseMainWindow(); Is ($new.WaitForExit(15000)) 'the new window closes'; [void]$old.CloseMainWindow(); Is ($old.WaitForExit(15000)) 'the old window closes'
     Is (-not (Get-NetFirewallRule -DisplayName 'Naql Malafati' -ErrorAction SilentlyContinue)) 'the firewall opening is gone after closing'
+    # The same screens on a sharp display where Windows makes everything half as big again.
+    Set-DisplayResolution -Width 1920 -Height 1080 -Force; Start-Sleep 2; [void][Win]::SystemParametersInfo(0x9F, 2, [IntPtr]::Zero, 1); Start-Sleep 3
+    $old = Start-Old; $new = Start-New; [void](Wait-Text $new 'خلص النقل'); Say 'ok    opened again after the end it shows the end'; Shot 'sharp-done' $new; Shot 'sharp-old' $old
+    Press $new 'غيّر الاختيار'; [void](Wait-Text $new 'شنو ننقل'); Shot 'sharp-choose' $new
 }
 catch { $script:bad++; Say "FAIL  $_`n$($_.ScriptStackTrace)" }
 finally { foreach ($p in $old, $new) { if ($p -and -not $p.HasExited) { $p.Kill() } }; foreach ($l in 'sn\new', 'so\old') { if (Test-Path "$work\$l.log") { Copy-Item "$work\$l.log" $Shots } } }

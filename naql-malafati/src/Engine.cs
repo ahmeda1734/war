@@ -714,6 +714,7 @@ namespace Naql
             Current = f.Source;
             if (x.Size != f.Size) Interlocked.Add(ref TotalBytes, x.Size - f.Size);
             f.Size = x.Size; f.C = x.C; f.M = x.M;
+            Keep(f.Index, 0);
             if (x.Size <= Pool.Block) return x;
             x.Tmp = Part(f, ".part");
             x.Sums = (start > 0 ? LoadPart(f) : null) ?? new List<byte[]>();
@@ -725,7 +726,7 @@ namespace Naql
             if (e != 0) { x.H.Dispose(); throw new DestException(e); }
             if (start == 0) Fs.DropOwn(Part(f, ".map")); else Log.Add("new: continuing " + f.Source + " from block " + start);
             x.Got = (long)start * Pool.Block;
-            Interlocked.Add(ref FlyBytes, x.Got); Keep(f.Index, 0);
+            Interlocked.Add(ref FlyBytes, x.Got);
             return x;
         }
 

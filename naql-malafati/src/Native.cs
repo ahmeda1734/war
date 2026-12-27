@@ -139,9 +139,14 @@ namespace Naql
 
         public static SafeFileHandle OpenWrite(string path, bool keep, out int err)
         {
-            var h = CreateFileW(L(path), GenericRead | GenericWrite, 1, IntPtr.Zero, keep ? 4u : 2u, Normal, IntPtr.Zero);
-            err = h.IsInvalid ? Marshal.GetLastWin32Error() : 0;
-            return h;
+            for (int i = 0; ; i++)
+            {
+                var h = CreateFileW(L(path), GenericRead | GenericWrite, 1, IntPtr.Zero, keep ? 4u : 2u, Normal, IntPtr.Zero);
+                err = h.IsInvalid ? Marshal.GetLastWin32Error() : 0;
+                // A power cut can leave our own unfinished file behind already marked read-only or hidden.
+                if (err != 5 || i > 0 || !SetFileAttributesW(L(path), Normal)) return h;
+                h.Dispose();
+            }
         }
 
         public static int Read(SafeFileHandle h, byte[] buf, int off, int want, out int err)
