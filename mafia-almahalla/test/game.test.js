@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ROLES } from '../public/js/shared/roles.js';
+import { ROLES, mob } from '../public/js/shared/roles.js';
 import { seeded } from '../server/dice.js';
 import { AWAY, Oops } from '../server/game.js';
 import { table } from './table.js';
@@ -8,7 +8,7 @@ import { table } from './table.js';
 const roles = Object.keys(ROLES);
 /** Which characters a phone was told about somebody other than itself, unless he is dead (the deck list is for everybody). */
 const told = view => {
-  const { card, deck, set, plan, seats, ...most } = view, rest = { ...most, seats: seats?.filter(s => !s.dead) };
+  const { card, deck, set, plan, seats, tasks, ...most } = view, rest = { ...most, seats: seats?.filter(s => !s.dead) };
   return roles.filter(r => JSON.stringify(rest).includes(`"${r}"`));
 };
 const started = (n, o) => { const t = table(n, o); t.act('r', 'start'); return t; };
@@ -33,16 +33,14 @@ test('محد يوصله غير ورقته، بكل مرحلة وبكل تشكي�
         const v = t.game.view(id), s = t.game.who(id);
         assert.equal(v.desk, undefined, 'only the referee has papers');
         assert.deepEqual(told(v), [], `${id} in ${v.phase}`);
-        if (v.phase !== 'night') {
-          const asleep = s.card.role === 'sleeper' && !s.dead; // the only one who is not told the truth
-          assert.equal(v.card.role, asleep ? 'citizen' : s.card.role);
-          assert.ok(!JSON.stringify(v).includes('later'));
-          assert.ok(v.seats.every(x => x.dead || x.card === null));
-          // the family knows its names, the others do not even know there is a list
-          const { kin, knows } = ROLES[s.card.role];
-          if (kin || knows) for (const k of v.card.kin) assert.equal(t.game.who(k).card.gang, s.card.gang);
-          else assert.equal(v.card.kin, undefined);
-        }
+        const asleep = s.card.role === 'sleeper' && !s.dead; // the only one who is not told the truth
+        assert.equal(v.card.role, asleep ? 'citizen' : s.card.role);
+        assert.ok(!JSON.stringify(v).includes('later'));
+        assert.ok(v.seats.every(x => x.dead || x.card === null));
+        // the family knows its names, the others do not even know there is a list
+        const { kin, knows } = ROLES[s.card.role];
+        if (kin || knows) for (const k of v.card.kin) assert.equal(t.game.who(k).card.gang, s.card.gang);
+        else assert.equal(v.card.kin, undefined);
       }
     };
     look();
@@ -77,18 +75,141 @@ test('مفاجأة: محد يدري شنو الأدوار غير الحكم', ()
 
 /* ---------- night ---------- */
 
-test('بالليل كل الموبايلات يوصلها نفس الشي بالضبط', () => {
-  const t = started(7);
-  t.ref('night'); t.ref('pick', { step: 'mafia', id: 'p1' }); t.ref('day');
-  t.ref('dead', { id: 'p2', how: 'vote' });
+const C = 'citizen';
+const whisper = (t, id, step, ids) => t.act(id, 'choose', { step, ids: [ids].flat() });
+const asked = (t, id) => t.game.view(id).tasks?.map(x => x.id);
+const papers = t => t.game.view('r').desk.night;
+const at = (t, step) => t.ref('step', { i: t.game.steps().findIndex(s => s.id === step) });
+
+test('بالليل كل موبايل يسأل صاحبه بس، والعادي ينسأل سؤال تمويه حتى محد ينعرف', () => {
+  const t = table(8).deal('mafia', 'boss', 'doctor', 'detective', 'witch', C, C, C);
+  t.ref('night'); t.ref('day'); t.ref('dead', { id: 'p8', how: 'vote' });
   t.game.join({ id: 'late', name: 'متأخر', face: '0000', g: 'm' });
+  assert.equal(asked(t, 'p1'), undefined, 'by day nobody is asked anything');
   t.ref('night');
-  const plain = id => { const { me, ...v } = t.game.view(id); assert.equal(me, id); return v; };
-  for (const id of [...t.ids.slice(1), 'late']) assert.deepEqual(plain(id), plain('p1')); // alive, dead, mafia, or just arrived
-  assert.deepEqual(Object.keys(plain('p1')).sort(), ['code', 'games', 'host', 'n', 'phase', 'ref']);
-  const before = JSON.stringify(plain('p3'));
-  t.ref('pick', { step: 'mafia', id: 'p4' }); t.ref('fall', { ids: ['p4', 'p5'] }); t.ref('step', { i: 2 }); t.ref('card', { id: 'p3', role: 'mafia' });
-  assert.equal(JSON.stringify(plain('p3')), before, 'nothing the referee does at night can be seen');
+  assert.deepEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'].map(id => asked(t, id)), [['mafia'], ['mafia'], ['doctor'], ['detective'], ['cure', 'poison'], ['guess'], ['guess']]);
+  for (const id of ['p8', 'late', 'r']) assert.equal(asked(t, id), undefined, `${id} has nothing to say`);
+  for (const id of ['p3', 'p6', 'p8', 'late']) assert.ok(!JSON.stringify(t.game.view(id).tasks ?? '').includes('"kin"'), 'only a family hears of a family');
+});
+
+test('اللي يصير بالليل ما يوصل لموبايل ما يخصه', () => {
+  const t = table(7).deal('mafia', 'mafia', 'doctor', 'detective', C, C, C), ids = t.ids.slice(1);
+  t.ref('night');
+  const all = () => ids.map(id => JSON.stringify(t.game.view(id))), heard = f => { const old = all(); f(); const now = all(); return ids.filter((_, i) => now[i] !== old[i]); };
+  assert.deepEqual(heard(() => whisper(t, 'p3', 'doctor', 'p5')), ['p3']);
+  assert.deepEqual(heard(() => whisper(t, 'p1', 'mafia', 'p6')), ['p1', 'p2'], 'the family');
+  assert.deepEqual(heard(() => whisper(t, 'p7', 'guess', 'p1')), ['p7']);
+  assert.deepEqual(heard(() => t.act('p7', 'ready')), ['p7'], 'who has finished is for the referee');
+  assert.deepEqual(heard(() => t.ref('pick', { step: 'detective', id: 'p1' })), ['p4'], 'what the referee presses for him he sees as well');
+  assert.deepEqual(heard(() => { t.ref('fall', { ids: ['p5'] }); t.ref('step', { i: 2 }); t.ref('step', { i: 3 }); }), [], 'who falls is news for the morning');
+});
+
+test('اللاعب يختار من موبايله، لو الحكم يأشّر بداله: اختيار واحد عند الاثنين، والأخير يمشي', () => {
+  const t = table(6).deal('mafia', 'doctor', 'detective', C, C, C);
+  t.ref('night');
+  whisper(t, 'p2', 'doctor', 'p4');
+  assert.deepEqual([papers(t).picks.doctor, papers(t).said.doctor], [['p4'], { p2: ['p4'] }]);
+  t.ref('pick', { step: 'doctor', id: 'p5' });
+  assert.deepEqual([papers(t).picks.doctor, papers(t).said.doctor, t.game.view('p2').tasks[0].pick, t.game.view('p2').tasks[0].ref], [['p5'], undefined, ['p5'], true]);
+  whisper(t, 'p2', 'doctor', 'p6');
+  assert.deepEqual([papers(t).picks.doctor, papers(t).said.doctor, t.game.view('p2').tasks[0].ref], [['p6'], { p2: ['p6'] }, undefined]);
+  whisper(t, 'p2', 'doctor', []);
+  assert.deepEqual([papers(t).picks.doctor, papers(t).said.doctor], [undefined, { p2: [] }], 'nobody tonight is an answer too');
+  t.ref('pick', { step: 'doctor', id: 'p5' }); t.ref('pick', { step: 'doctor', ids: [] });
+  assert.deepEqual([papers(t).picks.doctor, papers(t).said.doctor], [undefined, undefined], 'the referee has taken it back, and nothing is said');
+  // he may not press what is not his, and nothing that his card forbids
+  whisper(t, 'p4', 'mafia', 'p5'); whisper(t, 'p2', 'mafia', 'p5'); whisper(t, 'r', 'mafia', 'p5');
+  assert.equal(papers(t).picks.mafia, undefined);
+  assert.throws(() => whisper(t, 'p3', 'detective', 'p3'), Oops);
+  whisper(t, 'p1', 'mafia', 'p4');
+  assert.deepEqual(papers(t).dead, ['p4']);
+  t.ref('day');
+  assert.deepEqual(t.game.news, [{ id: 'p4', how: 'night' }]);
+  whisper(t, 'p1', 'mafia', 'p5'); // too late
+  assert.ok(!t.game.who('p5').dead);
+});
+
+test('العائلة تشوف اختيارات بعض: الأكثر يمشي، وإذا تعادلوا الأخير، والحكم يحسمها', () => {
+  const t = table(9).deal('mafia', 'mafia', 'boss', C, C, C, C, C, C), mind = id => t.game.view(id).tasks[0];
+  t.ref('night');
+  whisper(t, 'p1', 'mafia', 'p4'); whisper(t, 'p2', 'mafia', 'p5');
+  assert.deepEqual(papers(t).picks.mafia, ['p5'], 'one against one: whoever pressed last');
+  assert.deepEqual([mind('p3').kin, mind('p3').pick], [{ p1: ['p4'], p2: ['p5'] }, []]);
+  whisper(t, 'p3', 'mafia', 'p4'); whisper(t, 'p2', 'mafia', 'p6');
+  assert.deepEqual(papers(t).picks.mafia, ['p4'], 'two against one');
+  assert.deepEqual(papers(t).said.mafia, { p1: ['p4'], p2: ['p6'], p3: ['p4'] });
+  assert.throws(() => whisper(t, 'p1', 'mafia', 'p3'), /ربعك/);
+  t.ref('pick', { step: 'mafia', id: 'p8' });
+  for (const id of ['p1', 'p2', 'p3']) assert.deepEqual(mind(id).pick, ['p8'], 'he has pressed for all of them');
+  whisper(t, 'p2', 'mafia', 'p7');
+  assert.deepEqual([papers(t).picks.mafia, papers(t).said.mafia], [['p8'], { p2: ['p7'] }], 'one alone does not turn it around');
+});
+
+test('السؤال اللي انجاوب ما يتبدل، والباقي مفتوح لحد الصبح', () => {
+  const t = table(6).deal('mafia', 'doctor', 'detective', C, C, C);
+  t.ref('night'); at(t, 'dawn');
+  whisper(t, 'p3', 'detective', 'p4'); // late, but nobody has to say aloud «wait for me»
+  assert.equal(papers(t).says.detective.yes, false, 'the referee has the answer at once');
+  assert.throws(() => whisper(t, 'p3', 'detective', 'p1'), Oops, 'one question a night, and he may have been told');
+  assert.deepEqual(t.game.view('p3').tasks[0].pick, ['p4']);
+  at(t, 'detective'); whisper(t, 'p3', 'detective', 'p1');
+  assert.equal(papers(t).says.detective.yes, true, 'while the referee is with him he may think again');
+  at(t, 'dawn'); whisper(t, 'p1', 'mafia', 'p5');
+  assert.deepEqual(papers(t).dead, ['p5']);
+  whisper(t, 'p2', 'doctor', 'p5');
+  assert.deepEqual(papers(t).dead, []);
+});
+
+test('الحكم صلّح منو مات: اللي يوصل بعده من الموبايلات ما يخربه، وتأشيرته هو تعيد العد', () => {
+  const t = table(6).deal('mafia', 'doctor', 'detective', C, C, C);
+  t.ref('night'); whisper(t, 'p1', 'mafia', 'p4'); t.ref('fall', { ids: ['p5'] });
+  whisper(t, 'p2', 'doctor', 'p4'); whisper(t, 'p6', 'guess', 'p1');
+  assert.deepEqual(papers(t).dead, ['p5']);
+  t.ref('pick', { step: 'mafia', id: 'p6' });
+  assert.deepEqual(papers(t).dead, ['p6']);
+  t.ref('fall', { ids: [] }); whisper(t, 'p1', 'mafia', 'p5'); t.ref('day');
+  assert.deepEqual(t.game.news, []);
+});
+
+test('«تم» من الموبايل: الحكم يعرف منو خلص، ومن يبدّل رأيه يرجع', () => {
+  const t = table(5).deal('mafia', 'doctor', C, C, C), ready = () => papers(t).ready;
+  t.act('p2', 'ready'); // nothing to finish yet
+  t.ref('night');
+  assert.deepEqual(ready(), []);
+  whisper(t, 'p2', 'doctor', 'p3'); t.act('p2', 'ready'); t.act('p4', 'ready');
+  assert.deepEqual([ready(), t.game.view('p2').done, t.game.view('p3').done], [['p2', 'p4'], true, undefined]);
+  whisper(t, 'p2', 'doctor', 'p4');
+  assert.deepEqual([ready(), t.game.view('p2').done], [['p4'], undefined]);
+  t.ref('card', { id: 'p4', role: 'detective' });
+  assert.deepEqual(ready(), [], 'he has another question now');
+  t.ref('day'); t.ref('dead', { id: 'p5' }); t.ref('night');
+  for (const id of ['p5', 'r']) t.act(id, 'ready');
+  assert.deepEqual(ready(), [], 'whoever is asked nothing has nothing to finish');
+});
+
+test('ويه الحكم هم: الجواب ينكتب الصبح بـ«شغلك» عند اللي سأل بس، والشك يصير إشاعة', () => {
+  const t = table(8).deal('mafia', 'forger', 'detective', C, C, C, C, C);
+  t.ref('night');
+  whisper(t, 'p3', 'detective', 'p4'); whisper(t, 'p2', 'forger', 'p4');
+  for (const id of ['p5', 'p6']) whisper(t, id, 'guess', 'p7');
+  assert.ok(!JSON.stringify(t.game.view('p3')).includes('notes'), 'not before the night is over');
+  t.ref('day');
+  assert.deepEqual(t.game.view('p3').card.notes, [{ n: 1, kind: 'detective', id: 'p4', yes: true }], 'as the forger wanted it');
+  for (const id of t.ids.filter(x => x !== 'p3')) assert.ok(!JSON.stringify(t.game.view(id).card ?? {}).includes('notes'), id);
+  for (const id of t.ids) assert.equal(t.game.view(id).paper.gossip, 'p7');
+  t.ref('night'); whisper(t, 'p5', 'guess', 'p1'); t.ref('day');
+  assert.equal(t.game.view('p5').paper.gossip, undefined, 'one alone is no rumour');
+});
+
+test('الوهمي ما عنده موبايل: الحكم يأشّر بداله، وإذا وياه واحد حقيقي يمشي اختياره', () => {
+  const t = table(2);
+  t.act('r', 'bots', { to: 6 }); t.deal('mafia', 'doctor', 'mafia', 'detective', C, C);
+  const [mafia, detective, a, b] = t.game.players.slice(2).map(s => s.id);
+  t.ref('night');
+  whisper(t, 'p1', 'mafia', a);
+  assert.deepEqual([papers(t).picks.mafia, papers(t).said.mafia, t.game.view('p1').tasks[0].kin], [[a], { p1: [a] }, { [mafia]: [] }]);
+  t.ref('pick', { step: 'detective', id: b });
+  assert.deepEqual([papers(t).picks.detective, t.game.steps().find(s => s.id === 'detective').who], [[b], [detective]]);
 });
 
 test('ترتيب الليل: طبيب، مافيا (والزعيم وياهم)، محقق، وبس الموجودين', () => {
@@ -382,17 +503,16 @@ test('موبايل الحكم ينطفي بالليل: بعد دقيقة الك�
   const t = table(5);
   t.act('r', 'ref', { id: 'p2' });
   t.act('r', 'start'); t.ref('night');
-  const { changes } = t, usual = JSON.stringify(t.game.view('p1'));
+  const { changes } = t, view = id => { const { seats, ...v } = t.game.view(id); return { ...v, seats: seats.map(({ on, ...s }) => s) }; }, usual = JSON.stringify(view('p1'));
   t.game.disconnect('p2');
   t.pass(AWAY - 1000);
-  assert.equal(JSON.stringify(t.game.view('p1')), usual, 'a phone that naps for a moment is nobody\'s business');
+  assert.equal(JSON.stringify(view('p1')), usual, 'a phone that naps for a moment is nobody\'s business');
   t.pass(1100);
   assert.ok(t.changes >= changes + 2, 'the others are told without anybody pressing');
   assert.equal(t.game.view('p1').lost, true);
-  const same = id => ({ ...t.game.view(id), me: '' });
-  for (const id of ['r', 'p3', 'p4', 'p5']) assert.deepEqual(same(id), same('p1'), 'and all of them the same');
+  for (const id of ['r', 'p3', 'p4', 'p5']) assert.equal(t.game.view(id).lost, true, 'all of them');
   t.game.connect('p2');
-  assert.equal(JSON.stringify(t.game.view('p1')), usual, 'he is back, the night goes on where it was');
+  assert.equal(JSON.stringify(view('p1')), usual, 'he is back, the night goes on where it was');
   assert.ok(t.game.view('p2').desk.night);
   t.game.disconnect('p2'); t.pass(AWAY + 100);
   assert.throws(() => t.act('p1', 'stop'), Oops);
@@ -435,9 +555,9 @@ test('فوضى: ناس تضغط أي شي بأي وقت، وما يخرب شي �
     let born = 0;
     for (let i = 0; i < 3000; i++) {
       const ids = t.game.list.map(s => s.id), id = any(ids), g = t.game;
-      const act = any(['set', 'ref', 'kick', 'bots', 'start', 'start', 'night', 'night', 'day', 'day', 'back', 'step', 'pick', 'pick', 'fall', 'dead', 'alive', 'card', 'timer', 'over', 'again', 'again', 'stop', 'me', 'seen', 'what']);
+      const act = any(['set', 'ref', 'kick', 'bots', 'start', 'start', 'night', 'night', 'day', 'day', 'back', 'step', 'pick', 'pick', 'fall', 'dead', 'alive', 'card', 'timer', 'over', 'again', 'again', 'stop', 'me', 'seen', 'what', 'choose', 'choose', 'choose']);
       const m = {
-        t: act, id: any([...ids, ...junk]), step: any(['doctor', 'mafia', 'mafia1', 'detective', 'dawn', ...junk]), role: any([...roles, ...junk]), gang: any([1, 2, ...junk]),
+        t: act, id: any([...ids, ...junk]), step: any(['doctor', 'mafia', 'mafia1', 'detective', 'guess', 'dawn', ...junk]), role: any([...roles, ...junk]), gang: any([1, 2, ...junk]),
         do: any(['start', 'pause', 'go', 'more', 'stop', ...junk]), ms: any([60_000, 1, ...junk]), win: any(['town', 'mafia', 1, 2, ...junk]), i: any([0, 1, 2, ...junk]), to: any([0, 4, 12, ...junk]),
         preset: any(['classic', 'surprise', 'gangs', 'custom', ...junk]), on: any([{ boss: true }, { doctor: false, boss: 'x' }, ...junk]), rules: any([{ reveal: false }, { reveal: true, calm: true }, ...junk]),
         mafia: any([1, 2, ...junk]), citizens: any([null, null, null, 2]), ids: any([[], [any(ids), any(ids)], [any(junk)], ...junk]), name: any(['علي', 'x'.repeat(500), ...junk]), face: any(['1234', ...junk]), how: any(['vote', ...junk]),
@@ -457,7 +577,11 @@ test('فوضى: ناس تضغط أي شي بأي وقت، وما يخرب شي �
         if (s.id === g.ref || g.phase === 'over') continue;
         assert.equal(v.desk, undefined);
         for (const x of v.seats ?? []) assert.ok(!x.card || (x.dead && g.set.rules.reveal), 'only open cards');
-        if (g.phase === 'night') assert.equal(v.card, undefined);
+        // at night a phone asks its owner, and hears of a family only when it is his
+        const card = g.who(s.id).card, kind = { doctor: 'doctor', detective: 'detective', ...(card && mob(card.role) && { [card.role]: 'mafia' }) }[card?.role];
+        assert.equal(!!v.tasks, g.phase === 'night' && !!card && !s.dead);
+        for (const x of v.tasks ?? []) assert.ok(x.kind === 'guess' || ROLES[card.role].wakes.includes(x.kind), `${x.kind} for ${card.role}`);
+        if (kind !== 'mafia') assert.ok(!JSON.stringify(v.tasks ?? []).includes('"kin"'));
       }
     }
   }

@@ -24,7 +24,7 @@ export function news() {
 
 /** What else happened tonight that everybody may know. */
 function also() {
-  const { v } = S, { bark, cut, two } = v.paper ?? {}, about = (line, s) => named(bend(PAPER[line], s.g), { who: name(s) }), gossip = seat(v.auto?.gossip);
+  const { v } = S, { bark, cut, two } = v.paper ?? {}, about = (line, s) => named(bend(PAPER[line], s.g), { who: name(s) }), gossip = seat(v.paper?.gossip);
   return [cut && PAPER.cut, bark && PAPER.bark, two && PAPER.two, ...v.seats.filter(s => s.quiet).map(s => about('quiet', s)), ...v.seats.filter(s => s.gone).map(s => about('gone', s)),
     gossip && about('gossip', gossip), v.letters && named(PAPER.letters, { who: [...v.letters].join(' ') })].filter(Boolean);
 }
@@ -42,7 +42,7 @@ export function Paper() {
       : html`<div class="photos all">${v.seats.filter(s => s.id !== v.ref && !s.dead && !s.out).slice(0, 5).map(s => html`<figure key=${s.id}><${Mug} face=${s.face} who=${s.id} mood="smug" /></figure>`)}</div>`}
     <p class="sub">${sub}</p>
     ${more.length > 0 && html`<ul class="also">${more.map((x, i) => html`<li key=${i}>${x}</li>`)}</ul>`}
-    <footer><p><b>تنبيه</b>${v.auto ? PAPER.auto : PAPER.look}</p>${more.length < 3 && html`<p><b>إعلان</b>${ad}</p>`}</footer>
+    <footer><p><b>تنبيه</b>${PAPER.look}</p>${more.length < 3 && html`<p><b>إعلان</b>${ad}</p>`}</footer>
   </article><${Btn} big on=${close}>${isRef() ? 'قريتها عليهم' : 'نبدي العركة'}<//></div>`;
 }
 

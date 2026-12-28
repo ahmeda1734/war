@@ -1,13 +1,13 @@
-// A game without a referee: what a phone asks its own player at night, the vote, and the counting (server/auto.js leads).
+// A game without a referee: the night, the vote, and the counting (server/auto.js leads).
 import { html, useEffect, useState } from '../../vendor/preact.js';
 import { calm, stage } from '../fx.js';
-import { ASK, AUTO, TALLY } from '../lines.js';
+import { AUTO, TALLY } from '../lines.js';
 import { act } from '../net.js';
-import { title } from '../shared/roles.js';
 import { bend, fill, num, walk } from '../shared/say.js';
 import { S, myself, nth, seat, set } from '../store.js';
 import { Btn, Done, IBtn, Icon, Mug, Name, clock, cls, useLeft, useSoon } from '../ui.js';
 import { Mute } from './arms.js';
+import { Ask } from './ask.js';
 import { falling } from './day.js';
 import { Job } from './job.js';
 
@@ -22,28 +22,9 @@ const Waiting = () => html`<p class="state wait"><i class="dots" />${S.v.auto.k 
 
 /* ---------- the night ---------- */
 
-const BAN = { twice: 'البارحة', kin: 'ربعك' };
-
-/** One question. A choice is sent at once, so a family sees what the others have in mind; the button only says that it stays. */
-function Ask({ task, last, next }) {
-  const { v } = S, { g } = myself(), { kind, count, ban, kin = {}, yes, why } = task, [q, tip] = ASK[kind];
-  const [pick, choose] = useSoon(task.pick, ids => act('choose', { step: task.id, ids })), half = count > 1 && kind !== 'mafia' && pick.length === 1;
-  const press = id => choose(pick.includes(id) ? pick.filter(x => x !== id) : [...pick, id].slice(-count));
-  const list = v.seats.filter(s => !s.dead && !s.out && (s.id !== v.me || !ban[s.id]));
-  const by = id => Object.entries(kin).filter(([, ids]) => ids.includes(id)).map(([k]) => seat(k)).filter(Boolean);
-  return html`<section class="say"><small>${kind === 'guess' ? 'سؤال للكل' : title(v.card.role, v.card.gang)}</small><p class="big">${bend(count > 1 && kind === 'mafia' ? 'ثار ابن الزعيم: اختاروا اثنين.' : q, g)}</p><p>${bend(tip, g)}</p></section>
-    ${why && html`<p class="hint ghost">${AUTO[why]}</p>`}
-    ${yes ? html`<div class="yesno" role="radiogroup" aria-label=${bend(q, g)}>${[['إي', ['yes']], ['لا', []]].map(([word, ids]) => html`<button type="button" role="radio" key=${word} aria-checked=${pick.length === ids.length} data-quick onClick=${() => choose(ids)}>${word}</button>`)}</div>`
-      : html`<div class=${cls('grid', 'picks', list.length < 7 && 'few')}>${list.map(s => {
-        const no = ban[s.id], on = pick.includes(s.id);
-        return html`<button type="button" class=${cls('pickme', kind, on && 'on')} key=${s.id} disabled=${!!no} aria-pressed=${on} data-quick onClick=${() => press(s.id)}><${Mug} face=${s.face} dim=${!!no}><i class="by">${by(s.id).map(k => html`<${Mug} face=${k.face} key=${k.id} />`)}</i><//><${Name}>${s.id === v.me ? 'إنت' : s.name}<//>${no && html`<small>${BAN[no]}</small>`}</button>`;
-      })}</div>`}
-    <footer class="dock"><${Btn} big kind=${pick.length || yes ? 'main' : 'plain'} off=${half} on=${next}>${half ? 'باقي واحد' : `${last ? 'تم' : 'التالي'}${pick.length || yes ? '' : '، بلا اختيار'}`}<//></footer>`;
-}
-
 /** Everybody gets the same dark page, whether he has something to do or not. */
 export function AutoNight() {
-  const { v } = S, a = v.auto, { g, dead } = myself(), tasks = a.tasks ?? [], [i, go] = useState(0), [done, finish] = useSoon(a.done, yes => (yes ? act('ready') : null)), [open, reopen] = useState(false);
+  const { v } = S, a = v.auto, { g, dead } = myself(), tasks = v.tasks ?? [], [i, go] = useState(0), [done, finish] = useSoon(a.done, yes => (yes ? act('ready') : null)), [open, reopen] = useState(false);
   const wait = !tasks.length || (done && !open), task = tasks[Math.min(i, tasks.length - 1)], line = a => bend(walk(a, nth(v), v.code), g);
   const next = () => { scrollTo(0, 0); if (i < tasks.length - 1) return go(i + 1); reopen(false); finish(true); };
   return html`<main class="page ref script auto">

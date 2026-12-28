@@ -1,12 +1,13 @@
 // The referee's papers: every name with its character, the order of the night with the lines to read, and who fell.
 import { html, useEffect, useRef } from '../../vendor/preact.js';
-import { ANSWER, CALL, DAWN, DID, FATE, HINT, PAPER, REMIND, STEP, TASK } from '../lines.js';
+import { ANSWER, CALL, DAWN, DID, FATE, FROM, HINT, PAPER, REMIND, STEP, TASK } from '../lines.js';
 import { act } from '../net.js';
 import { GANGS, ROLES, mob, team } from '../shared/roles.js';
 import { bend, count, num, walk } from '../shared/say.js';
 import { S, nth, save, seat, set } from '../store.js';
-import { Btn, Cast, Glyph, IBtn, Icon, Mug, Name, Player, RoleTag, Scene, Sheet, cls, name, named, useSoon } from '../ui.js';
+import { Btn, Cast, Done, Glyph, IBtn, Icon, Mug, Name, Player, RoleTag, Scene, Sheet, cls, name, named, useSoon } from '../ui.js';
 import { Arms } from './arms.js';
+import { By, those } from './ask.js';
 import { Headline, Timer, Today } from './day.js';
 
 const players = () => S.v.seats.filter(s => s.id !== S.v.ref);
@@ -38,13 +39,13 @@ export function RefCards() {
 const call = step => CALL[step.id] ?? CALL[step.kind];
 const BAN = { self: 'هو نفسه', twice: 'البارحة' };
 
-/** Everybody who can still be pointed at. `chosen`: the ids of those who are. note(id): a word on the picture. */
-function Pick({ step, chosen, press, note }) {
+/** Everybody who can still be pointed at. `chosen`: the ids of those who are. `said`: whom they have pressed on their own phones. note(id): a word on the picture. */
+function Pick({ step, chosen, press, said, note }) {
   const list = players().filter(s => s.card && !s.dead), shot = !step || ['mafia', 'killer', 'poison', 'sniper'].includes(step.kind);
   return html`<div class="grid picks">${list.map(s => {
     const ban = step?.ban[s.id], on = chosen.includes(s.id), word = ban ? BAN[ban] : on && note?.(s.id);
     return html`<button type="button" class=${cls('pickme', on && 'on', step?.kind)} key=${s.id} disabled=${!!ban} aria-pressed=${on} onClick=${() => press(s.id, on)}>
-      <${Mug} face=${s.face} dead=${on && shot ? 'night' : null} dim=${!!ban}>${!S.blind && html`<i class=${cls('corner', team(s.card.role))}><${Glyph} role=${s.card.role} /></i>`}<//><${Name}>${s.name}<//>${word && html`<small>${word}</small>`}</button>`;
+      <${Mug} face=${s.face} dead=${on && shot ? 'night' : null} dim=${!!ban}>${!S.blind && html`<i class=${cls('corner', team(s.card.role))}><${Glyph} role=${s.card.role} /></i>`}<${By} ids=${those(said, s.id)} /><//><${Name}>${s.name}<//>${word && html`<small>${word}</small>`}</button>`;
   })}</div>`;
 }
 
@@ -72,6 +73,16 @@ function Answer({ kind, says }) {
   return html`<div class=${cls('answer', kind === 'inspector' && 'tall', !says ? 'none' : how.startsWith('نزّل') ? 'mafia' : 'town')} role="status"><b>${word}</b><span>${how}${says?.near?.length > 0 && html`<small>ويا ${names(says.near)}</small>`}</span></div>`;
 }
 
+/** Have those of them who hold a phone all finished there? null when it is only pretend players. */
+const through = (who, ready) => { const real = who.filter(id => !seat(id)?.bot); return real.length ? real.every(id => ready.includes(id)) : null; };
+
+/** What the phones have to do with this step. There is always one line, or the faces below would move under the thumb. */
+function source({ id, who, asks, yes }, { said, ready }, pick) {
+  const over = through(who, ready), own = Object.values(said[id] ?? {}).some(ids => ids.some(x => pick.includes(x)));
+  const how = pick.length ? (asks ? 'asks' : own ? 'phone' : 'ref') : over === null ? 'bot' : over ? (yes ? 'no' : 'none') : 'wait';
+  return bend((who.length > 1 ? FROM.all[how] : null) ?? FROM[how], seat(who[0])?.g);
+}
+
 /** `told`: the server knows the pick, so its answer is about this one and not the one before. */
 function Step({ step, night, first, pick, choose, told }) {
   const { v } = S, line = call(step), idle = step.decoy || (step.meet && 'meet') || (step.sick && 'sick');
@@ -81,12 +92,12 @@ function Step({ step, night, first, pick, choose, told }) {
       <p class="big">${line.wake}</p>
       <p>${step.meet ? CALL.meet : line.ask}</p>
     </section>
-    ${step.who.length > 0 && html`<div class="awake">${step.who.map(seat).filter(Boolean).map(s => html`<span key=${s.id}><${Mug} face=${s.face} /><${Name}>${s.name}<//></span>`)}</div>`}
+    ${step.who.length > 0 && html`<div class="awake">${step.who.map(seat).filter(Boolean).map(s => html`<span key=${s.id}><${Mug} face=${s.face} /><${Name}>${s.name}<//>${night.said[step.id]?.[s.id]?.length > 0 && html`<${Icon} is="check" />`}</span>`)}</div>`}
     ${idle ? html`<p class="hint ghost">${step.decoy && html`<${Icon} is=${step.decoy === 'dead' ? 'skull' : 'check'} />`}${TASK[idle]}</p>`
-      : step.yes ? html`<h2>${TASK[step.kind]}</h2><div class="yesno" role="radiogroup" aria-label=${TASK[step.kind]}>${[['إي', ['yes']], ['لا', []]].map(([word, ids]) => html`<button type="button" role="radio" key=${word} aria-checked=${pick.length === ids.length} onClick=${() => choose(ids)}>${word}</button>`)}</div>`
-        : html`<h2>${step.kind === 'mafia' && step.count > 1 ? TASK.two : TASK[step.kind]}</h2>
+      : step.yes ? html`<h2>${TASK[step.kind]}</h2><p class="hint">${source(step, night, pick)}</p><div class="yesno" role="radiogroup" aria-label=${TASK[step.kind]}>${[['إي', ['yes']], ['لا', []]].map(([word, ids]) => html`<button type="button" role="radio" key=${word} aria-checked=${pick.length === ids.length} onClick=${() => choose(ids)}>${word}</button>`)}</div>`
+        : html`<h2>${step.kind === 'mafia' && step.count > 1 ? TASK.two : TASK[step.kind]}</h2><p class="hint">${source(step, night, pick)}</p>
           ${step.asks && html`<${Answer} kind=${step.kind} says=${pick.length && told ? night.says[step.id] : null} />`}
-          <${Pick} step=${step} chosen=${pick} press=${(id, on) => choose(on ? pick.filter(x => x !== id) : [...pick, id].slice(-step.count))} />`}
+          <${Pick} step=${step} chosen=${pick} said=${night.said[step.id]} press=${(id, on) => choose(on ? pick.filter(x => x !== id) : [...pick, id].slice(-step.count))} />`}
     <p class="then"><small>وبعدها</small>${line.sleep}</p>`;
 }
 
@@ -97,14 +108,14 @@ export function RefNight() {
 
 /** The whole night in a row of signs. It goes along with the referee when there are more than fit. */
 function Way({ steps, i, go, children }) {
-  const { v } = S, row = useRef();
+  const { v } = S, row = useRef(), { picks, ready } = v.desk.night, settled = s => picks[s.id]?.length >= (s.first ? s.count : 1) || (s.pick && through(s.who, ready));
   useEffect(() => {
     const box = row.current, now = box.children[i].getBoundingClientRect(), all = box.getBoundingClientRect();
     box.scrollBy({ left: now.left + now.width / 2 - all.left - all.width / 2, behavior: 'instant' });
   }, [i, steps.length]);
   return html`<main class="page ref script">
     <header class="top"><h1>ليلة ${num(v.n)}</h1><${Eye} /><${IBtn} is="people" label="كل الأدوار" on=${() => set({ sheet: { is: 'all' } })} /><${More} /></header>
-    <ol class="stations" data-lint="row" ref=${row}>${steps.map((s, k) => html`<li key=${s.id}><button type="button" class=${cls(k === i && 'now', k < i && 'past')} aria-current=${k === i ? 'step' : null} onClick=${() => go(k)}>${s.kind === 'dawn' ? html`<${Icon} is="sun" />` : html`<${Glyph} role=${s.kind} />`}<span>${s.gang ? GANGS[s.gang].replace('عصابة ', '') : STEP[s.kind]}</span></button></li>`)}</ol>
+    <ol class="stations" data-lint="row" ref=${row}>${steps.map((s, k) => html`<li key=${s.id}><button type="button" class=${cls(k === i && 'now', k < i && 'past', settled(s) && 'set')} aria-current=${k === i ? 'step' : null} onClick=${() => go(k)}>${s.kind === 'dawn' ? html`<${Icon} is="sun" />` : html`<${Glyph} role=${s.kind} />`}<span>${s.gang ? GANGS[s.gang].replace('عصابة ', '') : STEP[s.kind]}</span></button></li>`)}</ol>
     ${children}
   </main>`;
 }
@@ -115,8 +126,15 @@ function Station({ i, go, sure }) {
   const [pick, choose, told] = useSoon(night.picks[step.id] ?? [], ids => act('pick', { step: step.id, ids })), none = step.pick && !pick.length, half = step.first && step.count > 1 && pick.length === 1;
   useEffect(() => scrollTo(0, 0), []);
   return html`${dawn ? html`<${Dawn} night=${night} sure=${sure} />` : html`<${Step} step=${step} night=${night} first=${i === 0} pick=${pick} choose=${choose} told=${told} />`}
-    <footer class="dock two"><${Btn} kind="plain" on=${() => (i ? go(i - 1) : act('back'))}>${i ? 'رجوع' : 'ألغي الليل'}<//>
+    <footer class="dock two"><${Phones} night=${night} go=${dawn ? null : go} /><${Btn} kind="plain" on=${() => (i ? go(i - 1) : act('back'))}>${i ? 'رجوع' : 'ألغي الليل'}<//>
       ${dawn ? html`<${Btn} on=${() => act('day')}><${Icon} is="sun" />طلّع الصبح<//>` : html`<${Btn} kind=${none ? 'plain' : 'main'} off=${half} on=${() => go(i + 1)}>${half ? 'باقي واحد' : none ? 'التالي، بلا اختيار' : 'التالي'}<//>`}</footer>`;
+}
+
+/** How many have finished on their own phones, and when all have, the short way to the morning. */
+function Phones({ night: { ready, steps }, go }) {
+  const all = players().filter(s => s.card && !s.dead && !s.bot), k = all.filter(s => ready.includes(s.id)).length, [count, over, none] = FROM.done;
+  if (!all.length) return null;
+  return k === all.length && go ? html`<button type="button" class="state" onClick=${() => go(steps.length - 1)}><${Icon} is="check" /><u>${over}</u></button>` : html`<p class="state">${k ? html`${count} <${Done} k=${k} of=${all.length} />` : none}</p>`;
 }
 
 /* ---------- the day ---------- */
@@ -170,7 +188,7 @@ function CardSheet({ s }) {
   return html`<${Sheet} title=${`ورقة ${s.name}`}><p class="hint">${bend('محد يعرف غيرك. [هو|هي] [يعرف|تعرف] من [يشوف|تشوف] ورقت[ه|ها].', s.g)}</p><${Cast} deck=${deck} row=${row} /><//>`;
 }
 
-export const AllSheet = () => html`<${Sheet} title="كل الأدوار"><${Roster} note=${s => s.dead && html`<small class="fate">ميت</small>`} /><//>`;
+export const AllSheet = () => html`<${Sheet} title="كل الأدوار"><${Roster} note=${s => (s.dead ? html`<small class="fate">ميت</small>` : S.v.desk.night?.ready.includes(s.id) && html`<small class="fate">${bend('خلّص[|ت]', s.g)}</small>`)} /><//>`;
 
 export function WinSheet() {
   const { deck, desk } = S.v, has = r => players().some(s => s.card?.role === r);

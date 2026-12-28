@@ -100,31 +100,29 @@ test('الموبايل المطفي ما يوگف اللعبة', () => {
 test('بالليل كل موبايل يسأل صاحبه بس، والعادي ينسأل سؤال تمويه', () => {
   const t = round('mafia', 'boss', 'detective', 'witch', C, C, C, C);
   look(t);
-  const tasks = id => auto(t, id).tasks.map(x => x.id);
+  const tasks = id => t.game.view(id).tasks.map(x => x.id);
   assert.deepEqual([tasks('r'), tasks('p1'), tasks('p2'), tasks('p3'), tasks('p4')], [['mafia'], ['mafia'], ['detective'], ['cure', 'poison'], ['guess']]);
   t.act('r', 'choose', { step: 'mafia', ids: ['p5'] });
-  assert.deepEqual(auto(t, 'p1').tasks[0].kin, { r: ['p5'] }, 'the family sees whom the others mean');
+  assert.deepEqual(t.game.view('p1').tasks[0].kin, { r: ['p5'] }, 'the family sees whom the others mean');
   assert.throws(() => t.act('r', 'choose', { step: 'mafia', ids: ['p1'] }), /ربعك/);
   t.act('p4', 'choose', { step: 'mafia', ids: ['p6'] }); // not his business
-  assert.equal(t.game.auto.said.p4, undefined);
+  assert.ok(!t.game.night.said.some(x => x.id === 'p4'));
   for (const id of ['p2', 'p3', 'p4', 'p5']) {
     const s = JSON.stringify({ ...t.game.view(id), card: null, deck: null, set: null });
     assert.ok(!s.includes('mafia') && !s.includes('"kin"'), id);
   }
   // two rumours about the same person make one in the paper
   night(t, { p1: { mafia: 'p5' }, p3: { cure: 'p5', poison: [] }, p4: { guess: 'p6' }, p5: { guess: 'p6' } });
-  assert.deepEqual([t.game.news, auto(t).gossip], [[], 'p6']);
+  assert.deepEqual([t.game.news, t.game.view('p1').paper.gossip], [[], 'p6']);
   talk(t); vote(t); go(t);
-  assert.deepEqual(auto(t, 'p3').tasks.map(x => x.id), ['poison'], 'the bottle is empty');
+  assert.deepEqual(t.game.view('p3').tasks.map(x => x.id), ['poison'], 'the bottle is empty');
 });
 
-test('المافيا يختلفون: ياخذون الأكثر، والوهمي يمشي ويه ربعه', () => {
-  for (let i = 0; i < 6; i++) {
-    const t = round('mafia', 'mafia', 'mafia', C, C, C, C, C);
-    look(t);
-    night(t, { r: { mafia: 'p4' }, p1: { mafia: 'p5' }, p2: { mafia: 'p5' } });
-    assert.deepEqual(t.game.news.map(x => x.id), ['p5']);
-  }
+test('المافيا يختلفون: ياخذون الأكثر، وإذا تعادلوا الأخير', () => {
+  const said = what => { const t = round('mafia', 'mafia', 'mafia', C, C, C, C, C); look(t); night(t, what); return t.game.news.map(x => x.id); };
+  assert.deepEqual(said({ r: { mafia: 'p4' }, p1: { mafia: 'p5' }, p2: { mafia: 'p5' } }), ['p5']);
+  assert.deepEqual(said({ p1: { mafia: 'p5' }, p2: { mafia: 'p5' }, r: { mafia: 'p4' } }), ['p5']);
+  assert.deepEqual(said({ p1: { mafia: 'p5' }, r: { mafia: 'p4' } }), ['p4'], 'he has seen what the other one wants, and still pressed');
 });
 
 test('التصويت: الأغلبية تطرد، والتعادل ما يطرد أحد، و«محد» صوت مثل غيره', () => {
@@ -252,12 +250,12 @@ test('ألعاب كاملة عشوائية بلا حكم: ما توگف، وما
       const { game } = t, before = game.auto?.stage, me = one(t.ids), v = game.view(me), other = one(t.ids), press = (...x) => { try { t.act(me, ...x); } catch (e) { assert.ok(e instanceof Oops, e.stack); } };
       // what a phone hears about others: no card of anybody alive unless it has been opened, and nobody's answers
       for (const s of v.seats ?? []) if (!s.dead && !s.open) assert.equal(s.card, null);
-      for (const s of v.seats ?? []) if (s.dead && !game.set.rules.reveal) assert.equal(s.card, null);
-      const rest = JSON.stringify({ ...v, card: null, deck: null, set: null, seats: v.seats?.filter(s => !s.card), auto: { ...v.auto, tasks: null } });
+      for (const s of v.seats ?? []) if (s.dead && !game.set.rules.reveal && !game.who(s.id).open) assert.equal(s.card, null); // a prince they have seen stays seen
+      const rest = JSON.stringify({ ...v, card: null, deck: null, set: null, seats: v.seats?.filter(s => !s.card), tasks: null });
       assert.ok(!secret.some(r => rest.includes(`"${r}"`) && !['mafia', 'prince', 'goat', 'hero'].includes(r)), rest);
-      if (!mob(game.who(me).card.role)) assert.ok(!JSON.stringify(v.auto.tasks ?? []).includes('"kin"'), me);
+      if (!mob(game.who(me).card.role)) assert.ok(!JSON.stringify(v.tasks ?? []).includes('"kin"'), me);
       if (before === 'cards') press('seen');
-      if (before === 'night') { for (const task of v.auto.tasks ?? []) press('choose', { step: task.id, ids: task.yes ? [YES] : [other, one(t.ids)] }); press('ready'); }
+      if (before === 'night') { for (const task of v.tasks ?? []) press('choose', { step: task.id, ids: task.yes ? [YES] : [other, one(t.ids)] }); press('ready'); }
       if (before === 'talk') { press('ready'); press('throw', { id: other, what: 'shoe' }); if (rnd(6) === 0) press('boom', { id: other }); press('letter', { c: 'س' }); }
       if (before === 'vote') press('vote', { id: rnd(4) ? other : null });
       if (before === 'count') press('ready');

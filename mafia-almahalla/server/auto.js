@@ -12,12 +12,10 @@ export const TIMES = { cards: 90_000, night: 75_000, vote: 60_000, count: 25_000
 export const NAP = 20_000;
 const BEAT = 900;    // from the last press to what comes next
 const ALONE = 8_000; // the longest stage when only pretend players are still alive
-/** What everybody without anything to do is asked, so that nobody can be found out by a phone that stays dark. */
-const GUESS = 'guess';
 
 export class Auto {
   constructor(game) {
-    Object.assign(this, { game, stage: null, ready: new Set(), said: {}, votes: {}, tally: null, gossip: null, round: 1 });
+    Object.assign(this, { game, stage: null, ready: new Set(), votes: {}, tally: null, round: 1 });
   }
 
   /* ---------- the clock ---------- */
@@ -25,7 +23,6 @@ export class Auto {
   go(stage, ms = TIMES[stage]) {
     const { game } = this;
     Object.assign(this, { stage, ready: new Set(), leaving: false });
-    if (stage === 'night') this.said = {};
     if (stage === 'vote') this.votes = {};
     if (!this.needed().length) ms = Math.min(ms, ALONE);
     game.timer = { total: ms, left: ms, end: game.clock.now() + ms };
@@ -75,33 +72,6 @@ export class Auto {
 
   /* ---------- the night ---------- */
 
-  /** What one phone asks tonight: what its character may do, or the question everybody else gets. */
-  tasks(s) {
-    const { game } = this, mine = game.steps().filter(x => x.who.includes(s.id));
-    const why = mine.some(x => x.sick) ? 'sick' : mine.some(x => x.meet) ? 'meet' : undefined;
-    const own = mine.filter(x => x.pick).map(({ id, kind, ban, yes, count, who, gang }) => {
-      const task = { id, kind, yes, count, ban: { ...ban } };
-      if (kind === 'mafia') {
-        for (const x of game.list) if (x.card && mob(x.card.role) && x.card.gang === gang) task.ban[x.id] = 'kin';
-        task.kin = Object.fromEntries(who.filter(id => id !== s.id).map(id => [id, this.said[id]?.mafia ?? this.said[id]?.[`mafia${gang}`] ?? []]));
-      }
-      return task;
-    });
-    return (own.length ? own : [{ id: GUESS, kind: GUESS, count: 1, ban: { [s.id]: 'self' } }]).map(t => ({ ...t, why, pick: this.said[s.id]?.[t.id] ?? [] }));
-  }
-  choose(s, step, ids) {
-    const task = this.stage === 'night' && s.card && !s.dead && this.tasks(s).find(t => t.id === step);
-    if (!task) return;
-    this.said[s.id] = { ...this.said[s.id], [task.id]: this.game.aims(task, ids) };
-    this.ready.delete(s.id);
-  }
-  /** What a step comes down to: what its owner has chosen, and in a family what most of them have. Pretend players only choose where nobody else does. */
-  gather(step) {
-    const { game } = this, said = step.who.flatMap(id => this.said[id]?.[step.id] ?? []);
-    const all = said.length || !step.who.some(id => game.who(id).bot) ? said : this.dream(step), n = {};
-    for (const id of all) n[id] = (n[id] ?? 0) + 1;
-    return shuffle(Object.keys(n), game.rng).sort((a, b) => n[b] - n[a]).slice(0, step.count);
-  }
   /** A pretend player has a think. */
   dream(step) {
     const { game } = this, { rng } = game, rare = ['power', 'cure', 'poison', 'sniper', 'inspector', 'trouble'].includes(step.kind);
@@ -109,15 +79,11 @@ export class Auto {
     if (step.yes) return [YES];
     return shuffle(game.list.filter(s => s.card && !s.dead && !step.ban[s.id] && !(step.kind === 'mafia' && mob(s.card.role) && s.card.gang === step.gang)), rng).slice(0, step.count).map(s => s.id);
   }
-  /** The night is over. */
+  /** The night is over. Pretend players have only chosen where nobody else has. */
   wake() {
-    const { game } = this, steps = game.steps(), picks = {}, n = {};
-    for (const step of steps) { const ids = step.pick ? this.gather(step) : []; if (ids.length) picks[step.id] = ids; }
-    for (const x of Object.values(this.said)) for (const id of x[GUESS] ?? []) n[id] = (n[id] ?? 0) + 1;
+    const { game } = this, steps = game.steps(), picks = game.picks(steps);
+    for (const step of steps) if (step.pick && !picks[step.id] && step.who.some(id => game.who(id).bot)) { const ids = this.dream(step); if (ids.length) picks[step.id] = ids; }
     game.dawn(steps, picks);
-    // whom most of those without a job had in mind; only when it is really one, and he is still here
-    const most = Math.max(0, ...Object.values(n)), them = Object.keys(n).filter(id => n[id] === most);
-    this.gossip = most > 1 && them.length === 1 && !game.who(them[0])?.dead ? them[0] : null;
     this.round = 1;
     if (decided(game.list, game.gangs)) this.go('end'); else this.go('talk', game.set.talk * 60_000);
   }
@@ -174,13 +140,11 @@ export class Auto {
   view(s) {
     const need = this.needed(), v = { stage: this.stage, done: this.ready.has(s.id), k: need.filter(x => this.ready.has(x.id)).length, of: need.length };
     const plays = s.card && !s.dead;
-    if (this.stage === 'night' && plays) v.tasks = this.tasks(s);
     if (this.stage === 'vote' || this.stage === 'count') v.round = [this.round, this.game.rounds];
     if (this.stage === 'vote') {
       if (plays && !s.gone) v.vote = { mine: this.votes[s.id], only: { fool: 'some', dove: 'none' }[s.card.role] ?? null };
     }
     if (this.stage === 'count') v.tally = this.tally;
-    if (this.game.phase === 'day' && this.gossip) v.gossip = this.gossip;
     return v;
   }
 }

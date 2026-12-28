@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { inflateSync } from 'node:zlib';
+import { ROLES as CHARACTERS } from '../../public/js/shared/roles.js';
 import { serve } from '../../server/index.js';
 import { SHAPES, lint, lose, phone, sleep, until } from './phones.mjs';
 
@@ -86,6 +87,13 @@ async function alike(a, b) {
   await eye.close();
   return r;
 }
+/** What somebody across the table sees of a page, who cannot read it: the picture without its words, and the colours these have. */
+const glance = async p => {
+  const inks = await p.evaluate(() => { document.documentElement.style.webkitTextFillColor = 'transparent'; return [...new Set([...document.querySelectorAll('main *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())).map(e => getComputedStyle(e).color))]; });
+  const png = await p.screenshot();
+  await p.evaluate(() => { document.documentElement.style.webkitTextFillColor = ''; });
+  return { inks, png };
+};
 /** Does the page go on into the phone's own strips above and below it? Everything outside has the colour of the upper edge (`--edge`), and what sticks to
  *  the lower one has a colour of its own, because Safari takes that for its bar and sees no gradient. `known`: the kinds of page that have been looked at. */
 async function rim(p, known) {
@@ -181,6 +189,78 @@ const parts = {
     assert.ok(!first.equals(await host.screenshot()), 'the referee sees something else');
     await rest[3].mouse.up();
     await late.context().close();
+    await done();
+  },
+
+  /** With a referee: what somebody does at night he does on his own phone, or he points and the referee presses. One choice, and both see it. */
+  async both() {
+    const { host, rest, code, done } = await room(8), { game } = app.rooms.find(code), me = p => view(p).seats.find(s => s.id === view(p).me), of = r => rest.filter(p => view(p).card.role === r);
+    await press(host, 'وزّع الورق'); await Promise.all(rest.map(p => p.waitForSelector('.hold')));
+    const [bad, pal] = of('mafia'), [doc] = of('doctor'), [cop] = of('detective'), [man, girl, last] = of('citizen'), open = p => press(p, 'شغل الليلة');
+    const face = (p, q) => p.locator('.pickme', { hasText: p === q ? 'إنت' : me(q).name }), on = (p, q) => face(p, q).and(p.locator('.on')).waitFor(), choose = async (p, q) => { await tap(p, face(p, q)); await on(p, q); };
+    const same = async (list, what) => { await sleep(300); const [first, ...others] = await Promise.all(list.map(p => p.screenshot())); others.forEach(x => assert.ok(first.equals(x), `${what}: one of the phones looks different`)); }, step = name => tap(host, host.locator('.stations button', { hasText: name }));
+    await press(host, /نزّل الليل/); await Promise.all(rest.map(p => p.waitForSelector('.night'))); await same(rest, 'before');
+    await Promise.all(rest.map(open)); await Promise.all(rest.map(p => p.waitForSelector('.near')));
+    for (const p of [man, girl, last]) assert.match(await text(p), /سؤال للكل/, 'whoever has nothing to do is asked something too');
+    // whoever sits across the table and cannot read it sees the same page on all of them
+    const seen = await Promise.all(rest.map(glance)), plain = seen[rest.indexOf(man)];
+    for (const [i, x] of seen.entries()) { const who = `the page of a ${view(rest[i]).card.role}`; assert.ok(await alike(plain.png, x.png), `${who} looks different`); assert.deepEqual(x.inks.filter(c => !plain.inks.includes(c)), [], `${who} has colours of its own`); }
+
+    // the family sees what they have in mind, and so does the referee; nobody else does
+    await choose(bad, man); await pal.locator('.pickme:has(.by .mug)', { hasText: me(man).name }).waitFor();
+    for (const p of [doc, cop, man, girl, last]) assert.equal(await p.locator('.by .mug').count(), 0, 'only the family');
+    assert.ok(await face(bad, pal).isDisabled(), 'not one of them');
+    await step('المافيا'); await on(host, man); assert.equal(await face(host, man).locator('.by .mug').count(), 1); await host.getByText('وصل من موبايلاتهم').waitFor();
+    // the doctor points, and the referee presses for him
+    await step('الطبيب'); await host.getByText(/من موبايل(ه|ها)، لو إنت/).waitFor(); await pick(host, me(cop).name); await on(doc, cop); await doc.getByText(/الحكم أشّر بدال/).waitFor();
+    // he thinks again, on his own phone
+    await choose(doc, girl); await on(host, girl); assert.equal(await host.locator('.pickme.on').count(), 1); await doc.getByText(/اختار[ي]? من هنا/).waitFor();
+    // the detective asks without a word, and the referee has the answer for his thumb
+    await choose(cop, bad); await step('المحقق'); await host.locator('.answer.mafia').waitFor();
+    for (const p of [man, girl]) await choose(p, last);
+    // a phone that is put away is dark when it comes back, and has forgotten nothing
+    await cop.reload(); await cop.locator('.night footer button').waitFor(); await sleep(400); await open(cop); await on(cop, bad);
+    await cop.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await cop.waitForSelector('.night');
+    await host.getByText('بعد محد خلّص').waitFor(); await open(cop);
+    await press(last, 'غطّيها'); await last.waitForSelector('.night'); assert.equal(view(host).desk.night.ready.length, 0, 'covered is not finished'); await open(last);
+    for (const p of rest) await press(p, await btn(p, 'تم').isEnabled() ? 'تم' : 'ولا واحد');
+    await Promise.all(rest.map(p => p.getByText('وصل. كمّلوا نوم.').waitFor())); await same(rest, 'after');
+    await press(host, 'كلهم خلصوا. روح للصبح'); await host.locator('.stations .now', { hasText: 'الصبح' }).waitFor(); await press(host, /طلّع الصبح/);
+    await Promise.all([host, ...rest].map(async p => { await p.waitForSelector('.gazette'); const t = await p.locator('.gazette').innerText(); assert.ok(t.includes(me(man).name), 'the dead'); assert.ok(t.includes(me(last).name), 'and the gossip'); await paper(p); }));
+
+    // the answer waits behind the button that everybody has
+    for (const [p, words] of [[cop, /مافيا/], [girl, /ما عند[كچ] شغل/]]) { await press(p, /^شغل/); assert.match(await p.locator('.sheet').innerText(), words); await press(p, 'سدّها'); }
+    for (const p of rest) {
+      assert.equal(await p.locator('.job').count(), 1);
+      if (p !== cop) assert.ok(!p.wire.some(f => f.includes('"notes"')), 'the answer went to the wrong phone');
+      for (const f of p.wire) { assert.ok(!f.includes('"desk"')); if (p !== bad && p !== pal) assert.ok(!f.includes('"kin"'), 'whom the family has in mind'); for (const [, role] of f.matchAll(/"role":"(\w+)"/g)) assert.ok([view(p).card.role, 'citizen'].includes(role), 'somebody else\'s card on the wire'); } // the dead man was a citizen
+    }
+    // the second night: the dead has the same dark phone, and nothing to do; the referee does the rest alone
+    await press(host, /نزّل الليل/); await Promise.all(rest.map(p => p.waitForSelector('.night'))); await same(rest, 'the second night');
+    await open(man); await man.getByText(/إنت[ي]? ميت|ارتاح|شوف/).first().waitFor(); await press(man, 'غطّيها');
+    await step('المافيا'); await pick(host, me(doc).name); await dawn(host); await press(host, /طلّع الصبح/);
+    await Promise.all(rest.map(p => p.waitForSelector('.gazette'))); assert.ok((await text(girl)).includes(me(doc).name)); assert.equal(game.list.filter(s => s.dead).length, 2);
+    await done();
+  },
+
+  /** Whatever a phone asks at night beside the others: the same boxes in the same places, on every shape, for every character. Only the words differ. */
+  async near() {
+    const { host, rest, code, done } = await room(9), { game } = app.rooms.find(code), seat = p => game.who(view(p).me), wakes = Object.keys(CHARACTERS).filter(r => CHARACTERS[r].wakes?.length);
+    const boxes = p => p.evaluate(() => { scrollTo(0, 0); return [...document.querySelectorAll('main, main *')].filter(e => e.matches('.top, .ibtn, .hint, .say, .grid, .pickme, .mug, .dock, .btn')).map(e => { const r = e.getBoundingClientRect(); return `${e.className.split(' ')[0]} ${[r.x, r.y, r.width, r.height].map(Math.round).join()}`; }).join('\n'); });
+    await press(host, 'وزّع الورق'); await Promise.all(rest.map(p => p.waitForSelector('.hold')));
+    await press(host, /نزّل الليل/); await Promise.all(rest.map(p => press(p, 'شغل الليلة')));
+    const plain = rest[0], known = new Set();
+    for (let from = 0; from < wakes.length; from += rest.length - 1) {
+      const roles = ['citizen', ...wakes.slice(from, from + rest.length - 1)]; while (roles.length < rest.length) roles.push('mafia');
+      rest.forEach((p, i) => { seat(p).card = { role: roles[i], gang: 0, seen: true, fresh: false }; }); game.changed();
+      await until(() => rest.every((p, i) => view(p).card.role === roles[i]), 'the new cards'); await until(async () => (await Promise.all(rest.map(p => p.locator('.near .grid').count()))).every(n => n === 1), 'the questions');
+      for (const [name, size] of Object.entries(SHAPES)) {
+        await Promise.all(rest.map(p => p.setViewportSize({ width: size[0], height: size[1] }))); await sleep(150);
+        const [want, ...all] = await Promise.all(rest.map(boxes)); all.forEach((x, i) => assert.equal(x, want, `${name}: the page of a ${roles[i + 1]} is another one than that of a citizen`));
+      }
+      for (const p of rest) for (const t of view(p).tasks) known.add(t.kind);
+    }
+    assert.equal(known.size, 20, `every question has been looked at: ${[...known]}`); assert.equal(view(plain).tasks[0].kind, 'guess');
     await done();
   },
 
@@ -470,13 +550,9 @@ const parts = {
       is([step(), night().picks], ['mafia', { doctor: [a.id], mafia: [b.id] }], 'a face pressed right after «التالي» belongs to the new step');
       await twice(btn(h, 'التالي')); is(step(), 'detective', '«التالي» twice is one step');
       // the referee's thumb goes up or down by this: at no moment may the answer be about the face chosen before
-      const told = h.evaluate(async ms => {
-        const out = new Set(), end = performance.now() + ms;
-        while (performance.now() < end) { out.add([document.querySelector('.pickme.on .name')?.textContent, document.querySelector('.answer b')?.textContent].join('|')); await new Promise(requestAnimationFrame); }
-        return [...out].filter(x => !x.endsWith('|؟'));
-      }, rest * 2 + 400);
+      await h.evaluate(() => { const out = window.told = new Set(); (function look() { out.add([document.querySelector('.pickme.on .name')?.textContent, document.querySelector('.answer b')?.textContent].join('|')); if (window.told) requestAnimationFrame(look); })(); });
       for (const s of [bad, good]) { await tap(h, face(s.name)); await sleep(rest); }
-      is(await told, [`${bad.name}|مافيا`, `${good.name}|مو مافيا`], 'what the detective is told');
+      is(await h.evaluate(() => { const all = [...window.told].filter(x => !x.endsWith('|؟')); window.told = null; return all; }), [`${bad.name}|مافيا`, `${good.name}|مو مافيا`], 'what the detective is told');
       await twice(btn(h, 'التالي')); is([view(h).phase, step()], ['night', 'dawn'], 'and never brings the morning');
       is(night().dead, [b.id], 'who fell');
       await twice(face(a.name)); is(night().dead, [b.id, a.id], 'one more dead, pressed twice');
@@ -553,10 +629,16 @@ const parts = {
     await press(host, 'وزّع الورق');
     await press(ref, /نزّل الليل/);
     await p.waitForSelector('.night');
-    await ref.context().close();
-    const gone = () => { game.who(game.ref).off -= 61_000; game.changed(); }; // a minute later
-    await until(() => !game.who(game.ref).on, 'the server to notice');
-    gone();
+    const gone = () => { Object.assign(game.who(game.ref), { on: false, off: Date.now() - 61_000 }); game.changed(); }; // and a minute later
+    // a phone that was open when he vanished is dark when he is back, and nothing lies over its button when its own line is cut
+    await press(p, 'شغل الليلة'); await p.waitForSelector('.near');
+    gone(); await p.getByText('الحكم اختفى').waitFor();
+    game.who(game.ref).on = true; game.changed(); await p.getByText('الزر عند الكل').waitFor();
+    await p.context().setOffline(true); for (const s of app.io.sockets.sockets.values()) if (s.data.seat?.id === view(p).me && s.data.seat.room.code === code) s.conn.close();
+    await p.waitForSelector('.lost'); if (SHOTS) await p.screenshot({ path: `${SHOTS}/lost-line.png` });
+    const [bar, line] = await Promise.all(['.lost', '.night footer p'].map(x => p.locator(x).boundingBox())); assert.ok(line.y + line.height <= bar.y, `the words about the line lie over the button: ${line.y + line.height} > ${bar.y}`);
+    await p.context().setOffline(false); await p.waitForSelector('.lost', { state: 'detached' });
+    await ref.context().close(); await until(() => !game.who(game.ref).on, 'the server to notice'); gone();
     await Promise.all([host, p].map(x => x.getByText('الحكم اختفى').waitFor()));
     if (SHOTS) await host.screenshot({ path: `${SHOTS}/lost-host.png` });
     assert.equal(await p.getByRole('button').count(), 0);
@@ -677,6 +759,8 @@ for (const [shape, size] of Object.entries(SHAPES)) parts[`shape-${shape}`] = as
   const boss = rest.find(x => view(x).card.role === 'boss');
   if (boss) await hold(boss, () => see(boss, 'card-boss'));
   await press(h, /نزّل الليل/); await p.waitForSelector('.night'); await see(p, 'night');
+  await press(fam, 'شغل الليلة'); await fam.waitForSelector('.near'); await see(fam, 'lit'); await tap(fam, fam.locator('.pickme:not(:disabled)').last()); await fam.waitForSelector('.pickme.on'); await see(fam, 'lit-on');
+  await press(fam, 'تم'); await fam.getByText('وصل. كمّلوا نوم.').waitFor(); await see(fam, 'night-done');
   for (let i = 0; i < 6 && !await btn(h, /طلّع الصبح/).count(); i++) {
     const c = h.locator('.pickme:not(:disabled)'); await tap(h, c.nth((i * 2 + 2) % await c.count())); await h.waitForSelector('.pickme.on');
     await see(h, `step-${i}`);

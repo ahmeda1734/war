@@ -104,8 +104,8 @@ export function useMedia(query) {
 }
 export const LYING = '(orientation: landscape) and (max-height: 520px)';
 
-/** «٣ من ٥»: how many are done, in a game without a referee. */
-export const Done = () => html`<b class="done">${num(S.v.auto.k)} من ${num(S.v.auto.of)}</b>`;
+/** «٣ من ٥»: how many are done; in a game without a referee the server counts them. */
+export const Done = ({ k = S.v.auto.k, of = S.v.auto.of }) => html`<b class="done">${num(k)} من ${num(of)}</b>`;
 
 /** Characters (`all` of them, or some) as a list with headings: those of this deck first, when it is no secret. row(role) draws one. */
 export function Cast({ row, deck, all: list = Object.keys(ROLES) }) {

@@ -47,7 +47,7 @@ test('كل موبايل يشوف نفس الضربة، وما بيها ولا ك
     assert.ok(t.ids.includes(h.at));
   }
   t.ref('night');
-  for (const id of t.ids.slice(1)) for (const k of ['air', 'arms', 'seats']) assert.equal(t.game.view(id)[k], undefined, 'nothing of it at night');
+  for (const id of t.ids) assert.equal(t.game.view(id).arms, undefined, 'nothing to throw at night');
 });
 
 test('الغلط بالرمي ما يضر أحد', () => {

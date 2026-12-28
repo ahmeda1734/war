@@ -3,7 +3,7 @@ import { html, render } from '../vendor/preact.js';
 import { air } from './air.js';
 import { stage } from './fx.js';
 import { heard, seated, takeBack } from './net.js';
-import { S, auto, isHost, isRef, nth, onChange, set, tab } from './store.js';
+import { S, isDark, isHost, isRef, nth, onChange, set, tab } from './store.js';
 import { setMute } from './sfx.js';
 import { Btn } from './ui.js';
 import { AutoNight, Count, Vote } from './screens/auto.js';
@@ -13,7 +13,7 @@ import { ForgeSheet } from './screens/fake.js';
 import { CodeSheet, Door, Home, Returning, Studio } from './screens/home.js';
 import { JobSheet } from './screens/job.js';
 import { BotsSheet, CastSheet, GuestSheet, Lobby, RefSheet } from './screens/lobby.js';
-import { Night } from './screens/night.js';
+import { Lit, Night } from './screens/night.js';
 import { AllSheet, ManSheet, RefCards, RefDay, RefNight, WinSheet } from './screens/referee.js';
 import { ShareSheet } from './screens/share.js';
 import { HowSheet, Menu, RoleSheet, RolesSheet } from './screens/sheets.js';
@@ -34,7 +34,7 @@ function screen() {
   if (isRef()) return html`<${LEADER[v.phase]} />`;
   if (v.auto && v.phase === 'night') return html`<${AutoNight} key=${v.n} />`;
   if (v.auto && v.phase === 'day') return html`<${{ vote: Vote, count: Count }[v.auto.stage] ?? Day} />`;
-  if (v.phase === 'night') return html`<${Night} n=${nth(v)} code=${v.code} lost=${v.lost} boss=${isHost()} />`;
+  if (v.phase === 'night') return isDark() ? html`<${Night} n=${nth(v)} code=${v.code} lost=${v.lost} boss=${isHost()} done=${v.done} live />` : html`<${Lit} />`;
   if (v.phase === 'cards' && !v.card) return html`<${Late} />`;
   return html`<${PLAYER[v.phase]} />`;
 }
@@ -53,7 +53,7 @@ setMute(S.mute);
 const root = document.getElementById('app'), bar = document.querySelector('meta[name=theme-color]');
 root.replaceChildren(); // the words that stood here while this file was on its way
 const draw = () => {
-  document.documentElement.dataset.at = S.v ? (S.v.phase === 'night' && !isRef() && !auto() ? 'dark' : S.v.phase) : tab.get('dark') && seated() ? 'dark' : 'home';
+  document.documentElement.dataset.at = S.v ? (isDark() ? 'dark' : S.v.phase) : tab.get('dark') && seated() ? 'dark' : 'home';
   render(html`<${App} />`, root);
   // the phone's own strip above the page goes on in the colour of its upper edge
   const page = [...root.querySelectorAll('main, .show')].at(-1), edge = getComputedStyle(page).getPropertyValue('--edge').trim();
@@ -82,8 +82,8 @@ heard.add((v, old) => {
   // what was open belongs to the phase before; at night no phone may show anything of its own
   if (v.phase !== old?.phase || v.auto?.stage !== old?.auto?.stage) {
     scrollTo(0, 0);
-    turn({ sheet: null, show: null, studio: null, ...(dark ? { toast: null } : {}) });
-  }
+    turn({ sheet: null, show: null, studio: null, lit: false, ...(dark ? { toast: null } : {}) });
+  } else if (v.lost && S.lit) set({ lit: false }); // when the referee is back nobody's phone may light up by itself
   if (v.phase === 'day') {
     const paper = `${v.code}/${v.games}/${v.n}`;
     if (tab.get('read') !== paper) { tab.set('read', paper); turn({ show: { is: 'paper' } }); }
@@ -108,7 +108,7 @@ async function awake() {
     else if (!want && lock) { await lock.release(); lock = null; }
   } catch { /* an old phone, or its battery is low */ }
 }
-document.addEventListener('visibilitychange', awake);
+document.addEventListener('visibilitychange', () => { if (document.hidden) set({ lit: false }); awake(); }); // put away is dark again
 
 // a long press belongs to the card, not to the menu of the phone
 document.addEventListener('contextmenu', e => { if (!e.target.closest?.('input')) e.preventDefault(); });

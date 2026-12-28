@@ -1,7 +1,8 @@
 # مافيا المحلة
 
-A mafia game for 4 to 12 people. Sitting together, one of them is the referee and the app is only the cards and his screen.
-On a call the app itself is the referee. Answer the owner in Iraqi Arabic, short and simple, without technical words.
+A mafia game for 4 to 12 people. Sitting together, one of them is the referee: he reads the night, and whoever has something to do does it on
+his own phone or points and lets the referee press. On a call the app itself is the referee. Answer the owner in Iraqi Arabic, short and
+simple, without technical words.
 
 What was asked for, with the four stages: [docs/spec.md](docs/spec.md). **Stop after every stage and let the owner try
 it.** All four are done: the last two are the 39 characters and the game without a referee. More only when the owner asks.
@@ -20,9 +21,13 @@ it.** All four are done: the last two are the 39 characters and the game without
 - Names, pictures and texts are our own. Nothing from Ultimate Werewolf. No jester, nobody who wins by being voted out.
 - **A secret is never sent to a phone that may not know it.** `view(id)` in `server/game.js` is the only place that
   decides. Hiding something on the screen is not enough: everybody can read what his phone receives.
-- **At night all players' phones are told the same and look the same**, whatever they hold and whether they are alive. Without a
-  referee everybody is asked something: whoever has nothing to do is asked whom he suspects (`GUESS` in `server/auto.js`), nothing on
-  the page is loud or red because of what one holds, and answers wait for the morning behind «شغلك», which everybody has.
+- **At night nobody can be found out by his phone.** Everybody is asked something: whoever has nothing to do is asked whom he suspects
+  (`GUESS` in `server/ask.js`), nothing on the page is loud or red because of what one holds, and answers wait for the morning behind
+  «شغلك», which everybody has.
+- **With a referee they sit side by side**, so every phone is black, dot by dot the same, dead or alive, with one button for all: «شغل الليلة».
+  The page behind it (`near` in `screens/ask.js`) has the same boxes and colours for every character, only the words differ, and it is
+  dark again as soon as he has finished or puts the phone away. A choice comes from his phone or from the referee, **the last press
+  counts**, and both see it.
 - **All cards look the same from across the room**: one frame, one set of colours, only the words differ (`Front` in `card.js`).
 - **The forged card never leaves its phone.** Not even the server knows that there is one, and no screen says so.
 - What the referee reads aloud is the same for him and for her, and the morning paper never says why nobody died.
@@ -39,15 +44,15 @@ it.** All four are done: the last two are the 39 characters and the game without
 npm ci
 npm run dev                       http://localhost:3000
 npm test                          rules, dealing, rooms, the words, the wire
-npm run test:phones               whole games on pretend phones, 19 parts side by side, about two minutes (needs playwright)
+npm run test:phones               whole games on pretend phones, 22 parts side by side, about three minutes (needs playwright)
 npm run test:phones -- night      only the parts with that name; SHOTS=folder keeps pictures
-node tools/pictures.mjs           draws icon.svg, icon.png and og.jpg again after the art has changed
+node tools/pictures.mjs           draws the icons for the home screen and og.jpg again after the art has changed
 ```
 
 A part that fails tells what it pressed last and leaves a picture of that phone. Before every delivery: all of both, and look at the
 pictures of `shape` with your own eyes (`SHOTS=...`; `shape-auto` is the game without a referee on all five shapes). That no phone
 hears more than its own card is checked on the wire (`test/server.test.js`) and on the screens (`secrets`, `night`,
-`swap`, `auto`): extend them with every new character. `lint` in `phones.mjs` finds words that are cut, also a ي that lost
+`swap`, `both`, `near`, `auto`): extend them with every new character. `lint` in `phones.mjs` finds words that are cut, also a ي that lost
 its dots, and words in the colour of what they stand on.
 
 To try it alone: «كمّلها بوهميين» in the lobby adds pretend players, or open the link in more tabs. Every tab is its own player.
@@ -59,7 +64,8 @@ To try it alone: «كمّلها بوهميين» in the lobby adds pretend playe
 | `server/game.js` | one room: phases `lobby → cards → night ⇄ day → over`, the presses (`ACTS`), `view(id)`, `desk()` |
 | `server/deal.js` | which cards are in the deck, the ready-made decks, how many mafia |
 | `server/night.js` | order of the night, who may be picked, who dies, whether it looks decided |
-| `server/auto.js` | the game without a referee: `cards → night → talk → vote → count`, its clocks, the votes, what one phone is asked |
+| `server/ask.js` | what one phone is asked at night and what all the presses come down to, with a referee and without one |
+| `server/auto.js` | the game without a referee: `cards → night → talk → vote → count`, its clocks, the votes |
 | `server/throws.js` | the dice of a throw: hit, ducked, the neighbour, back home; three a day |
 | `server/rooms.js` | codes, seats and their secret keys, coming back to the same place |
 | `server/index.js`, `files.js` | page, files (`/a/<hash>/…`, kept for ever), Socket.IO, `/health` |
@@ -68,9 +74,14 @@ To try it alone: «كمّلها بوهميين» in the lobby adds pretend playe
 | `public/js/art/look.js` | the whole look in one file: `face` players with moods and marks, `role` cards, `item` weapons, `logo` |
 | `public/js/air.js` | what flies through the room, and the big «طاخ!» of whoever got it; `still()` clears it before the night |
 | `public/js/sfx.js`, `fx.js` | every sound, made in code, and the mute button; shaking, vibration, who is loud (`stage`: the referee's phone) |
-| `public/js/screens/` | one file per screen; `referee.js` is his night and day, `share.js` the QR code and the link, `arms.js` the tray of weapons, `fake.js` the forged card, `auto.js` night, vote and count without a referee, `job.js` «شغلك» |
+| `public/js/screens/` | one file per screen; `referee.js` is his night and day, `share.js` the QR code and the link, `arms.js` the tray of weapons, `fake.js` the forged card, `ask.js` the question of the night, `night.js` the dark page and what is behind it, `auto.js` night, vote and count without a referee, `job.js` «شغلك» |
 | `public/js/net.js`, `store.js` | the line to the server, coming back, a second tab |
 | `public/sw.js` | keeps the page on the phone for «دا نصحّي المحلة…» while the free server wakes up |
+| `public/app.webmanifest` | the game as an app on the home screen, without the bar of the browser |
+
+On the home screen the page has to fill the phone up to its rims: every kind of page names the colour of its upper edge in the CSS (`--edge`), and
+what sticks to the lower edge has a colour of its own (`--to` of `.dock`). `rim()` in `play.mjs` looks at both. An iPhone reads the icon and
+all of this only when the icon is put there: after a change it has to be deleted and added again.
 
 No build step: plain modules; Preact with htm and the QR maker (`lean-qr`) straight from their packages (`VENDOR` in `server/files.js`).
 
@@ -79,10 +90,11 @@ No build step: plain modules; Preact with htm and the QR maker (`lean-qr`) strai
 1. A row in `shared/roles.js` (the fields are explained there), a face in `ROLES` of `art/look.js` and a sign in `art/icons.js`, which it
    carries on a coin. `test/look.test.js` looks at every one of them.
 2. If it wakes up at night: a step in `server/night.js` (the order is in the spec) and its lines in `lines.js`: `CALL`, `TASK`, `STEP` for the
-   referee, `ASK` for a phone without one. If somebody gets an answer: `ANSWER`.
+   referee, `ASK` for his own phone. If somebody gets an answer: `ANSWER`.
 3. What it does to others: `night.js` for the night, `expel()` and `kill()` in `game.js` for the day, `close()` in `auto.js` for the vote.
    What it may see: only in `view(id)`.
-4. Tests: a night in `test/roles.test.js`, the same without a referee in `test/auto.test.js`, and that nobody else hears of it in `test/phones/play.mjs`.
+4. Tests: a night in `test/roles.test.js`, the same without a referee in `test/auto.test.js`, and that nobody else hears of it in `test/phones/play.mjs`
+   (`near` there finds every question by itself, only their number has to be put right).
 
 ## Online
 
@@ -90,4 +102,5 @@ https://mafia-almahalla-3u6y.onrender.com
 
 One free service in the root `render.yaml`. Every push to `main` that changes this folder (except notes, tests and
 tools) restarts the server and ends the games being played, because rooms live only in memory. Ask first.
-The Blueprint did not pick up the push by itself: `plan_blueprint`, look that only this service changes, `approve_blueprint`.
+A push did not start it by itself so far: `trigger_deploy` for this service alone. When `render.yaml` has changed: `plan_blueprint`, look that
+only this service changes, `approve_blueprint`.

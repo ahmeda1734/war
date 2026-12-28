@@ -30,6 +30,7 @@ export const S = {
   studio: null,     // taking the picture: what happens after it
   sheet: null,      // { is, … } the page that slides up
   show: null,       // a scene that fills the screen: the paper, or somebody being thrown out
+  lit: false,       // at night with a referee: the question is on the screen, and not the dark page that everybody has
   toast: null,
   arm: 'slipper',   // what the next press on a face throws
   held: {},         // marks as they were, while something is still on its way to that face
@@ -63,5 +64,7 @@ export const isHost = () => !!S.v && S.v.host === S.v.me;
 export const isRef = () => !!S.v && S.v.ref === S.v.me;
 /** A game without a referee: what this phone is told about its course (server/auto.js), or undefined. */
 export const auto = () => S.v?.auto;
+/** With a referee every phone is dark at night until its owner opens it, and all of them are when the referee's phone is gone. */
+export const isDark = () => S.v?.phase === 'night' && !isRef() && !auto() && (!S.lit || !!S.v.lost);
 export const seat = id => S.v?.seats?.find(s => s.id === id);
 export const myself = () => seat(S.v?.me);

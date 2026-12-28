@@ -81,8 +81,10 @@ test('لعبة كاملة على الخط، وكل موبايل يوصله بس 
   assert.equal(mafia.length, 2);
   await h.ask('act', { t: 'night' });
   await Promise.all(ps.map(p => p.until(v => v?.phase === 'night')));
-  const victim = cards.find(s => s.card.role === 'citizen').id;
-  await h.ask('act', { t: 'pick', step: 'mafia', id: victim });
+  const victim = cards.find(s => s.card.role === 'citizen').id, [bad, pal] = mafia.map(id => ps.find(p => p.view().me === id));
+  assert.ok((await bad.ask('act', { t: 'choose', step: 'mafia', ids: [victim] })).ok);
+  await pal.until(v => v.tasks[0].kin[bad.view().me].includes(victim)); // his friend sees whom he has in mind
+  assert.deepEqual((await h.until(v => v.desk.night?.picks.mafia)).desk.night.said.mafia, { [bad.view().me]: [victim] });
   await h.ask('act', { t: 'day' });
   for (const p of ps) assert.deepEqual((await p.until(v => v?.phase === 'day')).news, [{ id: victim, how: 'night' }]);
   // everything that ever reached a phone
@@ -90,6 +92,7 @@ test('لعبة كاملة على الخط، وكل موبايل يوصله بس 
     const me = p.view().me, mine = p.view().card.role;
     for (const [e, d] of p.all) if (e === 'state') {
       assert.equal(d.desk, undefined);
+      if (d.tasks) assert.deepEqual([d.phase, JSON.stringify(d.tasks).includes('"kin"')], ['night', mafia.includes(me)], 'only a family hears of a family');
       for (const s of d.seats ?? []) assert.ok(!s.card || s.dead, 'only the card of the dead is open');
     }
     const kin = p.all.some(([, d]) => d?.card?.kin?.length);

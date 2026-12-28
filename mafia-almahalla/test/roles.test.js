@@ -21,7 +21,7 @@ test('المافيا كلها تنگعد سوا بخطوة وحدة، وأهل �
   const { steps } = t.game.view('r').desk.night;
   assert.deepEqual(steps.map(s => s.id), ['mafia', 'forger', 'detective', 'spy', 'hush', 'dawn']);
   assert.deepEqual(steps[0].who, ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8']);
-  assert.deepEqual(t.game.view('p8').card, undefined, 'at night no phone hears anything');
+  for (const id of steps[0].who) assert.ok(t.game.view(id).tasks.some(x => x.id === 'mafia'), `${id} is asked with them`);
   t.ref('day');
   assert.equal(t.game.view('p8').card.kin.length, 7);
 });

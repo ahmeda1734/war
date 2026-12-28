@@ -1,15 +1,13 @@
-// «شغلك»: what a character has to do or to read during the day. Every phone has the button, so having it says nothing;
-// what is behind it is for the owner of the phone alone.
+// «شغلك»: what a character has to do or to read during the day, and the answers of the nights. Every phone has the button, so having
+// it says nothing; what is behind it is for the owner of the phone alone.
 import { html, useState } from '../../vendor/preact.js';
 import { act } from '../net.js';
 import { ROLES } from '../shared/roles.js';
 import { bend, num } from '../shared/say.js';
-import { S, auto, myself, seat, set } from '../store.js';
+import { S, myself, seat, set } from '../store.js';
 import { Btn, Icon, Mug, Name, RoleTag, Sheet, cls } from '../ui.js';
 
-/** Is there a reason for the button? Everybody knows the deck, unless it is a surprise. */
-const wanted = () => auto() || S.v.deck.secret || S.v.deck.cards.some(([r]) => r === 'bomber' || r === 'ghost');
-export const Job = () => wanted() && html`<button type="button" class="forge job" onClick=${() => set({ sheet: { is: 'job' } })}><${Icon} is="file" />${bend('شغل[ك|چ]', myself()?.g)}</button>`;
+export const Job = () => html`<button type="button" class="forge job" onClick=${() => set({ sheet: { is: 'job' } })}><${Icon} is="file" />${bend('شغل[ك|چ]', myself()?.g)}</button>`;
 
 const SAID = { detective: ['مافيا', 'مو مافيا'], spy: ['هو المحقق', 'مو المحقق'], inspector: ['بيهم مافيا', 'نظاف'] };
 
@@ -40,6 +38,6 @@ export function JobSheet() {
   if (!card || !me) return null;
   const { role, notes } = card, { g } = me, asks = Object.hasOwn(SAID, role);
   const own = role === 'bomber' && !me.dead ? html`<${Boom} g=${g} />` : role === 'ghost' && me.dead ? html`<${Letter} g=${g} />`
-    : !notes && html`<p class="hint ghost">${asks && v.auto ? bend('بعد ماكو جواب. اسأل[|ي] بالليل، والصبح تلگا[|ين]ه هنا.', g) : bend(me.dead ? 'خلص شغل[ك|چ]. ارتاح[|ي].' : 'ما عند[ك|چ] شغل بالنهار غير لسان[ك|چ] وصوت[ك|چ].', g)}</p>`;
+    : !notes && html`<p class="hint ghost">${asks ? bend('بعد ماكو جواب. اسأل[|ي] بالليل، والصبح تلگا[|ين]ه هنا.', g) : bend(me.dead ? 'خلص شغل[ك|چ]. ارتاح[|ي].' : 'ما عند[ك|چ] شغل بالنهار غير لسان[ك|چ] وصوت[ك|چ].', g)}</p>`;
   return html`<${Sheet} title=${bend('شغل[ك|چ]', g)}><p class="line"><${RoleTag} card=${card} /></p><p>${bend(ROLES[role].what, g)}</p>${notes && html`<${Notes} notes=${notes} />`}${own}<//>`;
 }

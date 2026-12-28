@@ -9,6 +9,7 @@ import { GANGS, ROLES, SPECIALS, mob } from '../public/js/shared/roles.js';
 import { clean, num, same } from '../public/js/shared/say.js';
 import { isFace, randomFace } from '../public/js/shared/face.js';
 import { stain } from '../public/js/shared/marks.js';
+import { about, gather, rumour, tasks } from './ask.js';
 import { Auto, NAP } from './auto.js';
 import { MAX, MIN, PRESETS, RULES, choose, count, deal, defaults, draw, flip, plan } from './deal.js';
 import { dice, shuffle } from './dice.js';
@@ -53,9 +54,9 @@ export class Game {
     this.n = 0;
     this.deck = null;     // what was dealt: [[role, how many]], and whether that is a secret
     this.gangs = 1;
-    this.night = null;    // { i, picks: { step: [ids] }, dead }
+    this.night = null;    // { i: where the referee is, said: what has been pressed (ask.js), ready: who has finished, dead: who is, when the referee has put it right }
     this.mem = blank();   // what one night has to know about those before it (night.js)
-    this.paper = {};      // what the morning brought besides the dead: { bark, cut }
+    this.paper = {};      // what the morning brought besides the dead: { bark, cut, gossip }
     this.letters = [];    // what the ghost has written: { n, c }
     this.rounds = 1;      // how many are thrown out today
     this.auto?.stop();
@@ -210,6 +211,15 @@ export class Game {
       return s.id;
     }).slice(-step.count);
   }
+  /** Something has been chosen for tonight: by somebody himself, or by the referee for all it belongs to. */
+  say(who, step, m, ref = false) {
+    const ids = this.aims(step, listed(m)), rest = this.night.said.filter(x => x.kind !== step.kind || !who.includes(x.id));
+    this.night.said = ref && !ids.length ? rest : [...rest, ...who.map(id => ({ id, kind: step.kind, ids, ref }))];
+  }
+  /** What tonight has come to so far: { step: [ids] }. */
+  picks(steps) { return Object.fromEntries(steps.map(s => [s.id, s.pick ? gather(s, this.night.said) : []]).filter(([, ids]) => ids.length)); }
+  /** What the phone of this one asks tonight; nothing when he is dead or without a card. */
+  asks(s, steps = this.steps()) { return s.card && !s.dead ? tasks(s, { seats: this.list, steps, said: this.night.said }) : undefined; }
   sum(steps, picks) { return fallen({ seats: this.list, steps, picks, mem: this.mem }); }
 
   /** Night falls. */
@@ -217,7 +227,7 @@ export class Game {
     this.before = { phase: this.phase, n: this.n, news: this.news, timer: this.timer && { ...this.timer, left: this.left(), end: 0 } };
     this.phase = 'night';
     this.n++;
-    this.night = { i: 0, picks: {}, dead: null };
+    this.night = { i: 0, said: [], ready: new Set(), dead: null };
     this.news = [];
     this.timer = null;
     this.auto?.go('night');
@@ -225,8 +235,8 @@ export class Game {
 
   /** The sun comes up, and what was chosen in the dark becomes true. `list`: who is dead, when the referee knows better. */
   dawn(steps, picks, list) {
-    const { dead, turned, doomed, cut } = this.sum(steps, picks), ids = list ?? [...dead.keys()], of = kind => (cut ? [] : got(steps, picks, kind));
-    if (this.auto) this.write(steps, picks, cut);
+    const { dead, turned, doomed, cut } = this.sum(steps, picks), ids = list ?? [...dead.keys()], of = kind => (cut ? [] : got(steps, picks, kind)), talk = rumour(this.night.said);
+    this.write(steps, picks, cut);
     this.mem = remember({ steps, picks, mem: this.mem, seats: this.list, by: new Map([...dead].filter(([id]) => ids.includes(id))), doomed: doomed.filter(id => !ids.includes(id)), cut });
     for (const id of turned) if (!ids.includes(id)) this.swap(this.who(id), 'mafia', steps.find(s => s.kind === 'mafia' && picks[s.id]?.includes(id))?.gang);
     for (const id of ids) { const s = this.who(id); if (s && !s.dead) this.kill(s, 'night', false); }
@@ -236,12 +246,12 @@ export class Game {
       if (this.n > 1 && s.card?.role === 'sleeper' && !s.dead) this.swap(s, s.card.later ?? 'citizen');
     }
     this.rounds = of('trouble').length ? 2 : 1;
-    this.paper = { cut, bark: this.list.some(s => s.card?.role === 'dog' && !s.dead && beside(s.id, this.list).some(x => mob(x.card.role))) };
+    this.paper = { cut, bark: this.list.some(s => s.card?.role === 'dog' && !s.dead && beside(s.id, this.list).some(x => mob(x.card.role))), gossip: this.who(talk)?.dead === null ? talk : null };
     this.night = this.before = null;
     this.wash();
     this.phase = 'day';
   }
-  /** Without a referee the answers stand on the card of whoever asked. */
+  /** The answers stand on the card of whoever asked, from the morning on. */
   write(steps, picks, cut) {
     const forged = got(steps, picks, 'forger');
     for (const { id, kind, who, asks } of steps) for (const x of (asks && picks[id]) || []) {
@@ -318,8 +328,6 @@ export class Game {
     const base = { code: this.code, me: id, host: this.host, ref, phase, n: this.n, games: this.games };
     if (this.lost) base.lost = true;
     if (this.auto && this.playing) base.auto = this.auto.view(me);
-    // With a referee every phone is told the same at night: nothing. Not even that somebody's card or life has changed.
-    if (phase === 'night' && !lead && !this.auto) return base;
 
     const all = lead || phase === 'over';
     const open = s => s.card && (all || s.open || (s.dead && set.rules.reveal));
@@ -338,11 +346,15 @@ export class Game {
     if (phase === 'lobby') v.plan = plan(set, this.players.length);
     if (phase === 'day') {
       v.arms = EACH - me.thrown;
-      v.paper = { ...(this.paper.bark && { bark: true }), ...(this.paper.cut && { cut: true }), ...(this.rounds > 1 && { two: true }) };
+      v.paper = { ...(this.paper.bark && { bark: true }), ...(this.paper.cut && { cut: true }), ...(this.rounds > 1 && { two: true }), ...(this.paper.gossip && { gossip: this.paper.gossip }) };
       if (this.letters.length) v.letters = this.letters.map(x => x.c).join('');
     }
     if ((phase === 'day' || this.auto) && this.timer) v.timer = { total: this.timer.total, left: this.left(), run: !!this.timer.end };
     if (me.card && !lead) v.card = this.hand(me);
+    if (phase === 'night') { // his own questions, and of the others only what a family tells each other
+      v.tasks = this.asks(me);
+      if (this.night.ready.has(id)) v.done = true;
+    }
     if (lead && this.playing) v.desk = this.desk();
     return v;
   }
@@ -364,10 +376,13 @@ export class Game {
   desk() {
     const d = { seen: this.list.filter(s => s.card?.seen).map(s => s.id), hint: this.phase === 'cards' ? null : decided(this.list, this.gangs) };
     if (this.phase !== 'night') return d;
-    const steps = this.steps(), { picks, dead } = this.night, sum = this.sum(steps, picks), forged = got(steps, picks, 'forger');
+    const steps = this.steps(), picks = this.picks(steps), { said, dead } = this.night, sum = this.sum(steps, picks), forged = got(steps, picks, 'forger');
     d.night = {
       steps, picks, i: Math.min(this.night.i, steps.length - 1),
       dead: dead ?? [...sum.dead.keys()], by: Object.fromEntries(sum.dead), turned: sum.turned, doomed: sum.doomed, cut: sum.cut,
+      // what has come from their own phones, { step: { who: [whom] } }, and who has finished there
+      ready: [...this.night.ready],
+      said: Object.fromEntries(steps.map(s => [s.id, about(s, said).filter(x => !x.ref).map(x => [x.id, x.ids])]).filter(([, all]) => all.length).map(([id, all]) => [id, Object.fromEntries(all)])),
       // what to tell whoever asks
       says: Object.fromEntries(steps.filter(s => s.asks && picks[s.id]?.length).map(s => [s.id, { yes: answer(s.kind, picks[s.id][0], { seats: this.list, forged }), ...this.near(s.kind, picks[s.id][0]) }])),
     };
@@ -412,10 +427,21 @@ const ACTS = {
     this.letters.push({ n: this.n, c });
   } },
 
+  /* at night, on his own phone */
+  choose: { at: NIGHT, run(m, me) {
+    const steps = this.steps(), task = this.asks(me, steps)?.find(t => t.id === m.step), i = steps.findIndex(s => s.id === m.step);
+    if (!task) return;
+    if (steps[i]?.asks && i < this.night.i && this.picks(steps)[m.step]) throw new Oops('سؤالك وصل، والليلة ما يتغير.'); // the referee has been there: he may have his answer
+    this.say([me.id], task, m);
+    (this.auto ?? this.night).ready.delete(me.id);
+  } },
+  ready: { at: [...GAME, ...NIGHT], run(_, me) {
+    if (this.auto) { if (!['cards', 'vote'].includes(this.auto.stage)) this.auto.done(me); }
+    else if (this.night && this.asks(me)) this.night.ready.add(me.id);
+  } },
+
   /* everybody, when nobody is the referee */
-  choose: { at: NIGHT, run(m, me) { this.auto?.choose(me, m.step, listed(m)); } },
   vote: { at: DAY, run(m, me) { this.auto?.vote(me, m.id); } },
-  ready: { at: [...GAME, ...NIGHT], run(_, me) { if (this.auto && !['cards', 'vote'].includes(this.auto.stage)) this.auto.done(me); } },
   skip: { by: HOST, at: [...GAME, ...NIGHT], run() { this.auto?.next(); } },
 
   /* the host, before the game */
@@ -460,14 +486,13 @@ const ACTS = {
   pick: { by: REF, at: NIGHT, run(m) {
     const step = this.steps().find(s => s.id === m.step);
     if (!step?.pick) return;
-    const ids = this.aims(step, listed(m));
-    if (ids.length) this.night.picks[step.id] = ids; else delete this.night.picks[step.id];
+    this.say(step.who, step, m, true);
     this.night.dead = null; // count again
   } },
   fall: { by: REF, at: NIGHT, run(m) { // the referee corrects who died tonight
     if (Array.isArray(m.ids)) this.night.dead = [...new Set(m.ids)].filter(id => { const s = this.who(id); return s?.card && !s.dead; });
   } },
-  day: { by: REF, at: NIGHT, run() { this.dawn(this.steps(), this.night.picks, this.night.dead); } },
+  day: { by: REF, at: NIGHT, run() { const steps = this.steps(); this.dawn(steps, this.picks(steps), this.night.dead); } },
   dead: { by: REF, at: DAY, run(m) {
     const s = this.aim(m.id, 'card');
     if (s.dead) return;
@@ -485,7 +510,7 @@ const ACTS = {
     const gang = this.gangs > 1 && (mob(m.role) || ROLES[m.role].knows === 'mafia') ? (Object.hasOwn(GANGS, m.gang) ? +m.gang : 1) : 0;
     if (s.card?.role === m.role && s.card.gang === gang) return;
     this.swap(s, m.role, gang);
-    if (this.night) this.night.dead = null;
+    if (this.night) { this.night.dead = null; this.night.ready.delete(s.id); } // count again, and he has another question
   } },
   timer: { by: REF, at: DAY, run(m) {
     const now = this.clock.now(), left = this.left(), t = this.timer;
