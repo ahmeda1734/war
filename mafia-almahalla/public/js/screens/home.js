@@ -22,7 +22,7 @@ function Crowd() {
     play('ouch', { face: CROWD[i], gain: 0.6 });
     setTimeout(() => patch(i, () => ({ hurt: false })), 1300);
   });
-  return html`<div class="crowd" data-lint="off">${CROWD.map((f, i) => html`<button type="button" key=${f} data-quick tabindex="-1" aria-hidden="true" onClick=${e => hit(i, e.currentTarget)}><${Pic} src=${portrait(f, them[i].hurt ? 'ouch' : 'smug', them[i].marks, true)} /></button>`)}</div>`;
+  return html`<div class="crowd" data-lint="off"><div class="trio">${CROWD.map((f, i) => html`<button type="button" key=${f} data-quick tabindex="-1" aria-hidden="true" onClick=${e => hit(i, e.currentTarget)}><${Pic} src=${portrait(f, them[i].hurt ? 'ouch' : 'smug', them[i].marks, true)} /></button>`)}</div></div>`;
 }
 
 export const Logo = () => html`<h1 class="logo" data-lint="off" aria-label="مافيا المحلة"><img src=${picture('logo', logo)} alt="" draggable=${false} /></h1>`;

@@ -9,9 +9,15 @@ export const tab = {
   set: (k, v) => { try { v == null ? sessionStorage.removeItem(`mahalla.${k}`) : sessionStorage.setItem(`mahalla.${k}`, JSON.stringify(v)); } catch { /* the same */ } },
 };
 
+/* The name and the face are in a cookie too: an app on a home screen has a memory of its own, and of what the browser knew it is given nothing but the cookies. */
+const carried = () => { try { return JSON.parse(decodeURIComponent(/(?:^|; )me=([^;]+)/.exec(document.cookie)[1])); } catch { return {}; } };
+function remember(me) {
+  save('me', me);
+  document.cookie = `me=${encodeURIComponent(JSON.stringify(me))}; path=/; max-age=31536000; samesite=strict${location.protocol === 'https:' ? '; secure' : ''}`;
+}
 /** The picture and the name this phone used the last time. */
 export function kept() {
-  const m = read('me', {}), g = m.g === 'f' ? 'f' : 'm';
+  const m = read('me', null) ?? carried(), g = m.g === 'f' ? 'f' : 'm';
   return { name: String(m.name ?? '').slice(0, 40), face: isFace(m.face) ? m.face : randomFace(g), g };
 }
 export const S = {
@@ -41,7 +47,8 @@ export function set(patch) {
   waiting = true;
   queueMicrotask(() => { waiting = false; draw(); });
 }
-export const keepMe = patch => { const me = { ...S.me, ...patch }; if (!S.spare) save('me', me); set({ me }); };
+export const keepMe = patch => { const me = { ...S.me, ...patch }; if (!S.spare) remember(me); set({ me }); };
+if (S.me.name) remember(S.me);
 
 let hush;
 export function toast(text) {

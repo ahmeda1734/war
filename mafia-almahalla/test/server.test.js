@@ -41,11 +41,30 @@ test('الصفحة وملفاتها توصل، والقديم يتخزن للأ�
   for (const [, to] of css.matchAll(/url\((\.\.[^)]+)\)/g)) assert.equal((await get(new URL(to, `http://x${files.find(f => f.endsWith('base.css'))}`).pathname)).status, 200, to);
 });
 
+test('اللعبة تنحط على الواجهة كتطبيق: بلا شريط، وتبدي من أول صفحة، وصورها كاملة', async () => {
+  // added from the page of a room too: that room is gone long before the sign on the home screen is
+  const page = await (await get('/r/1234')).text(), tag = re => assert.match(page, re);
+  tag(/<meta name="apple-mobile-web-app-capable" content="yes">/); tag(/<meta name="mobile-web-app-capable" content="yes">/); tag(/<link rel="manifest" href="\/app\.webmanifest">/);
+  assert.doesNotMatch(page, /status-bar-style/, 'the strip with the clock stays outside the page: under it things have moved with every new iOS');
+  const r = await get('/app.webmanifest'), app = await r.json();
+  assert.match(r.headers.get('content-type'), /^application\/manifest\+json/);
+  assert.match(r.headers.get('cache-control'), /no-cache/);
+  assert.deepEqual([app.start_url, app.scope, app.display, app.dir, app.short_name], ['/', '/', 'standalone', 'rtl', 'مافيا المحلة']);
+  assert.ok(app.icons.some(i => i.purpose === 'maskable') && app.icons.some(i => !i.purpose));
+  const touch = page.match(/rel="apple-touch-icon"[^>]*href="([^"]+)"/)[1];
+  for (const { src, sizes } of [...app.icons, { src: touch, sizes: '180x180' }]) {
+    const x = await get(src), png = Buffer.from(await x.arrayBuffer());
+    assert.match(x.headers.get('cache-control'), /immutable/, src);
+    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes, src);
+    assert.equal(png[25], 2, `${src} has no holes: a phone fills them with black`); // 2: red, green and blue; 6 would have a fourth
+  }
+});
+
 test('رابط الغرفة نفس الصفحة، والصحة، والغلط ما يوگع السيرفر', async () => {
   assert.equal((await get('/r/1234')).status, 200);
   assert.equal(await (await get('/health')).text(), 'ok');
   assert.match(await (await get('/sw.js')).text(), /const FILES = \["\/a\//);
-  for (const bad of ['/nothing', '/a/../../package.json', '/a/x/%2e%2e/server/index.js', '/server/index.js', '/a/abc/index.html', '/r/1234/5']) assert.equal((await get(bad)).status, 404, bad);
+  for (const bad of ['/nothing', `/a/${app.version}/app.webmanifest`, '/a/../../package.json', '/a/x/%2e%2e/server/index.js', '/server/index.js', '/a/abc/index.html', '/r/1234/5']) assert.equal((await get(bad)).status, 404, bad);
   assert.equal((await get('/%E0%A4%A')).status, 400);
   assert.equal((await fetch(app.url, { method: 'POST' })).status, 405);
   assert.equal((await get('/health')).status, 200);

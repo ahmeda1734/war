@@ -11,12 +11,14 @@
   --ink: #0B2224; --ink2: #143B3B; --deep: #275B57; --teal: #32736D; --mid: #52ABA0; --turq: #75CCC3; --light: #97EBE4; --mist: #D7F6F1; --paper: #F1FBF9; --white: #FFFFFF;
   --neon: #5CF5DF; --coral: #FF5A3A; --red: #D91E23; --wine: #7F0E1B; --fire: linear-gradient(165deg, #FF6B35, #F0341C 44%, #C90F20); --gold: #FFBE4D; --quiet: #2F605C;
   --mafia: #CC1D27; --town: #0C6D64; --solo: #5B3FD6;
+  --edge: var(--ink); /* the upper edge of the page that is up (every page names its own, main.js puts it here): a phone paints the strip around its clock with it */
   --title: Alexandria, "Segoe UI", sans-serif; --text: Alexandria, "Segoe UI", sans-serif;
   --wide: 480px; --side: 16px; /* how wide a page may be, and what is left of the screen beside it */
   --r: 22px; --lift: 0 5px 14px rgba(11, 34, 36, .16); --glow: 0 0 0 2px rgba(92, 245, 223, .75), 0 0 22px rgba(92, 245, 223, .55); --burn: 0 0 0 2px rgba(255, 138, 84, .6), 0 8px 26px rgba(255, 66, 24, .5);
 }
 *, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { background: var(--turq); color: var(--ink); font: 500 16px/1.55 var(--text); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { background: var(--edge); }
+html { color: var(--ink); font: 500 16px/1.55 var(--text); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { min-height: 100vh; min-height: 100dvh; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior-y: none; }
 html, body { overflow-x: clip; } /* on both: with only one of them, something that flies in from the side makes a phone zoom out and stay there */
 html.held { overflow: hidden; }
@@ -34,12 +36,14 @@ svg { display: block; }
 /* ---------- pages ---------- */
 
 .page, .home { --side: max(16px, calc(50vw - var(--wide) / 2 + 16px)); }
-.page { position: relative; min-height: 100vh; min-height: 100dvh; padding: 0 var(--side); padding-top: env(safe-area-inset-top); display: flex; flex-direction: column; gap: 14px; background: linear-gradient(160deg, var(--paper), #D3F6F1 38%, #9FE3DB 74%, var(--turq)); }
+.page { --edge: var(--paper); position: relative; min-height: 100vh; min-height: 100dvh; padding: 0 var(--side); padding-top: env(safe-area-inset-top); display: flex; flex-direction: column; gap: 14px; background: linear-gradient(var(--edge), transparent 70px), linear-gradient(160deg, var(--paper), #D3F6F1 38%, #9FE3DB 74%, var(--turq)); }
 .top { display: flex; align-items: center; gap: 8px; padding: 14px 0 2px; }
 .top h1 { flex: 1; min-width: 0; font-size: 27px; } @media (max-width: 359px) { .top h1 { font-size: 22px; } }
 .page h2 { font-size: 20px; display: flex; align-items: center; gap: 10px; margin-top: 6px; }
 .panel { background: rgba(255, 255, 255, .72); border-radius: var(--r); padding: 14px; box-shadow: var(--lift); display: flex; flex-direction: column; gap: 10px; }
-.dock { position: sticky; bottom: 0; z-index: 5; margin: auto calc(-1 * var(--side)) 0; padding: 22px var(--side) max(14px, env(safe-area-inset-bottom)); background: linear-gradient(rgba(125, 211, 202, 0), #7DD3CA 24px); pointer-events: none; display: flex; flex-direction: column; gap: 10px; }
+/* A true colour, and the page fades into it above: Safari paints its own bar below the page with the background-color of what sticks there, and sees no gradient. */
+.dock { --to: #7DD3CA; --fade: 22px; position: sticky; bottom: 0; z-index: 5; margin: auto calc(-1 * var(--side)) 0; border-top: var(--fade) solid transparent; padding: 0 var(--side) max(14px, env(safe-area-inset-bottom)); background: var(--to) padding-box; pointer-events: none; display: flex; flex-direction: column; gap: 10px; }
+.dock::before { content: ""; position: absolute; inset: auto 0 100%; height: var(--fade); background: linear-gradient(transparent, var(--to)); }
 .dock > * { pointer-events: auto; }
 .dock.two { flex-direction: row; } .dock.two .btn { flex: 1.35; } .dock.two .btn.plain:first-child { flex: 1; }
 .hint { color: var(--quiet); font-size: 15.5px; } .hint b { color: var(--ink); }

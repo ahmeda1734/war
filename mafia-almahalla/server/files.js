@@ -40,8 +40,8 @@ export function load() {
   };
   const urls = [...files.keys()].filter(n => /\.(js|css|woff2)$/.test(n) && n !== 'sw.js').map(n => `/a/${version}/${n}`);
   const page = fill('index.html', { PRELOAD: urls.filter(u => u.endsWith('.js')).map(u => `<link rel="modulepreload" href="${u}">`).join('') });
-  const worker = fill('sw.js', { FILES: JSON.stringify(urls) });
-  return { files, version, page, worker };
+  const worker = fill('sw.js', { FILES: JSON.stringify(urls) }), app = fill('app.webmanifest');
+  return { files, version, page, worker, app };
 }
 
 /** A file of a package, also one it does not export: next to the entry the package does give away. */

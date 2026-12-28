@@ -19,6 +19,8 @@ function keepSeat(s) {
 }
 const forget = key => save('seats', oldSeats().filter(s => s.key !== key));
 export const seated = () => !!seat;
+/** Opened from the home screen: no bars of a browser around the page, and never a second tab. */
+const asApp = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 
 export const codeInUrl = () => { try { return /^\/r\/([^/]+)/.exec(latin(decodeURIComponent(location.pathname)))?.[1] ?? ''; } catch { return ''; } };
 const url = code => history.replaceState(null, '', code ? `/r/${code}` : '/');
@@ -114,6 +116,15 @@ async function comeBack() {
   }
 }
 
+/** The app on a home screen always opens on its first page, also when the phone has closed it in the middle of a game: back to the seat it had. */
+async function resume() {
+  const [last] = oldSeats();
+  if (!last) return;
+  const { code, key } = last, r = await call('peek', { code, keys: [key] });
+  if (r.ok && r.mine.length) await sit(code, key);
+  else if (r.ok || r.gone) forget(key); // that evening is over, and nobody needs to hear of it
+}
+
 /* ---------- listening ---------- */
 
 /** Called with every new view and the one before it. */
@@ -123,6 +134,7 @@ sock.on('connect', async () => {
   if (seat && code && seat.code !== code) keepSeat(null); // a new link beats an old seat
   if (seat) await comeBack();
   else if (code && !S.door) await knock(code);
+  else if (asApp && S.link === 'wait') await resume();
   set({ link: 'on' });
 });
 sock.on('disconnect', () => { if (S.link === 'on') set({ link: 'off' }); });

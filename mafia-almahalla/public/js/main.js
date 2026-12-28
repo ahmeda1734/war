@@ -51,13 +51,14 @@ function App() {
 
 setMute(S.mute);
 const root = document.getElementById('app'), bar = document.querySelector('meta[name=theme-color]');
-const BAR = { home: '#57A49C', dark: '#000000', night: '#143B3B' }; // the strip above the page, in the colour of its upper edge
 root.replaceChildren(); // the words that stood here while this file was on its way
 const draw = () => {
   document.documentElement.dataset.at = S.v ? (S.v.phase === 'night' && !isRef() && !auto() ? 'dark' : S.v.phase) : tab.get('dark') && seated() ? 'dark' : 'home';
-  const { at } = document.documentElement.dataset;
-  bar.content = at === 'cards' && !isRef() ? '#1C5450' : BAR[at] ?? '#F1FBF9';
   render(html`<${App} />`, root);
+  // the phone's own strip above the page goes on in the colour of its upper edge
+  const page = [...root.querySelectorAll('main, .show')].at(-1), edge = getComputedStyle(page).getPropertyValue('--edge').trim();
+  document.documentElement.style.setProperty('--edge', edge);
+  bar.content = edge;
 };
 onChange(draw);
 

@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "مافيا المحلة",
+  "short_name": "مافيا المحلة",
+  "description": "لعبة مافيا للربع: كل واحد من موبايله.",
+  "lang": "ar-IQ",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0B2224",
+  "theme_color": "#0B2224",
+  "categories": ["games"],
+  "icons": [
+    { "src": "/a/%V%/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/a/%V%/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/a/%V%/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

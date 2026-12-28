@@ -17,7 +17,7 @@ const headers = page => ({
 });
 
 export function serve({ port = 0, rng, log = console.log } = {}) {
-  const { files, version, page, worker } = load();
+  const { files, version, page, worker, app } = load();
   const HEADERS = headers(page), pages = new Map(); // by host, because the picture in a shared link needs a full address
 
   const answer = async (req, res) => {
@@ -41,6 +41,7 @@ export function serve({ port = 0, rng, log = console.log } = {}) {
       return send(200, pages.get(at), 'no-cache');
     }
     if (path === '/sw.js') return send(200, { body: Buffer.from(worker), type: 'text/javascript; charset=utf-8' }, 'no-cache');
+    if (path === '/app.webmanifest') return send(200, { body: Buffer.from(app), type: 'application/manifest+json; charset=utf-8' }, 'no-cache'); // what a phone reads when the game is put on its home screen
     if (path === '/robots.txt') return text(200, 'User-agent: *\nDisallow: /r/\n');
     const [, v, name] = /^\/a\/([0-9a-f]+)\/(.+)$/.exec(path) ?? [];
     const f = files.get(name);

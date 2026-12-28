@@ -8,6 +8,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
+import { inflateSync } from 'node:zlib';
 import { serve } from '../../server/index.js';
 import { SHAPES, lint, lose, phone, sleep, until } from './phones.mjs';
 
@@ -84,6 +85,28 @@ async function alike(a, b) {
   }, [a, b].map(x => x.toString('base64')));
   await eye.close();
   return r;
+}
+/** Does the page go on into the phone's own strips above and below it? Everything outside has the colour of the upper edge (`--edge`), and what sticks to
+ *  the lower one has a colour of its own, because Safari takes that for its bar and sees no gradient. `known`: the kinds of page that have been looked at. */
+async function rim(p, known) {
+  const at = await p.evaluate(() => {
+    if (document.querySelector('.veil, .raise.up') || document.getElementById('air')?.childElementCount) return null; // dimmed as a whole, or something is flying
+    const see = (c, e = document.createElement('i')) => { e.style.color = c; document.body.append(e); const r = getComputedStyle(e).color; e.remove(); return r; };
+    const colour = e => getComputedStyle(e).backgroundColor, dock = document.querySelector('.dock'), y = scrollY;
+    scrollTo(0, 0);
+    return { y, around: [document.body, document.documentElement].map(colour), bar: see(document.querySelector('meta[name=theme-color]').content), dock: dock && !(innerWidth > innerHeight && dock.closest('.home')) && colour(dock), what: [...document.querySelectorAll('main, .show')].at(-1).className };
+  });
+  const back = () => p.evaluate(y => scrollTo(0, y), at.y);
+  if (!at || known.has(at.what)) { if (at) await back(); return []; }
+  known.add(at.what);
+  const png = await p.screenshot({ clip: { x: 0, y: 0, width: p.viewportSize().width, height: 1 } }), step = png[25] === 6 ? 4 : 3, bits = [];
+  for (let i = 8; i < png.length; i += png.readUInt32BE(i) + 12) if (png.toString('latin1', i + 4, i + 8) === 'IDAT') bits.push(png.subarray(i + 8, i + 8 + png.readUInt32BE(i)));
+  await back();
+  const [how, ...row] = inflateSync(Buffer.concat(bits)); // one row of dots; the row above it does not exist, so only the dot before counts
+  if (how === 1 || how >= 3) for (let i = step; i < row.length; i++) row[i] = (row[i] + (how === 3 ? row[i - step] >> 1 : row[i - step])) & 255;
+  const [body, html] = at.around, want = body.match(/\d+/g).map(Number), off = row.map((x, i) => (i % step < 3 ? Math.abs(x - want[i % step]) : 0)).sort((a, b) => b - a)[row.length >> 2]; // the glow of a card may reach up there
+  return [body !== html && `${at.what}: the page stands on two colours, ${body} and ${html}`, body !== at.bar && `${at.what}: theme-color is ${at.bar}, the page ${body}`,
+    off > 8 && `${at.what}: a seam of ${off} at the top, against ${body}`, at.dock && /, 0(\.\d+)?\)$/.test(at.dock) && `${at.what}: Safari finds no colour in the dock`].filter(Boolean);
 }
 const dawn = async h => { while (!await btn(h, /طلّع الصبح/).count()) { await press(h, /^التالي/); await sleep(60); } };
 const paper = p => tap(p, p.locator('.show .btn'));
@@ -569,6 +592,37 @@ const parts = {
     async function done() { await ctx.close(); }
   },
 
+  /** The game as an app on a home screen: its first page, and the way back into the game the phone has closed. */
+  async app() {
+    const app$ = ({ me }) => { Object.defineProperty(navigator, 'standalone', { value: true }); if (me && !localStorage.getItem('mahalla.me')) localStorage.setItem('mahalla.me', JSON.stringify(me)); };
+    const { host, rest, code, done } = await room(5), { game } = app.rooms.find(code);
+    const p = await phone(browser, app.url, { calm: true, before: app$, arg: { me: as(9).arg } }), again = async old => { await old.close(); const q = await old.context().newPage(); q.setDefaultTimeout(6000); await q.goto(app.url); return q; };
+    await press(p, 'عندي رمز'); await p.getByLabel('رمز الغرفة، أربع أرقام').fill(code); await p.waitForSelector('.board');
+    await press(host, 'وزّع الورق'); await p.waitForSelector('.hold');
+    const n = game.seats.size, card = await hold(p, () => p.locator('.front').innerText());
+    let q = await again(p); await q.waitForSelector('.hold');
+    assert.equal(await hold(q, () => q.locator('.front').innerText()), card, 'the same card');
+    assert.equal(game.seats.size, n, 'and no second seat');
+    // in a browser a new tab is a new player, as ever
+    const tab = await rest[0].context().newPage(); await tab.goto(app.url); await btn(tab, 'افتح غرفة').waitFor(); assert.equal(await tab.locator('.hold').count(), 0);
+    // when that evening is over the first page is there, without a word about it
+    app.rooms.close(app.rooms.find(code)); q = await again(q);
+    await btn(q, 'افتح غرفة').waitFor(); assert.equal(await q.locator('.note').count(), 0); assert.ok(await q.getByText('حيدر').count(), 'and knows him');
+    // the first time the app knows of the browser it came from only the cookies
+    const from = await browser.newContext(); await from.addCookies(await rest[0].context().cookies());
+    await from.addInitScript(app$, {}); const first = await from.newPage(); await first.goto(app.url); await first.locator('.idcard .name', { hasText: 'زينب' }).waitFor();
+    await from.close();
+    // the title, however little room there is
+    for (const size of [...Object.values(SHAPES), [440, 764], [390, 664]]) {
+      const s = await phone(browser, `${app.url}/r/1`, { size, calm: true, ...as(0) }); await s.locator('.note').waitFor(); await s.locator('.idcard').waitFor();
+      const [title, hat] = await Promise.all(['.logo', '.trio button:nth-child(2)'].map(x => s.locator(x).boundingBox()));
+      assert.ok(hat.y > title.y + title.height - 26, `the hat covers the title by ${Math.round(title.y + title.height - hat.y)} on ${size}`); assert.ok(hat.width > 90, `${hat.width} is a small man on ${size}`);
+      await s.context().close();
+    }
+    await q.context().close(); await tab.close();
+    await Promise.all([host, ...rest].map(x => x.context().close()));
+  },
+
   /** The free server is asleep: our own screen, and then straight to the room. */
   async asleep() {
     const own = await serve({ log: () => {} }), p = await phone(browser, own.url, { size: SHAPES.big, ...as(0) });
@@ -591,7 +645,7 @@ const parts = {
 /** Every screen on one shape of phone, with that many players: nothing cut, nothing out of reach. */
 for (const [shape, size] of Object.entries(SHAPES)) parts[`shape-${shape}`] = async () => {
   const bad = [], n = { small: 13, common: 8, big: 13, sideways: 7, fold: 11 }[shape];
-  const see = async (p, what) => { await sleep(90); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${shape}-${what}.png` }); for (const x of await lint(p)) bad.push(`${what}: ${x}`); };
+  const rims = new Set(), see = async (p, what) => { await sleep(90); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${shape}-${what}.png` }); for (const x of [...await lint(p), ...await rim(p, rims)]) bad.push(`${what}: ${x}`); };
   const first = await phone(browser, app.url, { size, calm: true });
   await btn(first, 'افتح غرفة').waitFor(); await see(first, 'home');
   await press(first, 'عندي رمز'); await see(first, 'code'); await press(first, 'سدّها');
