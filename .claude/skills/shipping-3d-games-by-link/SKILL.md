@@ -24,7 +24,8 @@ Measure before blaming the phone: slow the processor six times (CDP
   250 ms, then make the new size once. Measure the element, not `innerWidth`. Draw nothing upright.
 - On `webglcontextlost` reload once and sit the player down in the same chair.
 - Buttons stand still, are never covered, and wrap no moving transform. Remove old captions.
-- An iPhone has no full screen for a page and opens mp4 and links, not a big HTML file.
+- On an iPhone a page has no full-screen button; added to the Home Screen it fills the screen (`apple-web-app`). Send a
+  link or an mp4: a big HTML file does not open there.
 
 ## Friends by link
 

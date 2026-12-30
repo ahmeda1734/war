@@ -1,5 +1,6 @@
 {
   "skillOverrides": {
+    "adding-skills": "name-only",
     "ai-behavior-trees-utility-ai": "name-only",
     "audio-design": "name-only",
     "bevy-ecs": "name-only",
@@ -84,5 +85,18 @@
     "unreal-niagara": "name-only",
     "unreal-packaging": "name-only",
     "visual-novel": "name-only"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/skills/adding-skills/scripts/library.py\" new 2>/dev/null || python \"$CLAUDE_PROJECT_DIR/.claude/skills/adding-skills/scripts/library.py\" new 2>/dev/null || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }

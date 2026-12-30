@@ -1,17 +1,26 @@
 <div dir="rtl">
 
-# سوق السكلز
+# مكتبة السكلز
 
-السكلة ملف يعلّم كلود شلون يسوي شغلة وحدة زين. هنا كلهن مرتبات مثل السوق: قسم، وبداخله ستايلات، وكل ستايل مكتوب شنو بيه. كلود يدخل من [الباب](router/SKILL.md)، ياخذ بالسلة اللي تحتاجه خطوته، والباقي يبقى على الرف وما يصرف توكنات.
+السكلة صفحة تعلّم كلود شلون يسوي شغلة وحدة زين. هنا كلهن مرتبات مثل المكتبة: أقسام، وبكل قسم ستايلات، ومكتوب شنو بيه كل ستايل. كلود يدخل من [صفحة وحدة](router/SKILL.md)، يشوف هدف خطوته، ويفتح السكلة اللي تخدمه وبس. الباقي يبقى على الرف وما يصرف توكنات.
 
-وتگدر توجّهه إنت: «روح للسوق، قسم الأصوات، ستايل رعب».
+وتگدر توجّهه إنت: «شوف المكتبة، قسم الأصوات، ستايل رعب».
 
-## سلال جاهزة
+# بالبداية
 
-- **لعبة ربع، كلمن من موبايله:** [القوانين والغرف](building-party-games-for-phones/SKILL.md) ← [الكلام](writing-iraqi-comedy/SKILL.md) ← [الرسم](drawing-playful-cartoon-games/SKILL.md) ← [الأصوات](making-funny-sounds-in-code/SKILL.md) ← [الرابط](deploying-web-games-render/SKILL.md) ← [تطبيق بالآيفون](apple-web-app/SKILL.md)
-- **لعبة 3D مرعبة أو جدية برابط:** [اللعب برابط](shipping-3d-games-by-link/SKILL.md) ← [الشكل](building-believable-3d-in-code/SKILL.md) ← [الأصوات](composing-heartbeat-tension-music/SKILL.md) ← [التجربة](web-game-playtest/SKILL.md) ← [الرابط](deploying-web-games-render/SKILL.md)
-- **لعبة استراتيجية من فوگ:** [التوازن](balancing-strategy-games/SKILL.md) ← [الشكل](baking-3d-sprites/SKILL.md) ← [الموسيقى](composing-game-music/SKILL.md) ← [التجربة](web-game-playtest/SKILL.md) ← [الرابط](deploying-web-games-render/SKILL.md)
-- **موقع أو تطبيق:** [التصميم](frontend-design/SKILL.md) ← [تطبيق بالآيفون](apple-web-app/SKILL.md) ← [التجربة](web-game-playtest/SKILL.md) ← [الرابط](deploying-web-games-render/SKILL.md)
+قليلات، ويستاهلن ينقرن قبل الشغل مهما كان نوعه. كلود ياخذ منهن اللي تنطبق على شغله. وكل ما تجي سكلات جديدة تنقارن وياهن، والأحسن ياخذ المكان.
+
+**ترتيب الشغل**
+
+- **[فكرة بعدها مو واضحة](brainstorming/SKILL.md):** يسأل ويرتب قبل ما يبدي
+- **[خطة مكتوبة](game-docs/SKILL.md):** من تريد الخطة على ورق
+- **[تقسيم الشغل على عمّال](dispatching-parallel-agents/SKILL.md):** من تطلب عمّال هواية
+
+**جودة الشغل**
+
+- **[فحص ينكتب قبل الشغل](test-driven-development/SKILL.md):** للقوانين والنقاط والفلوس والحفظ، شي ما يصير بيه غلط
+- **[غلط ما ينعرف سببه](systematic-debugging/SKILL.md):** يلگه السبب قبل ما يصلّح
+- **[تجربة بمتصفح حقيقي](web-game-playtest/SKILL.md):** قبل ما يگول «خلصت»
 
 # ألعاب الموبايل
 
@@ -63,21 +72,20 @@
 
 مو بس للألعاب.
 
-- **[فكرة بعدها مو واضحة](brainstorming/SKILL.md)**
-- **[غلط ما ينعرف سببه](systematic-debugging/SKILL.md)**
-- **[فحص ينكتب قبل الشغل](test-driven-development/SKILL.md)**
-- **[تجربة بمتصفح حقيقي](web-game-playtest/SKILL.md)**
+- **[جاهزة عدنا من «مافيا المحلة»](../../mafia-almahalla/CLAUDE.md):** باركود يدخّل للغرفة، أدوار سرية بحَكَم وبلا حَكَم، شمر وآثار، تطبيق يترس الشاشة، تجربة بموبايلات وهمية
 - **[بطيء ويعلّگ](performance-optimization/SKILL.md)**
-- **[حفظ التقدم](save-systems/SKILL.md)**
-- **[تقسيم الشغل على عمّال](dispatching-parallel-agents/SKILL.md)**
+- **[حفظ التقدم](save-systems/SKILL.md):** وهم نفس الحساب من جهازين، هدية كل يوم، وقائمة أحسن النقاط
 - **[تجربة سريعة](prototype-fast/SKILL.md)**
-- **[خطة مكتوبة](game-docs/SKILL.md)**
 - **لعبة كاملة من الصفر:** [على جولات](game-loop/SKILL.md)، [بوقت محدود](game-jam/SKILL.md)
 
 # مواقع وتطبيقات
 
 - **[تصميم مميز](frontend-design/SKILL.md)**
 - **[تطبيق بواجهة الآيفون](apple-web-app/SKILL.md):** يترس الشاشة وبصورته
+
+# برامج الحاسبة
+
+- **[ويندوز](windows-programs/SKILL.md):** ملف واحد يشتغل بلا تنصيب، شاشات عربية مضبوطة، نقل ملفات بأمان، حاسبتين على نفس الشبكة، فحص الفايروسات والخطوط، وتجربة على ويندوز حقيقي قبل التسليم
 
 # الرفع والنشر
 
@@ -90,16 +98,22 @@
 
 # المخزن: محركات الألعاب
 
-مسدود، وما ينفتح إلا إذا اللعبة نفسها معمولة بواحد منهن: Godot وUnity وUnreal وRoblox وthree.js وPhaser وPixiJS وBevy وDefold وEbitengine وLÖVE وpygame. [القائمة](router/references/routing-table.md).
+مسدود، وما ينفتح إلا إذا اللعبة نفسها معمولة بواحد منهن.
 
-# سلة «مافيا المحلة»
+- **three.js:** [مشهد وكاميرا](threejs-scene-setup/SKILL.md)، [مواد وإضاءة](threejs-materials-lighting/SKILL.md)، [مجسّمات جاهزة](threejs-gltf-loading/SKILL.md)
+- **Phaser وPixiJS:** [أساس اللعبة](phaser-core/SKILL.md)، [الفيزياء](phaser-arcade-physics/SKILL.md)، [الرسم](pixijs-rendering/SKILL.md)
+- **Godot وUnity وUnreal وRoblox وBevy وDefold وEbitengine وLÖVE وpygame:** [القائمة](router/references/routing-table.md)
 
-- **أساس الشغل:** router، وسلة «لعبة ربع» كلها.
-- **منهن رأي أو تجربة:** إضاءة وجو، رسومات وأيقونات، إحساس الضربة، ترتيب الصوت، رعب وتوتر، من فوگ، مجسّم غامق.
-- **لغير الألعاب، وانضافن ويه هاي اللعبة:** تطبيق بواجهة الآيفون ([joe-bell/skills](https://github.com/joe-bell/skills))، تصميم مميز (Anthropic)، والفكرة والغلط والفحص وتقسيم الشغل ([obra/superpowers](https://github.com/obra/superpowers)). مفتوحات ومجانيات، ورخصة كل وحدة بمجلدها.
+# إدارة المكتبة: من تجي سكلات جديدة
 
-# من تنضاف سكلة جديدة
+انطي كلود الرابط أو الملف وگله «ضيف هاي للمكتبة». كل سكلة تمر [بثلاث مراحل](adding-skills/SKILL.md):
 
-مجلد باسمها هنا، وسطر بقسمها بهاي الصفحة وبـ[الباب](router/SKILL.md).
+1. **[الفحص](adding-skills/stage-1-check.md):** آمنة؟ حديثة؟ تضيف شي؟ القديمة والمضرّة واللي ما بيها فايدة تنعزل رأساً وما تدخل، ويگلك: هاي ما تفيدك، وليش.
+2. **[الترتيب](adding-skills/stage-2-shelve.md):** تاخذ مكانها بقسمها. وإذا المكتبة الجديدة مرتبة أصلاً، نستفاد من ترتيبها.
+3. **[الدمج](adding-skills/stage-3-merge.md):** إذا اكو سكلتين يسوّن نفس الشغلة، ناخذ الزين من كل وحدة، وتصير سكلة وحدة أقوى.
+
+وإذا وحدة انحطت بالمجلد بلا فحص، كل محادثة جديدة تنتبه لها من أول لحظة، تخليها مسدودة، وتگلك.
+
+[السجل](adding-skills/log.md) بيه منين جت كل سكلة ورخصتها، وشنو انعزل وليش.
 
 </div>
