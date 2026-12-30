@@ -100,9 +100,9 @@
 
 مسدود، وما ينفتح إلا إذا اللعبة نفسها معمولة بواحد منهن.
 
-- **three.js:** [مشهد وكاميرا](threejs-scene-setup/SKILL.md)، [مواد وإضاءة](threejs-materials-lighting/SKILL.md)، [مجسّمات جاهزة](threejs-gltf-loading/SKILL.md)
-- **Phaser وPixiJS:** [أساس اللعبة](phaser-core/SKILL.md)، [الفيزياء](phaser-arcade-physics/SKILL.md)، [الرسم](pixijs-rendering/SKILL.md)
-- **Godot وUnity وUnreal وRoblox وBevy وDefold وEbitengine وLÖVE وpygame:** [القائمة](router/references/routing-table.md)
+- **محرك three.js:** [مشهد وكاميرا](threejs-scene-setup/SKILL.md)، [مواد وإضاءة](threejs-materials-lighting/SKILL.md)، [مجسّمات جاهزة](threejs-gltf-loading/SKILL.md)
+- **محرك Phaser ومحرك PixiJS:** [أساس اللعبة](phaser-core/SKILL.md)، [الفيزياء](phaser-arcade-physics/SKILL.md)، [الرسم](pixijs-rendering/SKILL.md)
+- **الباقي:** [القائمة](router/references/routing-table.md)، وبيها Godot وUnity وUnreal وRoblox وBevy وDefold وEbitengine وLÖVE وpygame
 
 # إدارة المكتبة: من تجي سكلات جديدة
 
