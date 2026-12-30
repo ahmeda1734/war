@@ -6,7 +6,9 @@ $Exe = (Resolve-Path $Exe).Path; $work = "$env:TEMP\try-$(Get-Random)"; $out = "
 function L($path) { "\\?\$path" }
 
 function Copy-One($from, $to) { (Start-Process $Exe "--copy `"$from`" `"$to`" `"$work\new\.part`"" -Wait -PassThru).ExitCode }
-function Same($a, $b) { (Get-FileHash -LiteralPath (L $a)).Hash -eq (Get-FileHash -LiteralPath (L $b)).Hash -and [IO.File]::GetLastWriteTimeUtc((L $a)) -eq [IO.File]::GetLastWriteTimeUtc((L $b)) -and [IO.File]::GetCreationTimeUtc((L $a)) -eq [IO.File]::GetCreationTimeUtc((L $b)) }
+# Through .NET with the long form: PowerShell's own file commands do not reach names such as NUL.txt.
+function Marks($path) { $s = [IO.File]::OpenRead((L $path)); try { $h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($s)); $n = $s.Length } finally { $s.Dispose() }; "$n $h $([IO.File]::GetCreationTimeUtc((L $path)).Ticks) $([IO.File]::GetLastWriteTimeUtc((L $path)).Ticks)" }
+function Same($a, $b) { $x = Marks $a; $y = Marks $b; if ($x -ne $y) { Say "      $x`n      $y" }; $x -eq $y }
 function New-File($path, $bytes, $date) { $b = New-Object byte[] $bytes; (New-Object Random $bytes).NextBytes($b); [IO.File]::WriteAllBytes((L $path), $b); [IO.File]::SetCreationTimeUtc((L $path), $date); [IO.File]::SetLastWriteTimeUtc((L $path), $date.AddDays(1)) }
 
 # 1. The work itself, without a window: sizes around the block limit, odd names, long paths, old dates.

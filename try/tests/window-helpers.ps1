@@ -20,7 +20,7 @@ public static class Win {
 "@
 [void][Win]::SetProcessDpiAwarenessContext([IntPtr]-4)   # else places and pictures are wrong on a sharp display
 $Ui = [Windows.Automation.AutomationElement]; $Inside = [Windows.Automation.TreeScope]::Descendants; $Any = [Windows.Automation.Condition]::TrueCondition
-$script:bad = 0; $script:n = 0; [void](mkdir $Shots -Force)
+$script:bad = 0; $script:pictures = 0; [void](mkdir $Shots -Force)
 
 function Say($t) { Write-Host ("{0:HH:mm:ss} {1}" -f (Get-Date), $t) }
 function Is($ok, $what) { if ($ok) { Say "ok    $what" } else { $script:bad++; Say "FAIL  $what" } }
@@ -55,7 +55,7 @@ function Shot($name, $p) {
     Front $p; $r = (Top $p).Current.BoundingRectangle; $x = [Math]::Max(0, [int]$r.X); $y = [Math]::Max(0, [int]$r.Y)
     $w = [Math]::Min([int]$r.Width, [Win]::GetSystemMetrics(0) - $x); $h = [Math]::Min([int]$r.Height, [Win]::GetSystemMetrics(1) - $y)
     $b = [Drawing.Bitmap]::new($w, $h); $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($x, $y, 0, 0, $b.Size); $g.Dispose()
-    $script:n++; $b.Save(("{0}\{1:00}-{2}.png" -f $Shots, $script:n, $name)); $b.Dispose(); Say "      picture: $name"
+    $script:pictures++; $b.Save(("{0}\{1:00}-{2}.png" -f $Shots, $script:pictures, $name)); $b.Dispose(); Say "      picture: $name"
 }
 
 function Click($e) {
