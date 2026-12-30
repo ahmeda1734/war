@@ -15,7 +15,7 @@ Contents:
 |----------|:----:|---------|-----------|
 | `MeshBasicMaterial` | no | UI, flat color, billboards, debug | `color`, `map`, `wireframe` |
 | `MeshStandardMaterial` | yes (PBR) | most realistic surfaces | `roughness`, `metalness`, `map`, `normalMap`, `roughnessMap`, `metalnessMap`, `aoMap`, `emissive` |
-| `MeshPhysicalMaterial` | yes (PBR+) | car paint, glass, coatings | adds `clearcoat`, `transmission`, `ior`, `sheen` |
+| `MeshPhysicalMaterial` | yes (PBR+) | car paint, glass, coatings | adds `clearcoat`, `transmission`, `ior`, `sheen` (settings: `materials-in-depth.md`) |
 | `MeshPhongMaterial` | yes (legacy) | cheap shiny look, older tutorials | `shininess`, `specular` |
 | `MeshLambertMaterial` | yes (legacy) | cheap matte | `color`, `map` |
 | `MeshNormalMaterial` | no | debug orientation (no light needed) | — |
@@ -36,14 +36,15 @@ matches glTF's PBR model, and is the safe choice for imported assets.
 
 ## Light types
 
-| Light | Direction/shape | Casts shadows | Notes |
-|-------|-----------------|:-------------:|-------|
-| `AmbientLight(color, intensity)` | uniform, everywhere | no | flat fill; no form; reflects on PBR materials since r188 |
-| `HemisphereLight(sky, ground, intensity)` | sky-to-ground gradient | no | great cheap outdoor fill; reflects on PBR materials since r188 |
-| `DirectionalLight(color, intensity)` | parallel rays (sun) | yes (orthographic) | the usual key/shadow light |
-| `PointLight(color, intensity, distance, decay)` | omni from a point | yes (6× cost) | bulbs, torches |
-| `SpotLight(color, intensity, distance, angle, penumbra, decay)` | cone | yes (perspective) | flashlights, stage |
-| `RectAreaLight(color, intensity, w, h)` | soft rectangle | no | softboxes, screens (needs init helper) |
+| Light | Direction/shape | Unit of `intensity` | Casts shadows | Notes |
+|-------|-----------------|------|:-------------:|-------|
+| `AmbientLight(color, intensity)` | uniform, everywhere | multiplier | no | flat fill; no form; reflects on PBR materials since r188 |
+| `HemisphereLight(sky, ground, intensity)` | sky-to-ground gradient | multiplier | no | great cheap outdoor fill; reflects on PBR materials since r188 |
+| `DirectionalLight(color, intensity)` | parallel rays (sun) | multiplier | yes (orthographic) | the usual key/shadow light |
+| `SunLight` (addon) | parallel rays, large worlds | multiplier | yes, several maps | the shadow box fits itself to the view |
+| `PointLight(color, intensity, distance, decay)` | omni from a point | candela | yes (6× cost) | bulbs, torches; `power` sets lumens |
+| `SpotLight(color, intensity, distance, angle, penumbra, decay)` | cone | candela | yes (perspective) | flashlights, stage |
+| `RectAreaLight(color, intensity, w, h)` | soft rectangle | nits | no | softboxes, screens; needs its init helper, lights PBR materials only |
 
 Since r155 physically correct lighting is the default; the old switch
 (`physicallyCorrectLights`, later `useLegacyLights`) no longer exists in current
@@ -51,16 +52,17 @@ releases, so old tutorial intensities look too dark. Practical starting
 intensities: key `DirectionalLight` 2–3,
 `HemisphereLight`/`AmbientLight` fill ≈ 0.5–1.5, or none to 0.5 next to an environment
 map, because since r188 the fill adds its own reflection on top. `PointLight`/`SpotLight` use
-inverse-square `decay` (default 2), so they fall off fast — increase intensity or
-reduce `decay` if a lamp seems too dim.
+inverse-square `decay` (default 2), so they fall off fast. A 1-candela lamp gives 1/25 at 5 units;
+useful values run to tens and hundreds (three.js's own examples use 80 to 1000). `distance` is a
+smooth cutoff, 0 means none.
 
 ### Shadow camera by light type
 
 - `DirectionalLight` → `OrthographicCamera`; you set `left/right/top/bottom/near/far`.
   Fit it tightly; oversized frustums waste shadow-map resolution.
-- `SpotLight` → `PerspectiveCamera`; `fov` follows the spot `angle`, aspect is
-  automatic.
-- `PointLight` → 6 renders (cube faces); only `near`/`far` matter, and it's the
+- `SpotLight` → `PerspectiveCamera`; the renderer sets its `fov` from `angle` and `shadow.focus` and
+  its `far` from `light.distance` on every pass, so change those, not the camera.
+- `PointLight` → 6 renders (cube faces); `far` comes from `light.distance`, and it's the
   most expensive shadow.
 
 Tuning knobs: `light.shadow.mapSize` (default 512×512; raise to 1024/2048 for

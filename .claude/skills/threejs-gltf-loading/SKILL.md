@@ -1,10 +1,11 @@
 ---
 name: threejs-gltf-loading
 description: >
-  Loads glTF/GLB models into three.js r188 and plays their animations: GLTFLoader, DRACO, Meshopt
-  and KTX2 decoders, AnimationMixer cross-fades and SkeletonUtils clones. Use when a model is
-  invisible or tiny, decoder files 404, animations never play, or clones share one skeleton. Not
-  for scene setup (`threejs-scene-setup`) or lighting (`threejs-materials-lighting`).
+  Loads glTF/GLB models into three.js r188, shrinks them, and plays their animations: GLTFLoader,
+  DRACO, Meshopt and KTX2 decoders, gltf-transform, AnimationMixer cross-fades and SkeletonUtils
+  clones. Use when a model is invisible, tiny or too heavy, decoder files 404, animations never play,
+  or clones share one skeleton. Not for scene setup (`threejs-scene-setup`), lighting
+  (`threejs-materials-lighting`) or making clips in code (`threejs-animation`).
 ---
 
 # three.js glTF loading
@@ -102,6 +103,9 @@ const loader = new GLTFLoader()
 // Share this one loader for every model so decoders and workers are created once.
 ```
 
+One `KTX2Loader` for the whole app: each active one starts its own transcoder and workers, and three.js
+warns when there are several.
+
 On releases before r185, or when the host does not serve the bundled files, copy
 `examples/jsm/libs/draco/` and `libs/basis/` from the installed `three` and pass those folders
 to `setDecoderPath` / `setTranscoderPath`.
@@ -125,6 +129,10 @@ npx @gltf-transform/cli optimize in.glb out.glb \
   --flatten false --join-named false --instance false
 npx @gltf-transform/cli validate out.glb
 ```
+
+Which format for which model, the picture formats, and scripts for many files are in
+[`references/shrinking-models.md`](references/shrinking-models.md). Add `--palette false` when code
+finds or recolours materials by name: with five or more plain colours they are merged into one.
 
 `optimize` flattens the hierarchy and joins meshes, named ones included, by default. In a
 model without animations it also replaces five or more nodes that use the same mesh
@@ -177,12 +185,17 @@ The output needs `setMeshoptDecoder` (Pattern 4).
   compression; attach the decoder (Pattern 4).
 - **`.hasFeature() called before the backend is initialized`** → `KTX2Loader.detectSupport`
   ran on a `WebGPURenderer` before `await renderer.init()` finished.
+- **A picture you put on a model yourself is upside down or washed out** → set
+  `texture.flipY = false` to match the pictures GLTFLoader loads, and
+  `texture.colorSpace = THREE.SRGBColorSpace` when it is a colour picture.
 - **Adding the same model twice moves it** → an `Object3D` has one parent. Clone it, and use
   `SkeletonUtils.clone` for skinned meshes (see the reference).
 - **Clones animate together, or only one moves** → a plain `.clone()` shares the skeleton;
   use `SkeletonUtils.clone` and a separate mixer per clone.
 - **Named parts vanish after `gltf-transform optimize`** → the default flatten, join and
   instance steps merged them. Re-run with `--flatten false --join-named false --instance false`.
+- **The file is big again after a later command** → every command that rewrites the file unpacks it.
+  Compress last.
 - **Baked offsets fight runtime control** → exporters can bake scale or rotation into child
   nodes. Dump names and local transforms first; re-parent a part under a fresh `Object3D`
   for a clean pivot, or ask for a re-export with applied transforms.
@@ -192,16 +205,27 @@ The output needs `setMeshoptDecoder` (Pattern 4).
 - Read [`references/loaders-and-animation.md`](references/loaders-and-animation.md) for a
   `LoadingManager` progress bar across many loaders, spawning many animated enemies with
   `SkeletonUtils.clone`, `AnimationAction` looping and blending detail, decoder hosting
-  notes, and exporter checklists to hand to an artist.
+  notes, stopping a load, other file formats (PLY, USD, splats, HDR skies), and exporter checklists
+  to hand to an artist.
+- Read [`references/shrinking-models.md`](references/shrinking-models.md) before compressing a model or
+  its pictures, or when a phone runs out of memory.
 
 ## Related skills
 
 - `threejs-scene-setup`: renderer, camera and loop.
 - `threejs-materials-lighting`: lighting and environment so PBR models look right.
+- `threejs-animation`: clips made in code, posing bones, morph targets.
+- `threejs-exporters`: saving a model from the page.
 - `create-game-assets`: briefing, sourcing and checking the 3D assets themselves.
 - `fps-shooter`: a 3D genre that builds on these skills.
 
 ## Version notes
+
+Joined on 2026-12-30 from three skills: `threejs-gltf-loading` 2.5 (gamedev-skills, Apache 2.0,
+`../GAMEDEV-SKILLS-LICENSE`), which is the base, and `threejs-loaders` and `threejs-asset-pipeline`
+of CloudAI-X/threejs-skills at 9dd1234 (MIT, `../THREEJS-SKILLS-LICENSE`).
+
+Every example of these pages also ran in Chromium with three r188 on 2026-12-30.
 
 Last verified: 2026-12-27 against three r188 (npm `three@0.188.0`, published 2026-12-21).
 `@gltf-transform/cli` 4.5.1 was checked 2026-11-30 and is still the latest release.
@@ -212,11 +236,7 @@ Last verified: 2026-12-27 against three r188 (npm `three@0.188.0`, published 202
   r181: `KTX2Loader.detectSupportAsync()` deprecated.
 - r188 ships the same DRACO and Basis decoder files as r187 and needs no change here. The
   patterns loaded DRACO, KTX2 with Meshopt, and an animated, cloned character on both.
-- gltf-transform 4.5.1 `optimize` defaults: `--compress meshopt`, `--flatten true`,
-  `--join true`, `--join-named true`, `--instance true` (`--instance-min 5`),
-  `--simplify true`, `--texture-compress auto`, `--texture-size 2048`.
-  `--texture-compress ktx2` needs the `ktx` command from KTX-Software 4.4.0 or newer on
-  `PATH`.
+- The defaults of `optimize` in gltf-transform 4.5.1 are on the shrinking page.
 - Sources: [r188 release notes](https://github.com/mrdoob/three.js/releases/tag/r188),
   [r188 DRACOLoader.js](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/loaders/DRACOLoader.js),
   [r188 GLTFLoader.js](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/loaders/GLTFLoader.js),

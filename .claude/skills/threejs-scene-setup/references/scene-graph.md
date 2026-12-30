@@ -8,6 +8,9 @@ Contents:
 - Coordinates & conventions
 - The Object3D hierarchy
 - PerspectiveCamera vs OrthographicCamera
+- Several views and live mirrors
+- Culling and matrices
+- Counting what a frame costs
 - Disposing of resources (avoiding leaks)
 - Stopping and restarting the loop
 - Render-on-demand
@@ -69,6 +72,40 @@ const cam = new THREE.OrthographicCamera(-d * aspect, d * aspect, d, -d, 0.1, 10
 After changing any projection property (`aspect`, `fov`, frustum extents, `zoom`)
 call `camera.updateProjectionMatrix()`.
 
+## Several views and live mirrors
+
+- `ArrayCamera` draws several cameras in one call (split screen, picture in picture). Each sub-camera's
+  `viewport` is a `Vector4` in **drawing-buffer pixels** under `WebGLRenderer`, so multiply CSS pixels
+  by the pixel ratio; fractions such as `0.5` draw nothing. An object seen by one sub-camera is drawn
+  in every viewport.
+- A `CubeCamera` gives an object live reflections. Hide the object while the cube is filled, or it is
+  drawn into the map its own material reads:
+
+```js
+mirrorBall.visible = false;
+cubeCamera.update(renderer, scene);
+mirrorBall.visible = true;
+```
+
+## Culling and matrices
+
+- three.js skips objects outside the view by testing a **bounding sphere**: `geometry.boundingSphere`
+  for a plain mesh, the object's own `boundingSphere` for `InstancedMesh`, `SkinnedMesh` and
+  `BatchedMesh`. Both are computed once. After editing positions call
+  `geometry.computeBoundingSphere()`; after instances or bones moved far from where they started call
+  `object.computeBoundingSphere()`. Otherwise visible things disappear.
+- A mesh that a shader displaces is still tested at its old place: set `mesh.frustumCulled = false`.
+- Things that never move can skip the matrix work: `object.matrixAutoUpdate = false`, then
+  `object.updateMatrix()` after a change of position, rotation or scale. When you write
+  `object.matrix` yourself, also set `object.matrixWorldNeedsUpdate = true`.
+
+## Counting what a frame costs
+
+`renderer.info.render.calls` is the number of draw calls of the last `render()`, and
+`renderer.info.memory` the geometries and textures alive. With several passes in a frame, set
+`renderer.info.autoReset = false` and call `renderer.info.reset()` once a frame. More in
+`threejs-performance`.
+
 ## Disposing of resources (avoiding leaks)
 
 three.js cannot garbage-collect GPU memory for you. Removing an object from the
@@ -103,7 +140,9 @@ releases). The base method frees no geometry, materials, or textures; those stay
 manual (`BatchedMesh` is the exception: it owns and disposes its own geometry).
 
 Also dispose render targets (`renderTarget.dispose()`) and, on full teardown, the
-renderer (`renderer.dispose()`). When swapping levels, dispose the old level's
+timer (`timer.dispose()`) and the renderer. `renderer.dispose()` keeps the WebGL context alive until
+`renderer.forceContextLoss()`; a page that opens and closes many canvases needs both. A subclass of
+`Object3D` that has its own `dispose()` calls `super.dispose()`. When swapping levels, dispose the old level's
 subtree before loading the next, or memory grows every transition.
 
 ## Stopping and restarting the loop

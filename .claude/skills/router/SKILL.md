@@ -3,7 +3,8 @@ name: router
 description: >-
   Use when starting any task in this repository, game or not, and again when the step changes, before opening
   another skill. The library of all skills on one page: what to read at the start, then sections for sounds, look, words,
-  play, online, websites and apps, computer programs, film and engines, each with its styles and its price in tokens.
+  play, online, websites and apps, computer programs, video and montage, 3D in the browser and engines, each with its
+  styles and prices.
 ---
 
 # The library · مكتبة السكلز
@@ -17,7 +18,7 @@ Every skill stands here once, under the work it serves. Only what the present st
    opened when the work reaches them.
 4. **New step, new look.** This page and the skills already opened are still in the conversation.
 
-The number after a name is its price in thousands of tokens; all of them together cost 240. Asked to look through all the
+The number after a name is its price in thousands of tokens; all of them together cost 257. Asked to look through all the
 skills? This page is that look: open those that serve the task.
 
 # Read at the start · بالبداية
@@ -102,14 +103,30 @@ small change needs none.
 - **Windows** · ويندوز: `windows-programs` 0.7. One exe without installing, Arabic screens, copying files safely, finding the
   person's own files, two PCs on one network, Defender and fonts, trying it on a real Windows, handing it over
 
+# Video and montage · فيديو ومونتاج
+
+- **Filmed video** · مونتاج: `editing-videos` 1.2. The best of a long talk, upright for TikTok and Reels, Arabic captions word
+  by word, pictures over the voice, clean sound
+- **Motion graphics** · موشن جرافيك: `making-motion-graphics` 1.4. Titles, logo, charts, explainer, launch film, looping
+  cover; 16 ready changes; MP4, GIF, or clear over a video
+- **A film in an art style** · فيلم قصير بستايل رسم: `lemo-opuscar` 0.6
+
+# 3D in the browser · ثري دي بالمتصفح
+
+For three.js. The scene first, the others when the work reaches them.
+
+- **The scene** · المشهد: `threejs-scene-setup` 2.9. Camera, light, the loop, a black picture
+- **Things** · المجسّمات: `threejs-gltf-loading` 2.9 ready models, `threejs-geometry` 2.1 built in code, `threejs-animation` 1.3
+- **How it looks** · الشكل: `threejs-materials-lighting` 3.1, `threejs-shaders` 2.3, `threejs-postprocessing` 2.0 (glow, blur)
+- **Touch, writing, sound** · لمس وكتابة وصوت: `threejs-interaction` 1.6, `threejs-labels` 1.6, `threejs-audio` 0.7
+- **Falling, bumping** · فيزياء: `threejs-physics` 2.4
+- **Smooth on phones** · بلا تعليگ: `threejs-performance` 2.5
+- **Seldom** · نادراً: `threejs-exporters` 1.5 (3D printing), `threejs-webxr` 1.5 (glasses), `threejs-react-three-fiber` 2.8
+
 # Going out · الرفع والنشر
 
 - **A link** · رابط: `deploying-web-games-render` 0.4
 - **Shops** · متاجر: `itch-publish` 2.3, `steam-publish` 3.7
-
-# Film · فيديو
-
-- **A short film in code** · فيلم قصير بالكود: `lemo-opuscar` 0.6
 
 # Store room: engines · المخزن
 
@@ -122,7 +139,7 @@ Closed until the project itself is made in one of them. Then read [engines](refe
 | Unity | `Assets/` and `ProjectSettings/` | 9, `unity-…` |
 | Unreal | `*.uproject` | 6, `unreal-…` |
 | Roblox | `*.rbxl`, `*.rbxlx`, Rojo | 8, `roblox-…` |
-| three.js, Phaser, PixiJS | the import in the code | `threejs-scene-setup` 3.0, `threejs-materials-lighting` 2.6, `threejs-gltf-loading` 2.5, `phaser-core` 3.2, `phaser-arcade-physics` 2.3, `pixijs-rendering` 3.1 |
+| Phaser, PixiJS | the import in the code | `phaser-core` 3.2, `phaser-arcade-physics` 2.3, `pixijs-rendering` 3.1 |
 | Others | their own files | `bevy-ecs`, `defold-core`, `ebitengine-game`, `love2d-core`, `pygame-core` |
 
 # Care of the library · إدارة المكتبة

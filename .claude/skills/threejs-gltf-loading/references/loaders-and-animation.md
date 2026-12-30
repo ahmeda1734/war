@@ -7,7 +7,8 @@ differ.
 Contents:
 
 - Compression: DRACO, Meshopt, KTX2 (hosting decoder files, version matching)
-- Async loading with a progress bar
+- Async loading with a progress bar, stopping a load
+- Other files: PLY, USD, Gaussian splats, HDR skies
 - Reusing a model many times (`SkeletonUtils.clone`, `InstancedMesh`)
 - AnimationMixer detail
 - Exporter hygiene (Blender → glTF)
@@ -56,6 +57,36 @@ scene.add(hero.scene, level.scene);
 
 A `LoadingManager` aggregates progress across every loader that shares it, so one
 bar can cover models, textures, and audio.
+
+- The bar needs the manager: the `onProgress` argument of `TextureLoader` is never called.
+- `loadAsync` still rejects on a failure, and `manager.onError` fires as well.
+- `manager.abort()` stops requests under way for models and the pictures inside them, HDR, EXR and
+  KTX2. `TextureLoader` works through an HTML image and ignores it. There is no `signal` option.
+- `loader.setPriority('high')` asks the browser to fetch this file first, `loader.setCache('no-cache')`
+  sets the HTTP cache mode of its requests.
+- A `map` added to a material that has already been drawn without one needs
+  `material.needsUpdate = true`.
+
+## Other files: PLY, USD, Gaussian splats, HDR skies
+
+- **PLY** (scans): `double` properties arrive as `Float64Array`, which `WebGLRenderer` refuses
+  ("Unsupported buffer data format"). Convert them first:
+
+```js
+const geometry = await new PLYLoader().loadAsync('scan.ply');
+for (const [name, a] of Object.entries(geometry.attributes)) {
+  if (a.array instanceof Float64Array) {
+    geometry.setAttribute(name, new THREE.Float32BufferAttribute(a.array, a.itemSize));
+  }
+}
+```
+
+- **USD** (`.usd`, `.usda`, `.usdc`, `.usdz`): `USDLoader`; `USDZLoader` is the deprecated old name.
+- **Gaussian splats** (`SPLATLoader`, `SPZLoader`, `KSPLATLoader`, `GaussianSplatPLYLoader`) give data
+  for `new GaussianSplat(data)` from `three/addons/objects/GaussianSplat.js`, which needs
+  `WebGPURenderer`.
+- **HDR skies**: `HDRLoader` (`.hdr`), `EXRLoader` (`.exr`) and `UltraHDRLoader` (a JPEG with a gain
+  map: HDR at the size of a JPEG). How to use them for light is in `threejs-materials-lighting`.
 
 ## Reusing a model many times
 

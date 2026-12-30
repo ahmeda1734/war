@@ -1,11 +1,11 @@
 ---
 name: threejs-materials-lighting
 description: >
-  Lights and shades three.js r188 scenes: standard, physical and unlit materials, lights, shadows,
-  HDR environment lighting and tone mapping. Use when a mesh renders black or washed out, shadows
-  are missing or full of acne, or EffectComposer darkens the image. Not for renderer setup
-  (`threejs-scene-setup`), model loading (`threejs-gltf-loading`) or custom shaders
-  (`shader-programming`).
+  Lights and shades three.js r188 scenes: standard, physical and unlit materials, textures, lights,
+  shadows, HDR environment lighting and tone mapping. Use when a mesh renders black or washed out,
+  shadows are missing or full of acne, or EffectComposer darkens the image. Not for renderer setup
+  (`threejs-scene-setup`), model loading (`threejs-gltf-loading`), screen effects
+  (`threejs-postprocessing`) or custom shaders (`threejs-shaders`).
 ---
 
 # three.js materials and lighting
@@ -21,8 +21,7 @@ since r155, so intensities from older tutorials look far too dark.
 - Code constructs `MeshStandardMaterial`, `DirectionalLight` and similar, or sets
   `renderer.shadowMap.enabled`, `scene.environment` or `renderer.toneMapping`.
 - Not for the renderer, camera and loop (`threejs-scene-setup`), loading models
-  (`threejs-gltf-loading`), or custom GLSL and node shaders (`shader-programming` for the
-  technique).
+  (`threejs-gltf-loading`), or custom GLSL and node shaders (`threejs-shaders`).
 
 ## Workflow
 
@@ -80,7 +79,7 @@ sun.position.set(8, 12, 6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);                // default 512
 const cam = sun.shadow.camera;                     // orthographic for a DirectionalLight
-cam.near = 1; cam.far = 40;
+cam.near = 1; cam.far = 40;                        // default box: 5 units to each side of the target
 cam.left = -15; cam.right = 15; cam.top = 15; cam.bottom = -15;
 scene.add(sun);
 // scene.add(new THREE.CameraHelper(cam));         // draw the frustum while tuning
@@ -91,7 +90,9 @@ ground.receiveShadow = true;
 
 For a level larger than the shadow frustum, move the light and its `target` with the player
 each frame instead of growing the frustum, which spreads the same map over more ground. Add
-the target to the scene (`scene.add(sun.target)`) so its world matrix updates.
+the target to the scene (`scene.add(sun.target)`) so its world matrix updates. After changing the
+box of a light that has already been drawn, call `cam.updateProjectionMatrix()`. For large open worlds
+the `SunLight` addon fits several shadow maps to the view by itself (lights page below).
 
 ### 4. PBR texture set
 
@@ -179,8 +180,8 @@ No HDR file? The reference shows `RoomEnvironment` through `PMREMGenerator`.
 - **Shadows cut off or blocky** → the directional light's orthographic shadow camera does not
   cover the scene, or covers far too much. Fit `left/right/top/bottom/near/far`, raise
   `shadow.mapSize`, and view it with `CameraHelper`.
-- **Shadow acne or floating shadows** → tune `shadow.bias` (small negative) and
-  `shadow.normalBias`.
+- **Shadow acne or floating shadows** → first `shadow.normalBias = 0.02`, then a small negative
+  `shadow.bias` such as `-0.0001`. Too much of either makes the shadow float.
 - **Colours washed out or too bright** → colour textures you load yourself need
   `colorSpace = THREE.SRGBColorSpace`; data maps stay linear. `GLTFLoader` already tags glTF
   textures.
@@ -191,6 +192,11 @@ No HDR file? The reference shows `RoomEnvironment` through `PMREMGenerator`.
   `material.envMapIntensity` only affects a material's own `envMap`.
 - **`PCFSoftShadowMap` logs a warning** → since r182 `PCFShadowMap` is already soft and
   `PCFSoftShadowMap` falls back to it.
+- **A bulb or a torch lights nothing** → `PointLight` and `SpotLight` are measured in candela and
+  fall off with the square of the distance: 1 candela at 5 units leaves 1/25. Useful values run to
+  tens and hundreds.
+- **The game stutters when a light or its shadow is switched on** → the set of lights is compiled into
+  every lit material. Create all lights at the start and switch them through `intensity`.
 - **Point-light shadows tank the frame rate** → each renders the scene six times. Keep one
   shadow-casting directional light and fake the rest.
 
@@ -200,16 +206,32 @@ No HDR file? The reference shows `RoomEnvironment` through `PMREMGenerator`.
   choosing among materials, looking up light parameters and units, fixing transparency
   sorting or `alphaTest` cutouts, building IBL from `RoomEnvironment` without an HDR file, or
   choosing a tone mapping curve with post-processing.
+- Read [`references/lights-in-depth.md`](references/lights-in-depth.md) for a sun over a large world,
+  soft window light, baked ambient light in rooms, shadows of lamps, turning the sky, and what lights
+  cost.
+- Read [`references/textures.md`](references/textures.md) for which slot reads which colour channel,
+  colour space per map, a second UV set, changing a texture at runtime, video and data textures,
+  render targets and freeing memory.
+- Read [`references/materials-in-depth.md`](references/materials-in-depth.md) for glass, car paint,
+  cloth, soap film, brushed metal, thick lines, points, masks with the stencil, and which changes need
+  `needsUpdate`.
+- Read [`references/webgpu.md`](references/webgpu.md) when the project uses `WebGPURenderer`.
 
 ## Related skills
 
 - `game-visuals` can help identify which highlight, reflection or shadow the player wants.
-- `threejs-scene-setup`: renderer, camera and loop.
 - For a black imported model, use `threejs-gltf-loading` to inspect the mesh materials in
   `gltf.scene`. Try a known light and environment before replacing the original textures.
-- `shader-programming`: custom shader effects as a technique.
+- `threejs-shaders` writes a custom look in three.js, `shader-programming` explains the technique
+  behind it, `threejs-postprocessing` works on the finished picture.
 
 ## Version notes
+
+Joined on 2026-12-30 from four skills: `threejs-materials-lighting` 2.6 (gamedev-skills, Apache 2.0,
+`../GAMEDEV-SKILLS-LICENSE`), which is the base, and `threejs-lighting`, `threejs-materials` and
+`threejs-textures` of CloudAI-X/threejs-skills at 9dd1234 (MIT, `../THREEJS-SKILLS-LICENSE`).
+
+Every example of these pages also ran in Chromium with three r188 on 2026-12-30.
 
 Last verified: 2026-12-27 against three r188 (npm `three@0.188.0`, published 2026-12-21). The
 patterns ran on r187 and r188 side by side in headless Chromium.

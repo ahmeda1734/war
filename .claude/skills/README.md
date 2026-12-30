@@ -87,20 +87,41 @@
 
 - **[ويندوز](windows-programs/SKILL.md):** ملف واحد يشتغل بلا تنصيب، شاشات عربية مضبوطة، نقل ملفات بأمان، حاسبتين على نفس الشبكة، فحص الفايروسات والخطوط، وتجربة على ويندوز حقيقي قبل التسليم
 
+# فيديو ومونتاج
+
+- **[مونتاج فيديو مصوّر](editing-videos/SKILL.md)**
+  - قص: يسمع الحچي كله، يختار أحسن الجمل، ويشيل السكتات والإعادات
+  - شكل: طولي للتيك توك والريلز، تقريب على الوجه، صور ولقطات فوگ الحچي
+  - كتابة: كلمات عربية تضوي ويه الصوت، بخطوط بيها گ چ پ
+  - صوت: ينظّفه، يوازن علوّه، والموسيقى تنزل من يحچي الشخص
+  - فحص للفيديو قبل ما يطلع
+- **[موشن جرافيك](making-motion-graphics/SKILL.md)**
+  - قصيرات: مقدمة، شعار يتحرك، رقم أو مخطط، غلاف يدور
+  - طويلات: فيديو شرح، إعلان منتج، كلمات على موسيقى، عنوان ثري دي
+  - حركات جاهزة: ١٦ حركة، وطرق النقل من مشهد لمشهد
+- **[فيلم قصير بستايل رسم](lemo-opuscar/SKILL.md)**
+
+# ثري دي بالمتصفح
+
+للألعاب والصفحات المعمولة بمحرك three.js.
+
+- **[المشهد](threejs-scene-setup/SKILL.md):** كاميرا وضوه، وليش الشاشة سودة
+- **المجسّمات:** [جاهزة](threejs-gltf-loading/SKILL.md)، [مبنية بالكود](threejs-geometry/SKILL.md)، [تتحرك](threejs-animation/SKILL.md)
+- **الشكل:** [مواد وإضاءة](threejs-materials-lighting/SKILL.md)، [مؤثرات خاصة](threejs-shaders/SKILL.md)، [توهّج وضبابية على الصورة كلها](threejs-postprocessing/SKILL.md)
+- **اللمس والكتابة والصوت:** [ضغط وسحب](threejs-interaction/SKILL.md)، [كتابة عربية داخل المشهد](threejs-labels/SKILL.md)، [صوت من مكانه](threejs-audio/SKILL.md)
+- **[فيزياء](threejs-physics/SKILL.md):** يوگع، يصدم، يمشي
+- **[بلا تعليگ](threejs-performance/SKILL.md):** سريع على الموبايل
+- **نادراً نحتاجهن:** [حفظ وطباعة ثري دي](threejs-exporters/SKILL.md)، [نظارات](threejs-webxr/SKILL.md)، [داخل React](threejs-react-three-fiber/SKILL.md)
+
 # الرفع والنشر
 
 - **[رابط](deploying-web-games-render/SKILL.md)**
 - **متاجر:** [itch.io](itch-publish/SKILL.md)، [Steam](steam-publish/SKILL.md)
 
-# فيديو
-
-- **[فيلم قصير بالكود](lemo-opuscar/SKILL.md)**
-
 # المخزن: محركات الألعاب
 
 مسدود، وما ينفتح إلا إذا اللعبة نفسها معمولة بواحد منهن.
 
-- **محرك three.js:** [مشهد وكاميرا](threejs-scene-setup/SKILL.md)، [مواد وإضاءة](threejs-materials-lighting/SKILL.md)، [مجسّمات جاهزة](threejs-gltf-loading/SKILL.md)
 - **محرك Phaser ومحرك PixiJS:** [أساس اللعبة](phaser-core/SKILL.md)، [الفيزياء](phaser-arcade-physics/SKILL.md)، [الرسم](pixijs-rendering/SKILL.md)
 - **الباقي:** [القائمة](router/references/routing-table.md)، وبيها Godot وUnity وUnreal وRoblox وBevy وDefold وEbitengine وLÖVE وpygame
 

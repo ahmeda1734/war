@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<title>Film</title>
+<style>
+  /* The look, as numbers. Replace these first; the font is a file beside this page:
+     @font-face { font-family: Film; src: url(film.woff2); font-weight: 700; } */
+  :root { --ground: #0B5F5A; --card: #F6FBF9; --ink: #10312F; --quiet: #5E7F7B; --accent: #FFB627; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--ground); font-family: Film, 'Noto Kufi Arabic', 'DejaVu Sans', sans-serif; font-weight: 700; color: var(--ink); }
+  #stage { position: relative; width: 1080px; height: 1350px; overflow: hidden; background: var(--ground); transform-origin: 0 0; }
+  #stage > * { position: absolute; }
+  #card { background: var(--card); box-shadow: 0 40px 90px #0006; }
+  #title { left: 0; width: 1080px; text-align: center; line-height: 1.2; transform-origin: 50% 0; }
+  #number { left: 0; width: 1080px; text-align: center; font-variant-numeric: tabular-nums; }
+  #bars { left: 200px; width: 680px; height: 420px; display: flex; align-items: flex-end; gap: 26px; }
+  #bars div { flex: 1; border-radius: 14px 14px 0 0; background: #BFD9D3; transform-origin: 50% 100%; }
+  #bars div:last-child { background: var(--accent); }
+  #note { left: 0; width: 1080px; text-align: center; font-size: 36px; color: var(--quiet); }
+  .w { display: inline-block; white-space: pre; }
+</style>
+<div id="stage">
+  <div id="card"></div>
+  <h1 id="title">طلبات الأسبوع</h1>
+  <div id="number"></div>
+  <div id="bars"><div></div><div></div><div></div><div></div><div></div></div>
+  <p id="note">أرقام للمثال</p>
+</div>
+<script>
+const film = window.film = { width: 1080, height: 1350, seconds: 8, fps: 30, loop: true, still: 4 };
+
+/* Tools. Every one is a function of time alone, so any moment can be drawn at any time and twice the same. */
+const seg = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));                 // 0..1 from second a to second b
+const mix = (a, b, k) => a + (b - a) * k;
+const arrive = k => 1 - (1 - k) ** 4, leave = k => k ** 3;                            // land softly, go quickly
+const both = k => k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2;                    // camera, colours, one shape into another
+const spring = (s, damping = 0.8, speed = 13) => {                                    // seconds since its start; place and size only
+  if (s <= 0) return 0;
+  const w = speed * Math.sqrt(1 - damping * damping);
+  return 1 - Math.exp(-damping * speed * s) * (Math.cos(w * s) + damping * speed / w * Math.sin(w * s));
+};
+const chance = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };       // instead of Math.random()
+const words = e => { e.innerHTML = e.textContent.trim().split(/\s+/).map(w => `<span class="w">${w} </span>`).join(''); return [...e.children]; };
+const put = (e, css) => Object.assign(e.style, css);
+const $ = id => document.getElementById(id);
+
+/* The film: 0-2.2 the change, to 6.6 it stands and is read, by 8 it is back where it began. */
+const values = [12, 19, 16, 27, 41], most = Math.max(...values), bars = [...$('bars').children], title = words($('title'));
+const digits = new Intl.NumberFormat('ar-IQ');
+
+window.seek = t => {
+  const back = both(seg(t, 6.6, 7.7)), open = both(seg(t, 0.35, 1.25)) * (1 - back);  // the pill becomes the card and closes again
+  const w = mix(620, 860, open), h = mix(170, 960, open);
+  put($('card'), { width: w + 'px', height: h + 'px', left: (1080 - w) / 2 + 'px', top: mix(590, 195, open) + 'px', borderRadius: mix(85, 56, open) + 'px' });
+  put($('title'), { top: mix(632, 268, open) + 'px', fontSize: mix(66, 58, open) + 'px' });                   // the same words travel along
+  title.forEach((e, i) => put(e, { transform: `translateY(${-10 * Math.sin(Math.PI * seg(t, 0.12 + i * 0.07, 0.55 + i * 0.07))}px)` }));
+  bars.forEach((e, i) => {
+    const up = spring(t - 0.95 - i * 0.09) * (1 - leave(seg(t, 6.45 + i * 0.04, 6.85 + i * 0.04)));
+    put(e, { height: values[i] / most * 100 + '%', transform: `scaleY(${Math.max(0, up)})` });
+  });
+  put($('bars'), { top: '655px' });
+  const count = arrive(seg(t, 1.1, 2.4)), gone = seg(t, 6.45, 6.75);
+  $('number').textContent = digits.format(Math.round(values[4] * count));
+  put($('number'), { top: '372px', fontSize: '190px', lineHeight: 1.1, opacity: seg(t, 1.0, 1.2) * (1 - gone), transform: `translateY(${mix(24, 0, arrive(seg(t, 1.0, 1.5)))}px)` });
+  put($('note'), { top: '1086px', opacity: seg(t, 1.6, 1.9) * (1 - gone) });
+  const glint = seg(t, 3.0, 5.6);                                                     // something small stays alive while people read
+  bars[4].style.backgroundImage = `linear-gradient(to top, transparent ${glint * 130 - 30}%, #fff9 ${glint * 130 - 15}%, transparent ${glint * 130}%)`;
+};
+
+if (!location.search.includes('render')) {                                            // opened by a person: it plays and fits the window
+  const fit = () => put($('stage'), { transform: `scale(${Math.min(innerWidth / film.width, innerHeight / film.height)})` });
+  addEventListener('resize', fit); fit();
+  const start = performance.now(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  (function play() { window.seek(still ? film.still : (performance.now() - start) / 1000 % film.seconds); if (!still) requestAnimationFrame(play); })();
+}
+</script>
+</html>

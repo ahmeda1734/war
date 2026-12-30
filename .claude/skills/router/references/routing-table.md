@@ -87,6 +87,18 @@ part of the work comes up.
 | `threejs-scene-setup` | plain three.js, import maps, "Failed to resolve module specifier three", black canvas, `setAnimationLoop`, `OrbitControls`, `WebGPURenderer`, DOM overlay; dep `three` |
 | `threejs-gltf-loading` | `GLTFLoader`, DRACO/Meshopt/KTX2 decoder 404, model invisible or tiny, `AnimationMixer`, cloned skeletons, `gltf-transform optimize`; `*.gltf`/`*.glb` |
 | `threejs-materials-lighting` | `MeshStandardMaterial`, lights, shadows or shadow acne, HDR environment, tone mapping, EffectComposer darkens the image, context loss |
+| `threejs-animation` | a clip made in code, keyframe tracks, posing a bone, a face (morph targets), a clip overwrites your own motion, a moving character vanishes at the edge of the view |
+| `threejs-geometry` | shapes and own vertices, `InstancedMesh`, `BatchedMesh`, merging, points, solid 3D letters, turning around a hinge |
+| `threejs-interaction` | `Raycaster`, tap, hover, drag, select several, camera by finger or mouse, pointer lock, `TransformControls` |
+| `threejs-labels` | names over heads, tooltips, health bars, `CSS2DRenderer`, `Sprite`, Arabic writing in the scene, a video or page on a surface |
+| `threejs-postprocessing` | bloom, blur, outline, grain, pixel look, ambient occlusion, `EffectComposer`, `RenderPipeline`, jagged edges after effects |
+| `threejs-shaders` | `ShaderMaterial`, `onBeforeCompile`, TSL, colours darker than the rest, instances on one spot, GLSL to WebGPU |
+| `threejs-performance` | slow, hot, stutters, `renderer.info`, draw calls, memory grows, first shot freezes, thousands of particles |
+| `threejs-physics` | Rapier: fall, collide, push, walk on a level, colliders from models, contact events, ground check, character controller, crowds |
+| `threejs-audio` | sound from its place, distance, overlapping shots and steps, long music, silent until a tap |
+| `threejs-exporters` | save as GLB, STL for 3D printing, USDZ for AR on the iPhone, a sharp picture of the scene |
+| `threejs-webxr` | VR headset, AR on Android, session buttons, controllers, hands, placing on real surfaces, testing without a headset |
+| `threejs-react-three-fiber` | `@react-three/fiber`, drei, `Canvas`, `useFrame`, `useGLTF`, page re-renders every frame; not for plain three.js |
 
 ### Other engines (`skills/other-engines/`)
 
@@ -166,8 +178,6 @@ Use project evidence and the relevant vendor documentation. Explain the gap when
   shader maths and Unity's own documentation for the graph.
 - **Building Unreal from source:** out of scope for `unreal-cpp-gameplay`; point to Epic's
   source-build documentation.
-- **React Three Fiber:** no skill; `threejs-scene-setup` covers plain three.js only. OpenAI's
-  `game-studio` plugin has a React Three Fiber skill if the user has it installed.
 
 ## Binding gaps (be honest; do not fabricate a skill)
 
