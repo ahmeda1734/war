@@ -1,11 +1,12 @@
-For any game-development task, load the `router` skill first and follow the skill it points to.
+For any task here, game or not, load the `router` skill first: the market of all skills on one page.
+Open only what the present step needs.
 
 # This repository: one folder per game
 
 The owner writes in Iraqi Arabic: reply in Arabic.
 
 ```
-.claude/skills/   all skills (keep at the root); README.md there: which game used which, for games and not only for games
+.claude/skills/   all skills (keep at the root); README.md there is the same market for people, no need to read it
 render.yaml       one Render Blueprint, one service per game
 rayat/            the game Rayat, finished and live: https://rayat-3u6y.onrender.com
 <new-game>/       each new game gets its own folder
@@ -17,11 +18,7 @@ rayat/            the game Rayat, finished and live: https://rayat-3u6y.onrender
    Show a plan in stages before building.
 2. Keep everything inside a new folder named after the game, with its own `CLAUDE.md`,
    `README.md`, `package.json` and tests. Do not change `rayat/` or other games.
-3. Useful skills besides what `router` picks: `composing-game-music`,
-   `balancing-strategy-games`, `baking-3d-sprites`, `deploying-web-games-render`,
-   `composing-heartbeat-tension-music`, `building-believable-3d-in-code`, `shipping-3d-games-by-link`.
-   For funny games with friends: `building-party-games-for-phones`, `drawing-playful-cartoon-games`,
-   `writing-iraqi-comedy`, `making-funny-sounds-in-code`.
+3. The ready baskets in `router` name the skills for each kind of game, step by step.
 4. Work on a branch. Ask before pushing to `main`.
 
 ## Putting it online (Render, free plan)
