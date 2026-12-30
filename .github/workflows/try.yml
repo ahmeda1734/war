@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: program, path: try/out }
-      - run: ./tests/nul.ps1
+      - run: ./tests/odd-name.ps1
         shell: powershell
       - run: ./tests/example-window-test.ps1
         shell: powershell        # Windows PowerShell: pwsh has no UI Automation
