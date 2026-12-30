@@ -1,12 +1,17 @@
-For any task here, game or not, load the `router` skill first: the market of all skills on one page.
+For any task here, game or not, load the `router` skill first: the library of all skills on one page.
 Open only what the present step needs.
+
+A Windows desktop program (exe, PowerShell, WinForms) goes straight to the `windows-programs` skill: it has one folder per
+subject, and its table says which one to open.
+
+New skills, wherever they come from, enter only through the `adding-skills` skill.
 
 # This repository: one folder per game
 
 The owner writes in Iraqi Arabic: reply in Arabic.
 
 ```
-.claude/skills/   all skills (keep at the root); README.md there is the same market for people, no need to read it
+.claude/skills/   all skills (keep at the root); README.md there is the same library for people, no need to read it
 render.yaml       one Render Blueprint, one service per game
 rayat/            the game Rayat, finished and live: https://rayat-3u6y.onrender.com
 <new-game>/       each new game gets its own folder
@@ -18,7 +23,7 @@ rayat/            the game Rayat, finished and live: https://rayat-3u6y.onrender
    Show a plan in stages before building.
 2. Keep everything inside a new folder named after the game, with its own `CLAUDE.md`,
    `README.md`, `package.json` and tests. Do not change `rayat/` or other games.
-3. The ready baskets in `router` name the skills for each kind of game, step by step.
+3. `router` names the skill for each step. Begin with its section «Read at the start».
 4. Work on a branch. Ask before pushing to `main`.
 
 ## Putting it online (Render, free plan)
