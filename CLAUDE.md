@@ -1,18 +1,13 @@
-For any task here, game or not, load the `router` skill first: the library of all skills on one page.
-Open only what the present step needs.
-
-A Windows desktop program (exe, PowerShell, WinForms) goes straight to the `windows-programs` skill: it has one folder per
-subject, and its table says which one to open.
-
-New skills, wherever they come from, enter only through the `adding-skills` skill. Once through its three stages they go to
-`main` without asking (the owner's word); that covers the skills library, not the games.
+The skills library (المكتبة) lives in its own repository, https://github.com/ahmeda1734/skills (public). Before any task here,
+game or not, clone it beside this repository (`git clone --depth 1 https://github.com/ahmeda1734/skills ../skills`, or pull if
+it is there already), read its `CLAUDE.md` and `.claude/skills/router/SKILL.md`, and open only what the present step needs.
+Its rules hold here too. New skills go into that repository, never into this one.
 
 # This repository: one folder per game
 
 The owner writes in Iraqi Arabic: reply in Arabic.
 
 ```
-.claude/skills/   all skills (keep at the root); README.md there is the same library for people, no need to read it
 render.yaml       one Render Blueprint, one service per game
 rayat/            the game Rayat, finished and live: https://rayat-3u6y.onrender.com
 <new-game>/       each new game gets its own folder

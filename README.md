@@ -10,7 +10,8 @@
 | [alfasil](alfasil) | لعبة الفاصل، ضحك وتحقيق للربع من ٣ لـ١٢ لاعب، كلمن من موبايله: https://alfasil-3u6y.onrender.com |
 | [sawalif](sawalif) | سوالف الچذابين، چذب وغدر للربع من ٣ لـ١٢ لاعب، كلمن من موبايله: https://sawalif-3u6y.onrender.com |
 | [mafia-almahalla](mafia-almahalla) | مافيا المحلة، ورق سرّي وحَكَم للربع من ٤ لـ١٢ لاعب، كلمن من موبايله: https://mafia-almahalla-3u6y.onrender.com |
-| [.claude/skills](.claude/skills) | [مكتبة السكلز](.claude/skills/README.md): أقسام وستايلات، للألعاب ولغير الألعاب وبرامج الويندوز |
+
+**السكلز** صارت بمستودع خاص بيها: [مكتبة السكلز](https://github.com/ahmeda1734/skills). المحادثة على هذا المستودع تجيبها من هناك وحدها.
 
 </div>
 <div dir="rtl">
