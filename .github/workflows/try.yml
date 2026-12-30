@@ -1,0 +1,38 @@
+# Copy to .github/workflows/try.yml at the root of the repository and replace try (the folder and the branch).
+# Runs on real Windows, free for public repositories. Change nothing else in the repository.
+name: try
+on:
+  push:
+    branches: [windows-skills-check]
+    paths: ['try/**', '.github/workflows/try.yml']
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: try
+    shell: pwsh
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          dotnet build src -c Release --nologo -v q -o out
+          if ($LASTEXITCODE) { exit 1 }
+          Get-FileHash out/*.exe | Format-List Hash, Path
+      - uses: actions/upload-artifact@v4
+        with: { name: program, path: try/out }
+  window:
+    needs: build
+    runs-on: windows-2025        # same base as Windows 11 24H2; windows-2022 is older
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: program, path: try/out }
+      - run: ./tests/example-window-test.ps1
+        shell: powershell        # Windows PowerShell: pwsh has no UI Automation
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: try/shots }
+  # Long parts (kill, power, big file) go into jobs of their own with a matrix, so they run side by side.
