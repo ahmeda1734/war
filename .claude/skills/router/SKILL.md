@@ -144,6 +144,11 @@ Names only, for hosts that hide or cut descriptions. Open the one that fits by n
   `writing-iraqi-comedy` (Iraqi words, questions, dares and jokes, fonts with گ چ),
   `making-funny-sounds-in-code` (cartoon effects and voices without audio files)
 
+- **Not only for games:** `apple-web-app` (a page as an app on the iPhone's home screen: full screen,
+  icon, safe areas), `frontend-design` (a look that is nobody else's), `test-driven-development`,
+  `systematic-debugging`, `dispatching-parallel-agents` (independent tasks side by side),
+  `brainstorming` (a vague idea before it is built)
+
 ## Use what's available
 
 - Open a selected skill from the host's trusted list, using its registered folder or

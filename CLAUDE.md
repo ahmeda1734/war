@@ -5,7 +5,7 @@ For any game-development task, load the `router` skill first and follow the skil
 The owner writes in Iraqi Arabic: reply in Arabic.
 
 ```
-.claude/skills/   all game skills (keep at the root)
+.claude/skills/   all skills (keep at the root); README.md there: which game used which, for games and not only for games
 render.yaml       one Render Blueprint, one service per game
 rayat/            the game Rayat, finished and live: https://rayat-3u6y.onrender.com
 <new-game>/       each new game gets its own folder
