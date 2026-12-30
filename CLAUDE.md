@@ -1,11 +1,13 @@
 For any game-development task, load the `router` skill first and follow the skill it points to.
 
+For a Windows desktop program (exe, PowerShell, WinForms), load the `windows-programs` skill first: it has one folder per subject, and its table says which one to open.
+
 # This repository: one folder per game
 
 The owner writes in Iraqi Arabic: reply in Arabic.
 
 ```
-.claude/skills/   all game skills (keep at the root)
+.claude/skills/   all game skills, and windows-programs for Windows (keep at the root)
 render.yaml       one Render Blueprint, one service per game
 rayat/            the game Rayat, finished and live: https://rayat-3u6y.onrender.com
 <new-game>/       each new game gets its own folder

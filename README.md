@@ -11,6 +11,7 @@
 | [sawalif](sawalif) | سوالف الچذابين، چذب وغدر للربع من ٣ لـ١٢ لاعب، كلمن من موبايله: https://sawalif-3u6y.onrender.com |
 | [mafia-almahalla](mafia-almahalla) | مافيا المحلة، ورق سرّي وحَكَم للربع من ٤ لـ١٢ لاعب، كلمن من موبايله: https://mafia-almahalla-3u6y.onrender.com |
 | [.claude/skills](.claude/skills) | السكلات، تنقرأ وحدها بكل محادثة على هذا المستودع |
+| [.claude/skills/windows-programs](.claude/skills/windows-programs) | سكلات برامج الويندوز، كل قسم بفولدر اسمه يدل عليه |
 
 </div>
 <div dir="rtl">
