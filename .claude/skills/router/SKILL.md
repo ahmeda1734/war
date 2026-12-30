@@ -144,7 +144,7 @@ Closed until the project itself is made in one of them. Then read [engines](refe
 
 # Care of the library · إدارة المكتبة
 
-- **Skills come in, or are updated, joined, sorted out** · إضافة وفحص ودمج: `adding-skills` 0.8. Three stages. Closed until
+- **Skills come in, or are updated, joined, sorted out** · إضافة وفحص ودمج: `adding-skills` 1.0. Three stages. Closed until
   the person brings skills or asks for it
 
 # House rules

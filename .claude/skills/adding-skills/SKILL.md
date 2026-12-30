@@ -20,7 +20,7 @@ A skill whose job is done by one of ours goes from stage 1 straight to stage 3.
 
 ## Before stage 1
 
-1. Work on a branch. The library reaches `main` after the person's yes.
+1. Work on a branch. How it reaches `main` stands below.
 2. Put what came into a new folder of its own in the scratch space, outside the repository:
    `git clone -q --filter=blob:none URL FOLDER` (a clone cut short with `--depth` shows no true dates). A large one with
    `--sparse`, then `git sparse-checkout set skills`: asking git itself for sizes (`ls-tree -l`) fetches every file one by
@@ -50,7 +50,19 @@ nothing of what it looks at.
 - **Something learnt in a project of ours** that a later one will need: it goes into the skill of that job, as a number,
   a trap or a script. It becomes a new skill only when no skill has that job.
 
+## Into `main`
+
+The owner's word of 2026-12-30: skills that have passed the three stages are joined with the original at once, without
+asking. So, when `tidy` is silent and the tests of every program that came or changed pass:
+
+1. Push the branch, clone it fresh into the scratch space, and let `tidy` look at that copy too.
+2. `git fetch origin main:refs/remotes/origin/main`, then `git push origin BRANCH:main`, only forward, never forced. If
+   `main` has moved meanwhile, bring the branch up to it and check again.
+
+That word covers the library alone: `.claude/` and the lines about it in `CLAUDE.md`. No game restarts from it. A change to
+a game still needs a yes of its own, and so does whatever a stage says to ask about.
+
 ## Telling the person
 
 In their language, short, and in this order: what came in and what it gives them; what was joined with what; what stays
-outside and why («هاي ما تفيدك، لأن …»); what would cost money or need an account. Then ask for the yes to `main`.
+outside and why («هاي ما تفيدك، لأن …»); what would cost money or need an account; and that it is in the original now.

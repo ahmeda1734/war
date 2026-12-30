@@ -4,7 +4,8 @@ Open only what the present step needs.
 A Windows desktop program (exe, PowerShell, WinForms) goes straight to the `windows-programs` skill: it has one folder per
 subject, and its table says which one to open.
 
-New skills, wherever they come from, enter only through the `adding-skills` skill.
+New skills, wherever they come from, enter only through the `adding-skills` skill. Once through its three stages they go to
+`main` without asking (the owner's word); that covers the skills library, not the games.
 
 # This repository: one folder per game
 
