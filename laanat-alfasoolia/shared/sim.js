@@ -12,7 +12,9 @@ export function tiltOf(angle, aim, mem) {
 }
 /** what holding for t seconds is worth */
 export const powerOf = (t) => { const c = t / FART.full; return c <= 1 ? FART.tap + (1 - FART.tap) * c ** 1.15 : 1 + FART.greed * clamp((t - FART.red) / (FART.burst - FART.red)); };
-export const SEATS = { 1: [-90], 2: [-150, -30], 3: [-90, 30, 150], 4: [-90, 0, 90, 180] };
+/** what a push does to a free raft: the phone shows its own push at once, before the server has answered */
+export function kickOf(angle, tilt, power, n) { const j = FART.push * (FART.crew[n] ?? 1) * power, a = angle + Math.PI + tilt; return { vx: (Math.cos(a) * j) / RAFT.mass, vy: (Math.sin(a) * j) / RAFT.mass, w: (-RAFT.seat * (FART.lever[n] ?? 1) * Math.sin(tilt) * j) / RAFT.inertia, now: FART.now, time: 0.14 + 0.34 * Math.min(1.4, power) }; }
+export const SEATS = { 1: [-90], 2: [-135, -45], 3: [-90, 30, 150], 4: [-90, 0, 90, 180] };
 
 export class Run {
   /** seats: [{ name, animal, tint, bot }] */
@@ -26,7 +28,7 @@ export class Run {
     const y0 = chapter.pool ? 0 : 2, x = this.river.middle(y0), body = this.body = w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x, y0).setCanSleep(false).setCcdEnabled(true).setAdditionalMassProperties(RAFT.mass, { x: 0, y: 0 }, RAFT.inertia));
     const skin = (d) => w.createCollider(d.setDensity(0).setRestitution(RAFT.bounce).setFriction(RAFT.friction).setCollisionGroups(group(RING, BANK | LOW | LOOSE)), body);
     this.skins = [skin(R.ColliderDesc.ball(RAFT.ring))];
-    const at = SEATS[seats.length] ?? SEATS[4]; this.crew = FART.crew[seats.length] ?? 1;
+    const at = SEATS[seats.length] ?? SEATS[4]; this.crew = FART.crew[seats.length] ?? 1; this.lever = RAFT.seat * (FART.lever[seats.length] ?? 1); this.small = POT.crew[seats.length] ?? 1; this.hard = chapter.hard ?? 1;
     this.p = seats.map((s, i) => {
       const a = (at[i] * Math.PI) / 180, skinOf = skin(R.ColliderDesc.ball(RAFT.bottomR).setTranslation(Math.cos(a) * RAFT.bottom, Math.sin(a) * RAFT.bottom)); this.skins.push(skinOf);
       return { i, name: s.name ?? '', animal: s.animal, tint: s.tint ?? 0, a, skin: skinOf, t: -1, aim: { x: 0, y: 0 }, tilt: 0, side: 0, heat: 0, lock: 0, gap: 0, mode: 'sit', body: null, rope: 0, patch: false, pull: false, wait: 3, on: 0, wet: 0, hungry: 0, away: 0, food: null, shots: [],
@@ -70,8 +72,9 @@ export class Run {
   aim(i, x, y) { const p = this.p[i]; if (!p) return; const l = Math.hypot(x, y); p.aim.x = l > 1 ? x / l : x; p.aim.y = l > 1 ? y / l : y; }
   #tilt(p) { return tiltOf(this.angle(p), p.aim, p); }
   power(t) { return powerOf(t); }
-  release(i) {
-    const p = this.p[i]; if (!p || p.t < 0) return; const t = p.t; p.t = -1; p.gap = FART.gap; if (this.over || this.done) return;
+  /** `held`: how long the phone itself counted; believed as long as it is near our own count */
+  release(i, held = null) {
+    const p = this.p[i]; if (!p || p.t < 0) return; if (held !== null) p.t = clamp(held, Math.max(0, p.t - 0.3), p.t + 0.3); const t = p.t; p.t = -1; p.gap = FART.gap; if (this.over || this.done) return;
     let power = this.power(t);
     if (p.mode === 'water') return this.#slipper(p, power);
     if (p.animal === 'dog' && p.on > 0) return;
@@ -99,7 +102,7 @@ export class Run {
   }
   #shove(p, j, tilt, flat) {
     const a = this.angle(p) + Math.PI + tilt, f = { x: Math.cos(a) * j, y: Math.sin(a) * j }, k = this.z > 0 ? 0.6 : 1; f.x *= k; f.y *= k;
-    if (flat) this.body.applyImpulse(f, true); else this.body.applyImpulseAtPoint(f, this.seatAt(p), true);
+    if (flat) this.body.applyImpulse(f, true); else this.body.applyImpulseAtPoint(f, this.seatAt(p, this.lever), true);
   }
   #hot(p) { p.heat = 1; p.lock = FART.lockHot; p.t = -1; this.tell('hot', { s: p.i }); }
   #burst(p) {
@@ -171,7 +174,7 @@ export class Run {
   shielded() { return this.p.some((p) => p.animal === 'sheep' && p.on > 0); }
   #spill(n, by, why) {
     if (n <= 0 || this.chapter.pool || this.p.some((p) => p.animal === 'cat' && p.on > 0 && p.mode === 'sit') || (why !== 'spin' && why !== 'water' && why !== 'eat' && this.shielded())) return;
-    n = Math.min(n, this.amount); this.amount -= n; if (by) by.stats.spilled += n; this.lost = (this.lost ?? 0) + n;
+    n = Math.min(n * this.hard * this.small, this.amount); this.amount -= n; if (by) by.stats.spilled += n; this.lost = (this.lost ?? 0) + n;
     if (this.rested.spill <= 0 && this.lost > 0.012) { this.tell('spill', { n: +this.lost.toFixed(3), w: why, s: by?.i }); this.lost = 0; this.rested.spill = 0.35; }
   }
   /** whoever pushed last gets the blame */
@@ -259,7 +262,7 @@ export class Run {
     if (this.rested.bump > 0 && speed < 1.4) return; this.rested.bump = 0.16;
     this.tell('bump', { w: best.kind, s: best.seat, p: +speed.toFixed(2), x: +best.x.toFixed(2), y: +best.y.toFixed(2), r: best.ref });
     const by = this.#blame(), soft = this.shielded() ? 0.25 : 1;
-    this.#spill((speed * soft - POT.shockSafe) * POT.shockSpill * 1.6, by, 'shock');
+    this.#spill((speed * soft - POT.shockSafe) * POT.shockSpill, by, 'shock');
     const cat = this.p.find((q) => q.animal === 'cat' && q.on > 0); if (cat && speed > 1.9) { cat.on = 0; this.tell('scratch', { s: cat.i }); this.rested.hole = 0; this.#hole(best.x, best.y, 'cat'); }
     if (best.kind === 'dry' && speed > 0.7) this.#hole(best.x, best.y, 'dry'); else if (best.kind === 'rock' && best.seat < 0 && speed > 2.5) this.#hole(best.x, best.y, 'rock');
     if (best.seat >= 0) { const p = this.p[best.seat]; if (p.t > 0.25 && !this.feast && speed > 1) this.release(p.i); }
@@ -277,12 +280,12 @@ export class Run {
     const p = Math.min(1.6, -this.vz / 6); this.z = 0; this.vz = 0; if (this.flying) this.#fly(false); this.tell('land', { p: +p.toFixed(2) }); if (p > 0.6) this.#spill(0.012 * p, null, 'shock');
   }
   #pot(dt) {
-    this.heat = Math.max(0, this.heat - dt / (this.chapter.warm ?? 185)); const w = Math.abs(this.body.angvel());
-    if (w > POT.spinSafe && this.z <= 0) { this.#spill((w - POT.spinSafe) * POT.spinSpill * dt, this.#blame(), 'spin'); this.spun += dt; if (this.spun > 1.1 && this.rested.dizzy <= 0) { this.rested.dizzy = 7; this.tell('dizzy', {}); } } else this.spun = Math.max(0, this.spun - dt * 2);
+    this.heat = Math.max(0, this.heat - (dt * this.small) / (this.chapter.warm ?? 185)); const w = Math.abs(this.body.angvel());
+    if (w > POT.spinSafe && this.z <= 0) { this.#spill((w - POT.spinSafe) * POT.spinSpill * dt, this.#blame(), 'spin'); } if (w > POT.dizzy && this.z <= 0) { this.spun += dt; if (this.spun > 0.9 && this.rested.dizzy <= 0) { this.rested.dizzy = 7; this.tell('dizzy', {}); } } else this.spun = Math.max(0, this.spun - dt * 2);
     if (w > FALL.spin && this.spun > 0.7 && this.rested.fall <= 0) { const on = this.p.filter((q) => q.mode === 'sit'); if (on.length > 1) this.fall(on[Math.floor(this.dice() * on.length)], 'spin'); }
     if (this.amount <= 0.004) { this.amount = 0; this.#lose('empty'); }
   }
-  #air(dt) { if (this.holes.length) this.air = Math.max(0, this.air - AIR.leak * this.holes.length ** 0.8 * dt); if (this.air < AIR.low && !this.warned) { this.warned = true; this.tell('sinking', {}); } if (this.air > 0.6) this.warned = false; if (this.air <= 0) this.#lose('sunk'); }
+  #air(dt) { if (this.holes.length) this.air = Math.max(0, this.air - AIR.leak * this.small * this.holes.length ** 0.8 * dt); if (this.air < AIR.low && !this.warned) { this.warned = true; this.tell('sinking', {}); } if (this.air > 0.6) this.warned = false; if (this.air <= 0) this.#lose('sunk'); }
   #lose(why) { this.over = { why, time: this.time }; this.feast = null; for (const p of this.p) p.t = -1; this.tell('lose', { w: why }); }
   #pick() {
     const c = this.body.translation(); if (this.z > 0.8) return;

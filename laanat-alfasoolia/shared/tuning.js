@@ -5,9 +5,9 @@ export const RAFT = {
   seat: 1.6,           // where they sit
   bottom: 2.06,        // centre of the bottom that sticks out
   bottomR: 0.42,       // its radius: rocks do hit bottoms
-  mass: 100, inertia: 210,
+  mass: 100, inertia: 185,
   drag: 0.52, dragFast: 0.05,       // water against the ring
-  spinDrag: 0.8, spinDragFast: 0.1,
+  spinDrag: 0.72, spinDragFast: 0.1,
   bounce: 0.5, friction: 0.12,
 };
 export const FART = {
@@ -23,10 +23,10 @@ export const FART = {
   lockBurst: 3.4, lockHot: 2.4,
   gap: 0.16,           // seconds between two
   chorus: 0.34, chorusGain: 0.16,   // together within this time: so much more for each friend
-  crew: { 1: 1.9, 2: 1.42, 3: 1.16, 4: 1 }, // fewer bottoms, stronger bottoms
+  crew: { 1: 2.1, 2: 1.7, 3: 1.2, 4: 1 }, lever: { 1: 0.5, 2: 0.62, 3: 0.85, 4: 1 }, // fewer bottoms, stronger bottoms, but they turn the raft no faster
 };
-export const POT = { spinSafe: 2.5, spinSpill: 0.05, shockSafe: 1.9, shockSpill: 0.026, bean: 0.012 };
-export const AIR = { leak: 0.021, pump: 0.3, mend: 0.55, low: 0.35 };
+export const POT = { spinSafe: 1.5, spinSpill: 0.06, dizzy: 2.3, shockSafe: 1.3, shockSpill: 0.052, bean: 0.007, crew: { 1: 0.5, 2: 0.5, 3: 0.9, 4: 1 } }; // `crew`: a small crew takes longer, so its pot loses, cools and sinks more slowly
+export const AIR = { leak: 0.028, pump: 0.3, mend: 0.55, low: 0.35 };
 export const FALL = { hit: 3.7, spin: 5.4, rest: 5, rope: 3.6, climb: 2.35, pull: 1.25, alone: 0.35, after: 7 };
 export const JUMP = { gravity: 9, least: 0.5, lift: 4.6, more: 4.4, ahead: 4.4, window: 0.55, time: 9 };
 export const ABILITY = {

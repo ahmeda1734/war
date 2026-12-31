@@ -4,7 +4,7 @@ import { clamp } from './river.js';
 const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
 export class Bot {
-  constructor(i, { skill = 0.8, dice = Math.random } = {}) { this.i = i; this.skill = skill; this.dice = dice; this.wait = 0.3 + dice() * 0.7; this.goal = null; this.leader = null; }
+  constructor(i, { skill = 0.8, dice = Math.random } = {}) { this.i = i; this.skill = skill; this.dice = dice; this.wait = 0.3 + dice() * 0.7; this.goal = null; this.leader = null; this.bored = 0; this.plan = null; }
   /** once a step; `run` is the same Run the people play in */
   think(run, dt) {
     const p = run.p[this.i]; if (!p || run.over || run.done) return; this.wait -= dt;
@@ -15,14 +15,27 @@ export class Bot {
     if (run.holes.length && !p.patch && !run.p.some((q) => q.patch) && this.wait <= 0 && !this.#ahead(run, p)) { run.patch(this.i, true); this.wait = 0.4; return; }
     if (p.patch) { if (p.t < 0 && this.wait <= 0) { if (run.press(this.i)) this.goal = 0.9; } else if (p.t >= this.goal) { run.release(this.i); this.wait = 0.3; } return; }
     const want = this.wish(run), size = Math.hypot(want.x, want.y);
+    if (p.t >= 0 && this.plan) { if (this.plan.x !== undefined) run.aim(this.i, this.plan.x, this.plan.y); if (p.t >= this.plan.t) { run.release(this.i); this.plan = null; this.wait = 0.35 + this.dice() * 0.3; } return; } this.plan = null;
     if (p.t < 0) {
-      if (this.wait > 0 || p.lock > 0 || size < 0.75) return; const fit = this.#fit(run, p, want); if (fit < 0.72 + 0.2 * this.skill) return;
+      if (this.wait > 0 || p.lock > 0) return; if (this.#shoo(run, p)) return; if (size < 0.75) return; const fit = this.#fit(run, p, want);
+      if (fit < 0.72 + 0.2 * this.skill) { this.#turn(run, p, want, size, dt); return; } this.bored = 0;
       if (run.p.some((q) => q !== p && q.t >= 0 && this.#fit(run, q, want) > fit - 0.08) && size < 3) return;
       if (run.press(this.i, want.x / size, want.y / size)) { this.goal = clamp(((size * RAFT.mass) / (FART.push * run.crew)) * (0.85 + this.dice() * 0.25), 0.12, 1.02); if (this.dice() > 0.992 - (1 - this.skill) * 0.03) this.goal = 2; }
     } else {
       if (size > 0.2) run.aim(this.i, want.x / size, want.y / size);
       if (run.power(p.t) >= this.goal || (this.goal < 2 && size < 0.3)) { if (this.#fit(run, p, want) > 0.3 || size < 0.3) run.release(this.i); else run.cancel(this.i); this.wait = 0.15 + this.dice() * (1.1 - this.skill); }
     }
+  }
+  /** a duck at the pot, or on its way there, right behind this bottom: a small one is enough */
+  #shoo(run, p) {
+    const at = run.seatAt(p, RAFT.bottom), a = run.angle(p); if (!run.ducks.some((d) => { if (d.s !== 'ring' && d.s !== 'chase') return false; const dx = d.x - at.x, dy = d.y - at.y, r = Math.hypot(dx, dy); return r < (d.s === 'ring' ? 2.2 : 1.8) && (r < 0.6 || Math.abs(wrap(Math.atan2(dy, dx) - a)) < 0.65); })) return false;
+    if (this.dice() > 0.05 + 0.1 * this.skill || !run.press(this.i)) return false; this.plan = { t: 0.16 + this.dice() * 0.2 }; return true;
+  }
+  /** nobody's bottom looks the right way: one of them pushes sideways, and the raft turns until somebody's does */
+  #turn(run, p, want, size, dt) {
+    if (size < 1 || run.p.some((q) => this.#fit(run, q, want) > 0.84 || q.t >= 0) || Math.abs(run.body.angvel()) > 0.7) { this.bored = 0; return; } if ((this.bored += dt) < 0.5 + this.i * 0.12) return; this.bored = 0;
+    const to = Math.atan2(want.y, want.x), off = run.p.filter((q) => q.mode === 'sit' && !q.lock).map((q) => wrap(to + Math.PI - run.angle(q))).sort((a, b) => Math.abs(a) - Math.abs(b))[0]; if (off === undefined) return;
+    const out = run.angle(p) + Math.PI - Math.sign(off) * FART.aim, power = clamp((Math.abs(off) * 0.95 * RAFT.inertia) / (run.lever * 0.84 * FART.push * run.crew), 0.19, 0.8); if (run.press(this.i, Math.cos(out), Math.sin(out))) this.plan = { x: Math.cos(out), y: Math.sin(out), t: FART.full * Math.max(0.02, (power - FART.tap) / (1 - FART.tap)) };
   }
   #feast(run, p) {
     const b = (run.chapter.bridges ?? []).find((q) => q.y > run.body.translation().y), gap = b ? b.y - run.body.translation().y : 9, lead = this.leader !== null ? run.p[this.leader] : null;

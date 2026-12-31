@@ -35,11 +35,11 @@ function retry() { S.link.start(); stage(S.chapter, S.seats, S.mine); ui.screen(
 const DIR = (i) => S.st.a + world.animals[i].a;
 /** which seat a touch means: with one seat always that one, with all of them the one on that side of the pot */
 function pick(x, y) {
-  if (S.mine.length === 1) return S.mine[0]; const c = world.toScreen({ x: S.st.x, y: 0.5, z: -S.st.y }), dx = x - c.x, dy = c.y - y; if (Math.hypot(dx, dy) < 26) return world.nearest(x, y);
+  if (S.mine.length < 2) return S.mine[0] ?? null; const c = world.toScreen({ x: S.st.x, y: 0.5, z: -S.st.y }), dx = x - c.x, dy = c.y - y; if (Math.hypot(dx, dy) < 26) return world.nearest(x, y);
   const a = Math.atan2(dy * 1.25, dx); let best = S.mine[0], d = 9; for (const i of S.mine) { if (S.st.p[i]?.m) continue; const q = Math.abs(wrap(DIR(i) - a)); if (q < d) { d = q; best = i; } } for (const i of S.mine) if (S.st.p[i]?.m === 1) { const p = world.seatOnScreen(i); if (Math.hypot(p.x - x, p.y - y) < 70) return i; } return best;
 }
 /** arrow keys: the seat whose push goes that way */
-function keySeat(kx, ky) { if (S.mine.length === 1) return S.mine[0]; if (!kx && !ky) return S.focus; const want = Math.atan2(ky, kx); return [...S.mine].filter((i) => !S.st.p[i].m).sort((i, k) => Math.abs(wrap(DIR(i) + Math.PI - want)) - Math.abs(wrap(DIR(k) + Math.PI - want)))[0] ?? null; }
+function keySeat(kx, ky) { if (S.mine.length < 2) return S.mine[0] ?? null; if (!kx && !ky) return S.focus; const want = Math.atan2(ky, kx); return [...S.mine].filter((i) => !S.st.p[i].m).sort((i, k) => Math.abs(wrap(DIR(i) + Math.PI - want)) - Math.abs(wrap(DIR(k) + Math.PI - want)))[0] ?? null; }
 const ears = () => { noise.unlock(); };
 const hands = {
   pick, press(i, x, y) { const p = S.st.p[i]; if (p?.b) S.link.patch(i, false); const ok = S.link.press(i, x, y); if (ok) S.focus = i; return ok; }, aim: (i, x, y) => S.link.aim(i, x, y),
@@ -62,8 +62,8 @@ const teach = {
   home: 0, n: { hold: 0, pull: 0, act: 0 }, at: 0, start() { this.at = 0; },
   did(k) { this.n[k]++; if (k === 'hold' && this.n.hold >= 3 && !save.seen.hold) this.learned('hold'); if ((k === 'pull' || k === 'act') && !save.seen[k]) this.learned(k); }, learned(k) { save.seen[k] = 1; keep('save', save); },
   show(st, dt) {
-    this.at += dt; const busy = input.held.size > 0, bottom = () => S.mine.reduce((a, b) => (world.seatOnScreen(b).y > world.seatOnScreen(a).y ? b : a)), low = () => { const p = world.seatOnScreen(bottom()); return [p.x, p.y + 26]; };
-    if (ui.at === 'home') { const idle = (this.home += busy ? -this.home : dt); return !busy && (this.n.hold < 2 || idle > 7) && idle > 0.6 ? ui.point('hold', ...low()) : ui.point(null); }
+    this.at += dt; if (!S.mine.length) return ui.point(null); const busy = input.held.size > 0, bottom = () => S.mine.reduce((a, b) => (world.seatOnScreen(b).y > world.seatOnScreen(a).y ? b : a)), low = () => { const p = world.seatOnScreen(bottom()); return [p.x, p.y + 26]; };
+    if (ui.at === 'home' || ui.at === 'room') { const idle = (this.home += busy ? -this.home : dt); return !busy && (this.n.hold < 2 || idle > 7) && idle > 0.6 ? ui.point('hold', ...low()) : ui.point(null); }
     if (ui.at !== 'play' || S.ended) return ui.point(null); if (st.p[S.focus]?.m === 1 && S.mine.length === 1) return ui.point(null);
     if (!save.seen.hold && !busy && this.at > 0.9) return ui.point('hold', ...low()); if (save.seen.hold && !save.seen.pull && st.y > 14 && !st.feast) return busy ? ui.point(null) : ui.point('pull', ...low());
     if (save.seen.hold && save.seen.pull && !save.seen.act && st.y > 40 && !busy) { const a = ui.acts.find((q) => st.p[q.i].w <= 0 && !st.p[q.i].m); if (a) { const r = a.b.getBoundingClientRect(); return ui.point('tap', r.left + r.width / 2, r.top + 20); } } ui.point(null);
@@ -93,17 +93,17 @@ function heard(e, st) {
   }
 }
 const stop = (s) => { if (S.link instanceof Local) S.frozen = Math.max(S.frozen, s); };
-function lose(why) { S.ended = true; S.fails++; input.drop(); noise.easeAll(); noise.sound('sad'); ui.hush(); ui.lost(why, S.mode === 'solo' && S.fails >= 2 && S.chapter.id < CHAPTERS.length); setTimeout(() => { if (S.ended && ui.at === 'play') ui.screen('lost'); }, 900); }
+function lose(why) { if (S.ended) return; S.ended = true; S.fails++; input.drop(); noise.easeAll(); noise.sound('sad'); ui.hush(); ui.lost(why, S.mode === 'solo' && S.fails >= 2 && S.chapter.id < CHAPTERS.length); setTimeout(() => { if (S.ended && ui.at === 'play') ui.screen('lost'); }, 900); }
 function finish(result) {
-  S.ended = true; S.fails = 0; input.drop(); noise.easeAll(); const id = S.chapter.id, old = save.done[id], first = !old, gift = first ? NAMES.find((n) => CAST[n].after === id) : null; save.done[id] = { stars: Math.max(result.stars, old?.stars ?? 0), amount: Math.max(result.amount, old?.amount ?? 0) }; keep('save', save); noise.sound('win'); ui.confetti(); ui.hush();
-  setTimeout(() => { if (!S.ended) return; ui.end(result, S.seats, { unlock: gift, last: id >= CHAPTERS.length, chapter: S.chapter }); ui.screen('end'); }, 2100);
+  if (S.ended) return; S.ended = true; S.fails = 0; input.drop(); noise.easeAll(); const id = S.chapter.id, old = save.done[id], first = !old, gift = first ? NAMES.find((n) => CAST[n].after === id) : null; save.done[id] = { stars: Math.max(result.stars, old?.stars ?? 0), amount: Math.max(result.amount, old?.amount ?? 0) }; keep('save', save); noise.sound('win'); ui.confetti(); ui.hush();
+  setTimeout(() => { if (!S.ended) return; result.crew.forEach((p, i) => { if (S.online && !p.name) p.name = S.seats[i]?.label || ''; }); ui.end(result, S.seats, { unlock: gift, last: id >= CHAPTERS.length, chapter: S.chapter }); ui.screen('end'); }, 2100);
 }
 
 // ---- every picture ------------------------------------------------------------------------------------------------------
 let last = 0, busyFor = 0, count = 0;
 function frame(now) {
   requestAnimationFrame(frame); let dt = Math.min(0.05, (now - last) / 1000 || 0.016); const raw = now - last; last = now; pace(raw); if (!S.link || document.hidden) return; const still = ui.at === 'pause' && S.link instanceof Local; if (still) return;
-  if (S.frozen > 0) { S.frozen -= dt; dt = 0.0001; } else dt *= S.slow; input.on = ['play', 'home', 'room'].includes(ui.at) && !(S.ended && S.mode !== 'home'); input.tick(); const st = (S.st = S.link.update(dt)); step(st, dt, now);
+  if (S.frozen > 0) { S.frozen -= dt; dt = 0.0001; } else dt *= S.slow; input.on = ['play', 'home', 'room'].includes(ui.at) && !(S.ended && !S.chapter.pool); input.tick(); const st = S.link.update(dt); if (!st) return; S.st = st; if (S.waiting) { S.waiting = false; world.cam.y = st.y; world.cam.x = st.x; } step(st, dt, now);
 }
 function step(st, dt) {
   for (const e of S.link.drain()) { world.event(e, st); heard(e, st); } const mine = {}; for (const i of S.mine) { const h = input.of(i), own = S.link.own?.(i); mine[i] = own ? { ...own, aim: h?.aim ?? own.aim } : { t: st.p[i].c, k: st.p[i].k, aim: h?.aim }; const t = mine[i].t; if (t >= 0) noise.strain(i, clamp(t / FART.full), clamp((t - FART.red) / (FART.burst - FART.red)), S.seats[i].animal); else noise.ease(i); }
@@ -116,14 +116,16 @@ function pace(ms) { if (ms > 200 || ms <= 0) return; busyFor += ms; if (++count 
 // ---- buttons ------------------------------------------------------------------------------------------------------------
 const DO = {
   help, act, star: (i) => noise.sound('star', i), mute() { noise.setMute(!noise.isMuted()); ui.muted(noise.isMuted()); ears(); noise.sound('pop'); },
-  solo() { sheetSolo(); ui.screen('solo'); }, home() { ui.screen('home'); }, pause() { input.drop(); ui.screen('pause'); }, resume() { ui.screen('play'); }, retry() { if (S.online) return S.online.act('retry'); retry(); }, quit() { if (S.online) return S.online.quit(); home(); },
+  solo() { sheetSolo(); ui.screen('solo'); }, home() { ui.screen('home'); }, pause() { input.drop(); ui.screen('pause'); }, resume() { ui.screen('play'); }, retry() { if (S.online) { ui.screen('play'); return S.online.act('retry'); } retry(); }, quit() { if (S.online) return S.online.quit(); home(); },
   skip() { save.open[S.chapter.id + 1] = 1; keep('save', save); S.fails = 0; play(S.chapter.id + 1); }, next() { if (S.online) return S.online.act('next'); if (S.chapter.id >= CHAPTERS.length) { ui.toast('الفصل الرابع: البط والسمچ المفترس… قريباً'); return; } play(S.chapter.id + 1); },
-  pick() { S.from = ui.at; dress(); ui.screen('pick'); world.poolShift = -4.6; world.wantNear = 0.66; turnToMe(); }, 'pick-done'() { const n = document.querySelector('#myName').value.trim().slice(0, 12); me.name = n; keep('me', me); world.poolShift = SHIFT(); world.wantNear = 1; if (S.online) { S.online.act('me', me); ui.faces(me); ui.screen(S.from ?? 'room'); } else home(); },
+  pick() { S.from = ui.at; dress(); ui.screen('pick'); world.poolShift = -4.6; world.wantNear = 0.66; turnToMe(); }, 'pick-done'() { const n = document.querySelector('#myName').value.trim().slice(0, 12); me.name = n; keep('me', me); world.poolShift = SHIFT(); world.wantNear = 1; if (S.online) { S.online.act('me'); ui.faces(me); ui.screen('room'); } else home(); },
 };
 function sheetSolo() { ui.chapters(document.querySelector('#solo .chapters'), save, (id, shut) => { if (shut && !save.open[id]) { save.open[id] = 1; keep('save', save); ui.toast('مستعجل؟ يلا فتحناه إلك'); noise.sound('pop'); sheetSolo(); return; } ears(); play(id); }); for (const b of document.querySelectorAll('#soloWho button')) { b.classList.toggle('on', (b.dataset.v === 'all') === S.all); b.onclick = () => { S.all = b.dataset.v === 'all'; keep('all', S.all); noise.sound('tap'); sheetSolo(); }; } }
 /** in the own pool: the raft turns so that the chosen one looks at you */
 function turnToMe() { const b = S.link?.run?.body; if (S.mode !== 'home' || !b) return; b.setTranslation({ x: 0, y: 0 }, true); b.setLinvel({ x: 0, y: 0 }, true); b.setAngvel(0, true); b.setRotation(Math.PI, true); }
-function show() { if (S.mode !== 'home') return; S.seats = friends(); world.crew(S.seats.map((s, i) => ({ ...s, a: (SEATS[4][i] * Math.PI) / 180 }))); S.seats.forEach((s, i) => { S.link.run.p[i].animal = s.animal; }); ui.crew(S.seats, S.mine); world.animals[0].feel('joy', 2.2); world.animals[0].puff.kick(4); turnToMe(); }
+/** the same raft with other clothes */
+function recast() { world.crew(S.seats.map((s, i) => ({ ...s, a: (SEATS[S.seats.length][i] * Math.PI) / 180 }))); ui.crew(S.seats, S.mine); }
+function show() { if (S.mode !== 'home') { S.online?.act('me'); return; } S.seats = friends(); S.seats.forEach((s, i) => { S.link.run.p[i].animal = s.animal; }); recast(); world.animals[0].feel('joy', 2.2); world.animals[0].puff.kick(4); turnToMe(); }
 function dress() { document.querySelector('#myName').value = me.name; ui.cast(me, open, (more, shut) => { if (shut) { ui.who(more.animal, true); noise.sound('no'); return; } Object.assign(me, more); keep('me', me); dress(); show(); if (more.animal) noise.cry(me.animal); else noise.sound('pop'); }); }
 
 // ---- the first seconds ---------------------------------------------------------------------------------------------------
@@ -133,6 +135,7 @@ async function boot() {
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { if (!sessionStorage.getItem('fasoolia.lost')) { sessionStorage.setItem('fasoolia.lost', '1'); location.reload(); } } catch { location.reload(); } });
   const physics = import('../vendor/rapier.js').then(async (m) => { const w = console.warn; console.warn = () => {}; await m.default.init(); console.warn = w; return m.default; }).then(tick(0.4, 'دا نشد الحزام…')); const cast = world.ready(NAMES, `${HERE}models/`).then(tick(0.3, 'دا نصحّي المطي…')); noise.load(`${HERE}sounds/`).then(tick(0.05)).catch(() => {});
   [R] = await Promise.all([physics, cast, document.fonts.ready.then(tick(0.1))]); home(); S.st = S.link.update(0); world.frame(0.016, S.st, {}); await world.warm().catch(() => {}); world.frame(0.016, S.st, {}); tick(0.2)(); try { sessionStorage.removeItem('fasoolia.lost'); } catch { /* fine */ }
-  if (new URLSearchParams(location.search).has('test')) Object.assign(window, { S, world, ui, input, play, home, noise, save, me, step, retry }); const extra = globalThis.fasooliaAlone ? null : await import('./net.js').catch(() => null); if (extra?.start) S.online = null, extra.start({ S, ui, world, input, me, save, stage, begin, home, noise, keep, DO, say, teach, finish, lose }); else document.body.dataset.alone = ''; if (ui.at === 'boot') ui.screen('home'); last = performance.now(); requestAnimationFrame(frame); window.ready = 1;
+  if (new URLSearchParams(location.search).has('test')) Object.assign(window, { S, world, ui, input, play, home, noise, save, me, step, retry }); const extra = document.documentElement.dataset.v ? await import('./net.js').catch((e) => { console.warn(e); return null; }) : null; if (!extra) document.body.dataset.alone = ''; // a copy of the page without the server plays alone
+  last = performance.now(); requestAnimationFrame(frame); const invited = extra?.start({ S, ui, world, input, me, save, stage, begin, home, noise, keep, DO, say, teach, recast }); if (invited) await Promise.race([invited, new Promise((ok) => setTimeout(ok, 6000))]); if (ui.at === 'boot') ui.screen('home'); window.ready = 1;
 }
 boot().catch((e) => { console.error(e); const p = document.querySelector('#bootSay'); if (p) p.textContent = 'المتصفح ما گدر يفتح اللعبة. جرّب تحدّث الصفحة أو متصفح ثاني.'; });
