@@ -65,10 +65,11 @@ export class Eyes {
   }
 }
 
-const files = new Map();
+const files = new Map(); let texts;
 export function loadCast(names, base = './models/') {
-  const loader = new GLTFLoader();
-  return Promise.all(names.map((n) => files.get(n) ?? files.set(n, loader.loadAsync(`${base}${n}.glb`).then((g) => prepare(g.scene))).get(n)));
+  const loader = new GLTFLoader(), text = document.documentElement.dataset.models; // a host that serves no .glb gets all of them in one text file (tools/preview.mjs)
+  const open = (n) => (text ? (texts ??= fetch(base + text).then((r) => r.json())).then((all) => loader.parseAsync(Uint8Array.from(atob(all[n]), (c) => c.charCodeAt(0)).buffer, base)) : loader.loadAsync(`${base}${n}.glb`));
+  return Promise.all(names.map((n) => files.get(n) ?? files.set(n, open(n).then((g) => prepare(g.scene))).get(n)));
 }
 const loaded = new Map();
 function prepare(scene) {

@@ -17,6 +17,9 @@ function pack(body, ext) { const type = TYPES[ext] ?? 'application/octet-stream'
 /** npm run build */
 export function build() { mkdirSync(STORE, { recursive: true }); let n = 0, from = 0, to = 0; const { files } = loadSite(); for (const f of files.values()) if (f.small) { const p = join(STORE, `${sum(f.body)}.br`); if (!existsSync(p)) writeFileSync(p, brotli(f.body, 11)); n++; from += f.body.length; to += statSync(p).size; } return { n, from, to }; }
 
+/** what the page is told to fetch ahead, in one go, instead of finding it out file by file */
+export function ahead(names, base) { const js = names.filter((f) => /^(js|shared|vendor)\/.*\.js$/.test(f)).sort((a, b) => /three|main/.test(b) - /three|main/.test(a)), data = names.filter((f) => /\.wasm$|^models\//.test(f)); return [...js.map((f) => `<link rel="modulepreload" href="${base}${f}">`), ...data.map((f) => `<link rel="preload" as="fetch" crossorigin href="${base}${f}">`)].join(''); }
+
 export function loadSite() {
   const files = new Map(), hash = createHash('sha256'), add = (name, body) => { files.set(name, pack(body, extname(name))); hash.update(name).update(body); }; let html = '';
   for (const p of walk(PUBLIC).sort()) { const name = relative(PUBLIC, p).replaceAll('\\', '/'); if (name === 'index.html') hash.update((html = readFileSync(p, 'utf8'))); else if (name === 'sw.js') hash.update(readFileSync(p)); else add(name, readFileSync(p)); }
@@ -25,7 +28,7 @@ export function loadSite() {
 
   const v = hash.digest('hex').slice(0, 10), base = `/a/${v}/`;
   const share = '<meta property="og:title" content="%TITLE%"><meta property="og:description" content="%TEXT%"><meta property="og:image" content="%ORIGIN%/img/share.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">';
-  const page = html.replace('<!--share-->', share).replaceAll('"./app.webmanifest"', '"/app.webmanifest"').replaceAll('"./', `"${base}`).replace('<html ', `<html data-v="${v}" `);
+  const page = html.replace('<!--share-->', share).replace('<!--ahead-->', ahead([...files.keys()], './')).replaceAll('"./app.webmanifest"', '"/app.webmanifest"').replaceAll('"./', `"${base}`).replace('<html ', `<html data-v="${v}" `);
   const inline = [...page.matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
   const SECURITY = {
     'Content-Security-Policy': ["default-src 'self'", `script-src 'self' 'wasm-unsafe-eval' ${inline}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "connect-src 'self' ws: wss: data: blob:", "worker-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'self'"].join('; '),
