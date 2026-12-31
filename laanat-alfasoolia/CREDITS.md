@@ -11,10 +11,24 @@
 | Files | How |
 |---|---|
 | `public/models/*.glb` (buffalo, donkey, sheep, dog, cat, jackal, horse, duck) | sculpted from soft shapes by `tools/animals.mjs` with `tools/sculpt.mjs`; no ready model inside |
-| ring, pot, reeds, palms, houses, guest house, bridges, logs, rocks, people | built in code when the page opens: `public/js/view/raft.js`, `land.js`, `people.js`, `shapes.js` |
+| the inner tube, the pot, palms, reeds, houses, waterwheels, boats, bridges, cranes, the tunnel, people | built in code when the page opens: `public/js/view/` (`raft.js`, `build.js`, `plants.js`, `ground.js`, `moving.js`, `people.js`) |
 | `public/img/*` (faces, chapter pictures, logo, icons, invitation) | photographed from the game itself by `tools/pictures.mjs` |
 | voices, whistles, ululation and the smaller noises | made in code: `public/js/sound.js` |
 | all sentences | written for the game, those in quotation marks in `docs/spec.md` by its owner |
+
+## Matters and skies: `public/img/matter.webp`, `public/img/sky1.webp` to `sky3.webp`
+
+All from Poly Haven, CC0 1.0 (<https://polyhaven.com/license>): no credit needed, given all the same. Downloaded on 2026-12-31 by
+`tools/textures.py`, which puts the 18 textures into one tall picture (each divided by its own mean colour, 512 px) and calms the upper
+halves of the three panoramas.
+
+| In the game | From <https://polyhaven.com/a/…> |
+|---|---|
+| earth, cracked mud, grass | `coast_sand_01`, `mud_cracked_dry_riverbed_002`, `sparse_grass` |
+| cliff, rock, blocks, bricks, rubble | `cliff_side`, `rock_face_03`, `sandstone_blocks_05`, `brown_brick_02`, `rock_wall_10` |
+| clay, planks, bark, thatch, reed mats | `sandstone_cracks`, `weathered_brown_planks`, `palm_bark`, `thatch_roof_angled`, `bamboo_wall`, `bamboo_wall_02` |
+| rust, corrugated iron, concrete, sacking | `rusty_metal_sheet`, `corrugated_iron_02`, `concrete_layers_02`, `hessian_230` |
+| the skies of chapters 1, 2, 3 | `evening_road_01_puresky`, `kloofendal_48d_partly_cloudy_puresky`, `belfast_sunset_puresky` |
 
 ## Sounds: `public/sounds/*.mp3`
 

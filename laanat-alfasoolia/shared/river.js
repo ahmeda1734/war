@@ -35,6 +35,8 @@ export class River {
   piece(s) { return this.chapter.course[this.part[clamp(Math.round(s - this.from), 0, this.n - 1)]]; }
   /** what the bank is made of on one side (-1 left, 1 right) */
   edge(s, side) { const p = this.piece(s), e = side < 0 ? p.left ?? p.edge : p.right ?? p.edge; return e ?? 'mud'; }
+  /** the same for the eye: some banks are built or full of boulders */
+  bank(s, side) { return this.piece(s).bank ?? this.edge(s, side); }
   put(s, d = 0, out = { x: 0, y: 0 }) { const a = this.dir(s); out.x = this.get(this.X, s) + Math.sin(a) * d; out.y = this.get(this.Y, s) - Math.cos(a) * d; return out; }
   /** the place on the river of a point on the map; `near` = where it was a moment ago */
   find(x, y, near = null, out = { s: 0, d: 0 }) {

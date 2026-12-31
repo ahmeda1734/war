@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { dice } from '../../shared/river.js';
 import { C, at, join, paint } from './shapes.js';
+import { dress } from './look.js';
 
-const INK = '#1d1a18', SKIN = ['#c98d5f', '#b87a4c', '#d9a274'], CLOTH = [['#fdf6e6', '#d9d2c0', '#a9b8b4'], ['#e8dcc0', '#c4b393', '#fdf6e6'], ['#e5432d', '#7a4fb0', '#1f8f88'], ['#ffc62e', '#4fb0e0', '#f4774f'], ['#fdf6e6', '#fdf6e6', '#fdf6e6']];
+const INK = '#1d1a18', SKIN = ['#b57b50', '#a0673e', '#c48e62'], CLOTH = [['#e9e1cf', '#bdb4a0', '#8f9c98'], ['#cfc2a4', '#a89878', '#e6decb'], ['#a8382a', '#5c4080', '#22706b'], ['#d9a42c', '#4a8fae', '#c4603f'], ['#eee6d4', '#eee6d4', '#eee6d4']];
 const ball = (r, colour, x, y, z, s = 1, fine = 7) => at(paint(new THREE.SphereGeometry(r, fine, Math.max(4, fine - 2)), colour), x, y, z, 0, 0, 0, s);
 
 /** a headcloth or a veil: a ball that is open at the face and falls over the shoulders */
@@ -26,15 +27,15 @@ export function personGeometry(kind, seed = 1) {
   if (kind === 4) { const gold = C('#e3b23c'), brown = C('#4a3122'), open = 0.42; parts.push(paint(new THREE.LatheGeometry([[0.4, 0.05], [0.37, 0.5], [0.33, 0.9], [0.24, 1.08], [0.1, 1.14]].map(([x, y]) => new THREE.Vector2(x, y)), 16, open, Math.PI * 2 - open * 2), (p) => (Math.abs(Math.atan2(p.x, p.z)) < open + 0.2 || p.y > 1.1 ? gold : brown))); } // the bisht: a brown cloak with a golden seam
   const g = join(parts), k = kind === 3 ? 0.74 : 1; g.scale(k, k, k); return g;
 }
+/** the same, but standing or sitting still as part of the landscape */
+export function still(kind, seed = 1, sits = false) { const g = personGeometry(kind, seed), n = g.attributes.position.count, s = new Float32Array(n * 3); for (let i = 0; i < n; i++) s[i * 3 + 2] = -1; g.setAttribute('aSkin', new THREE.BufferAttribute(s, 3)); if (sits) { const p = g.attributes.position; for (let i = 0; i < n; i++) { const y = p.getY(i); if (y < 0.62) p.setXYZ(i, p.getX(i) * 1.25, y * 0.55, p.getZ(i) * 1.4 + (0.62 - y) * 0.45); else p.setY(i, y - 0.28); } g.computeVertexNormals(); } return g; }
 /** people jump for joy and wave, each at their own time */
 export function lively(clock) {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  m.onBeforeCompile = (s) => {
-    s.uniforms.uTime = clock;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
+  return dress(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'lively', (s) => {
+    s.uniforms.uClock = clock;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uClock;').replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
-float own=instanceMatrix[3][0]*1.7+instanceMatrix[3][2]*2.3;transformed.y+=max(0.,sin(uTime*6.2+own))*.34;transformed.x+=sin(uTime*3.1+own)*.05*position.y+step(1.04,position.y)*step(.27,abs(position.x))*sin(uTime*11.+own)*.09;
+float own=instanceMatrix[3][0]*1.7+instanceMatrix[3][2]*2.3;transformed.y+=max(0.,sin(uClock*6.2+own))*.34;transformed.x+=sin(uClock*3.1+own)*.05*position.y+step(1.04,position.y)*step(.27,abs(position.x))*sin(uClock*11.+own)*.09;
 #endif`);
-  };
-  return m;
+  }, { near: true });
 }
