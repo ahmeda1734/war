@@ -27,7 +27,7 @@ export function palmGeometry(seed) {
 }
 /** a clump of reeds with radius 1; dry ones are broken, golden and sharp */
 export function reedGeometry(seed, dry) {
-  const roll = dice(seed), p = [], n = [], c = [], low = C(dry ? '#a8742f' : '#3f7f4e'), high = C(dry ? '#f7d27a' : '#a9d472'), tip = C(dry ? '#e2482d' : '#c9e58c'), parts = [];
+  const roll = dice(seed), p = [], n = [], c = [], low = C(dry ? '#c98a2c' : '#35764a'), high = C(dry ? '#ffd766' : '#9ccb68'), tip = C(dry ? '#e2482d' : '#bfe080'), parts = [];
   for (let i = 0; i < (dry ? 26 : 34); i++) {
     const a = roll() * 6.283, r = Math.sqrt(roll()) * 0.92, x = Math.cos(a) * r, z = Math.sin(a) * r, tall = (dry ? 0.75 + roll() * 0.75 : 1.35 + roll() * 0.95) * (1.1 - r * 0.25), lean = (dry ? 0.12 : 0.26) * (0.4 + r), w = dry ? 0.075 : 0.062, f = roll() * 6.283, side = V(Math.cos(f) * w, 0, Math.sin(f) * w), pt = (t) => V(x + Math.cos(a) * lean * t * t * tall, tall * t, z + Math.sin(a) * lean * t * t * tall), steps = dry ? 2 : 3;
     for (let k = 0; k < steps; k++) { const t0 = k / steps, t1 = (k + 1) / steps, A = pt(t0), B = pt(t1), s0 = 1 - t0 * 0.7, s1 = k === steps - 1 ? 0.0 : 1 - t1 * 0.7, c0 = low.clone().lerp(high, t0), c1 = k === steps - 1 ? tip : low.clone().lerp(high, t1);
@@ -76,8 +76,8 @@ export function logGeometry(long, seed = 3) {
 /** the line of foam around it */
 export function logFoam(long) { const s = new THREE.Shape(), r = 0.52, h = long / 2 - 0.05; s.absarc(h, 0, r, -Math.PI / 2, Math.PI / 2); s.absarc(-h, 0, r, Math.PI / 2, Math.PI * 1.5); const g = new THREE.ShapeGeometry(s, 9); g.rotateX(-Math.PI / 2); return g; }
 
-/** leaves that move with the wind; bend comes from the height of a corner */
-export function windy(strength, clock) { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { s.uniforms.uTime = clock; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec2 spot=vec2(instanceMatrix[3][0],instanceMatrix[3][2]);float bendy=position.y*position.y*${strength.toFixed(4)};transformed.x+=sin(uTime*1.35+spot.x*.7+spot.y*.4+position.x)*bendy;transformed.z+=cos(uTime*1.1+spot.y*.6+position.z)*bendy*.7;\n#endif`); }; return m; }
+/** leaves that move with the wind; bend comes from the height of a corner. `open`: both sides of a leaf take the light from above */
+export function windy(strength, clock, open = false) { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { s.uniforms.uTime = clock; if (open) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;'); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec2 spot=vec2(instanceMatrix[3][0],instanceMatrix[3][2]);float bendy=position.y*position.y*${strength.toFixed(4)};transformed.x+=sin(uTime*1.35+spot.x*.7+spot.y*.4+position.x)*bendy;transformed.z+=cos(uTime*1.1+spot.y*.6+position.z)*bendy*.7;\n#endif`); }; m.customProgramCacheKey = () => `windy ${strength} ${open}`; return m; }
 
 /** many copies of a few shapes along the river; only those near the raft are handed to the graphics chip */
 class Scatter {
@@ -97,7 +97,7 @@ const BEHIND = 16, AHEAD = 38;
 
 export class Land {
   constructor(clock) {
-    this.group = new THREE.Group(); this.leaf = windy(0.0042, clock); this.reedy = windy(0.022, clock); this.stone = new THREE.MeshLambertMaterial({ vertexColors: true }); this.wood = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); this.alive = lively(clock);
+    this.group = new THREE.Group(); this.leaf = windy(0.0042, clock); this.reedy = windy(0.022, clock, true); this.stone = new THREE.MeshLambertMaterial({ vertexColors: true }); this.wood = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); this.alive = lively(clock);
     this.made = { palm: [1, 2, 3].map(palmGeometry), reed: [4, 5].map((s) => reedGeometry(s, false)), dry: [6, 7].map((s) => reedGeometry(s, true)), rock: [11, 12, 13].map(rockGeometry), house: mudhifGeometry(), people: [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [2, 6], [4, 7]].map(([k, n]) => personGeometry(k, n)) };
     const disc = new THREE.CircleGeometry(1, 36); disc.rotateX(-Math.PI / 2); this.disc = disc;
     const flat = (colour, wide) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: clock, uTone: { value: C(colour) }, uAlpha: { value: 1 } }, vertexShader: `uniform float uTime;void main(){vec4 w=instanceMatrix*vec4(position,1.);vec2 mid=instanceMatrix[3].xz;float a=atan(position.z,position.x);float k=${wide}+.045*sin(uTime*1.7+a*3.+mid.x*3.)+.035*sin(uTime*1.1-a*5.+mid.y);vec2 d=w.xz-mid;w.xz=mid+d+normalize(d+1e-5)*k*step(.5,length(position.xz));gl_Position=projectionMatrix*viewMatrix*modelMatrix*w;}`, fragmentShader: 'uniform vec3 uTone;uniform float uAlpha;void main(){gl_FragColor=vec4(uTone,uAlpha);\n#include <colorspace_fragment>\n}' });

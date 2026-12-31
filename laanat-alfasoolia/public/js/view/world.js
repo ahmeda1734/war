@@ -35,7 +35,7 @@ function fishGeometry() {
 
 export class World {
   constructor(canvas, { phone = false, quality = 1 } = {}) {
-    this.phone = phone; const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !phone || devicePixelRatio < 2, powerPreference: 'high-performance' }); r.shadowMap.enabled = quality > 0; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; this.ratio = Math.min(devicePixelRatio, phone ? 1.6 : 2);
+    this.phone = phone; const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = quality > 0; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; this.best = Math.min(devicePixelRatio, phone ? 1.85 : 2); this.ratio = phone && (navigator.deviceMemory ?? 8) <= 3 ? Math.min(this.best, 1.25) : this.best;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(47, 1, 1, 110); this.clock = { value: 0 }; this.scene.fog = new THREE.Fog('#fff', 34, 62);
     this.sky = new THREE.HemisphereLight('#fff', '#888', 1.6); this.sun = new THREE.DirectionalLight('#fff', 2.3); this.sun.castShadow = quality > 0; const c = this.sun.shadow.camera; Object.assign(c, { left: -9, right: 9, top: 13, bottom: -7, near: 1, far: 44 }); this.sun.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048); this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.035; this.sun.shadow.intensity = 0.72; this.scene.add(this.sky, this.sun, this.sun.target);
     this.water = new Water(cellTile()); this.land = new Land(this.clock); this.raft = new RaftView(); this.fx = new Effects(this.scene, this.clock); this.eyes = new Eyes(); this.scene.add(this.water.mesh, this.land.group, this.raft.group, this.eyes.mesh);

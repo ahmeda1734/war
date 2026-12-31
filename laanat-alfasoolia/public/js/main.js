@@ -106,7 +106,7 @@ function finish(result) {
 }
 
 // ---- every picture ------------------------------------------------------------------------------------------------------
-let last = 0, busyFor = 0, count = 0;
+let last = 0; const tempo = { sum: 0, n: 0, drops: 0, first: null, held: false, good: 0 };
 function frame(now) {
   requestAnimationFrame(frame); let dt = Math.min(0.05, (now - last) / 1000 || 0.016); const raw = now - last; last = now; pace(raw); if (!S.link || document.hidden) return; const still = ui.at === 'pause' && S.link instanceof Local; if (still) return;
   if (S.frozen > 0) { S.frozen -= dt; dt = 0.0001; } else dt *= S.slow; input.on = ['play', 'home', 'room'].includes(ui.at) && !(S.ended && !S.chapter.pool); input.tick(); const st = S.link.update(dt); if (!st) return; S.st = st; if (S.waiting) { S.waiting = false; world.cam.y = st.y; world.cam.x = st.x; } step(st, dt, now);
@@ -119,7 +119,14 @@ function step(st, dt) {
 /** said once on the way: half of it is done, the pot is getting cold */
 function milestones(st) { if (S.chapter.pool || S.ended) return; for (const [k, now, rank] of [['half', st.y > S.chapter.length / 2, 1], ['cold', st.heat < 0.3, 2]]) if (now && !S.told[k]) { S.told[k] = 1; if (S.online) say.key = S.link.n * 100; say.go(k, -1, rank); say.key = null; } }
 /** a phone that cannot keep up gets a little less sharpness, never less movement */
-function pace(ms) { if (ms > 200 || ms <= 0) return; busyFor += ms; if (++count < 50) return; const mean = busyFor / count; busyFor = count = 0; const r = world.ratio; if (mean > 21 && r > 0.95) { world.ratio = Math.max(0.95, r - 0.15); world.resize(); } else if (mean < 17.3 && r < Math.min(devicePixelRatio, phone ? 1.6 : 2) && !pace.fell) { pace.up = (pace.up ?? 0) + 1; if (pace.up > 6) { pace.up = 0; world.ratio = r + 0.1; world.resize(); } } if (mean > 21) pace.fell = true; }
+/** keeps the picture smooth: less sharp when the phone cannot follow. If that does not help (an iPhone that saves its battery draws 30 pictures a second whatever we do), sharp again and left alone */
+function pace(ms) {
+  if (ms > 200 || ms <= 0) return; tempo.sum += ms; if (++tempo.n < 50) return; const mean = tempo.sum / tempo.n, r = world.ratio; tempo.sum = tempo.n = 0;
+  if (mean > 21 && !tempo.held) {
+    if (!tempo.drops++) tempo.first = { mean, r }; else if (tempo.drops > 3 && mean > tempo.first.mean * 0.92) { tempo.held = true; world.ratio = tempo.first.r; return world.resize(); }
+    if (r > 0.95) { world.ratio = Math.max(0.95, r - 0.15); world.resize(); }
+  } else if (mean < 17.3 && !tempo.drops && r < world.best && ++tempo.good > 6) { tempo.good = 0; world.ratio = Math.min(world.best, r + 0.1); world.resize(); }
+}
 
 // ---- buttons ------------------------------------------------------------------------------------------------------------
 const DO = {
