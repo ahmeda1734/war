@@ -8,44 +8,49 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), PUBLIC = path.join(HE
 const OUT = process.argv[2] ?? '.', ONLY = process.argv.slice(3).map(Number), W = 1080, SC = 5.1, TOP = 262, num = (n) => String(n).replace(/\d/g, (c) => '٠١٢٣٤٥٦٧٨٩'[c]);
 const INK = '#163f3c', RIVER = '#75CCC3', DEEP = '#275B57', GOLD = '#F2B233', RED = '#E4442C', SAND = '#F4EBD9';
 
-// What is said about each place: the piece, its name, how it hinders, how hard (1..3), and where on the picture (of 700 across) the words stand
+// What is said about each place: the piece, its name, how it hinders, how hard (1..3). The words look for their own free spot beside the river
 const SAY = {
   1: {
     sub: 'من قرية أم سعد للشط الچبير', places: [
-      ['bend', 'أول فرّة', 'تنطلقون بسرعة والنهر يلف: إذا ما تلفّون وياه يذبكم عالجرف', 1, [108, 1296]],
-      ['piers', 'دعامات الجسر العتيگ', 'زگزاگ: يمنة، يسرة، يمنة', 1, [430, 1372]],
-      ['weir', 'السدّة', 'نزلة متر: النجادة تطير وتطب والجدر يهتز', 1, [588, 1056]],
-      ['wheel', 'الناعور العملاق', 'أعلى من بيت ست طوابق، وخشباته تكنس المي. تعبرون بين خشبة وخشبة', 2, [112, 1168]],
-      ['herd', 'عبرة الجاموس', 'گطيع يعبر وما يستعجل لأحد: يا تنتظرون يا تدخلون بالفتحة', 2, [364, 966]],
-      ['check', 'السيطرة', 'لازم توگفون يم الشرطي حتى يرفع العمود. اللي يطب بيها يدفع غرامة... من الجدر', 2, [322, 792]],
-      ['twist', 'الملوية', 'نهر ضيگ يلف مرتين، وبرّا كل لفة أوتاد تثگب', 2, [592, 694]],
-      ['wheels', 'ناعورين عكس بعض', 'واحد يكنس يمنة والثاني يسرة، والمي أسرع', 3, [545, 482]],
-      ['slide', 'المزلگة', 'نزول ٧ متر والصخر بالنص. ماكو بريك، بس توجيه', 3, [430, 338]],
+      ['bend', 'أول فرّة', 'النهر يلف والشوك عالصفحة: لفّوا وياه، وإلا... طگ', 1],
+      ['piers', 'دعامات الجسر العتيگ', 'زگزاگ: يمنة، يسرة، يمنة', 1],
+      ['round', 'لفة الشوك', 'المي يذبكم لبرّا، وبرّا كله شوك', 2],
+      ['weir', 'السدّة', 'نزلة متر: النجادة تطير وتطب والجدر يهتز', 1],
+      ['wheel', 'الناعور العملاق', 'خشباته كلها مسامير. اعبروا بين خشبة وخشبة، أو يطگكم', 2],
+      ['grill', 'نار المسگوف', 'دائرة ممنوع بيها الضراط! ادفعوا گبلها واعبروها ساكتين', 2],
+      ['herd', 'عبرة الجاموس', 'گطيع يعبر وما يستعجل لأحد، والشوك مقابيله', 2],
+      ['mill', 'المنجرة', 'منشارين يمشون من جرف لجرف. اختاروا الفتحة', 2],
+      ['check', 'السيطرة', 'توگفون يم الشرطي حتى يرفع العمود، لو تدفعون غرامة... من الجدر', 2],
+      ['twist', 'الملوية', 'نهر ضيگ يلف مرتين، والشوك ينتظركم بكل لفة', 2],
+      ['hunt', 'الكرّاكة', 'تلحگكم من ورا وتاكل كلشي. لا توگفون!', 3],
+      ['wheels', 'ناعورين عكس بعض', 'واحد يكنس يمنة والثاني يسرة، والمي أسرع', 3],
+      ['slide', 'المزلگة', 'نزول ٧ متر بين الصخر والشوك. ماكو بريك', 3],
     ], end: 'الشط الچبير',
   },
   2: {
     sub: 'أعلى گصب، أضيگ دروب، والكل يريد يعبر', places: [
-      ['lane3', 'دربونة الگصب', 'لفتين حادّات، والگصب الأصفر يثگب النجادة', 1, [190, 1352]],
-      ['fork', 'مفرگ الطريجين', 'يسرة ضيگ ومليان أوتاد، يمنة عريض وبيه دوّامة. اتفقوا بسرعة!', 2, [345, 1040]],
-      ['burst', 'حايط الگصب', 'مسدود! اكلوا اللبلبي وادخلوا بيه بكل حيلكم', 2, [588, 1176]],
-      ['nets', 'شباچ الصيادين', 'شبچة تنزل وتصعد. إذا نزلت عليكم ترجّعكم ليورا', 2, [398, 934]],
-      ['pumps', 'ماطورات السحب', 'تسحب المي وتسحبكم وياه. واحد ما يكفي، ادفعوا سوه', 2, [112, 938]],
-      ['rotor', 'الچباشة الفرّارة', 'جزيرة تفتر بنص البركة مثل باب الفندق. امشوا وياها مو ضدها', 3, [296, 746]],
-      ['boats', 'شارع المشاحيف', 'ثلث خطوط رايحة وجاية، ومحد يوگف إلكم', 3, [196, 566]],
-      ['maze', 'المتاهة', 'أربع حيطان گصب، الفتحة كل مرة بصفحة، وبيناتهم دوّامة', 3, [288, 456]],
-      ['ducks', 'هجمة البط', 'مي سريع وأوتاد، والبط يتعلگ وياكل من الجدر', 3, [492, 300]],
+      ['lane3', 'دربونة الگصب', 'لفتين حادّات، والشوك مخبّى يم الگصب', 1],
+      ['fork', 'مفرگ الطريجين', 'يسرة ضيگ وبيه أوتاد، يمنة عريض وبيه دوّامة. اتفقوا بسرعة!', 2],
+      ['burst', 'حايط الگصب', 'مسدود! اكلوا اللبلبي وادخلوا بيه بكل حيلكم', 2],
+      ['nets', 'شباچ الصيادين', 'شبچة تنزل وتصعد، وبين شبچة وشبچة شوك', 2],
+      ['pumps', 'ماطورات السحب', 'تسحبكم عالشوك. واحد ما يكفي، ادفعوا سوه', 2],
+      ['rotor', 'الچباشة الفرّارة', 'جزيرة تفتر وتدفعكم عالجرف، والجرف كله شوك', 3],
+      ['boats', 'شارع المشاحيف', 'ثلث خطوط رايحة وجاية، ومحد يوگف إلكم', 3],
+      ['hunt', 'حاصودة الگصب', 'مكينة وراكم تحصد كلشي، وجذوع بمسامير گدامكم', 3],
+      ['maze', 'المتاهة', 'أربع حيطان گصب، الفتحة كل مرة بصفحة', 3],
+      ['ducks', 'هجمة البط', 'مي سريع وأوتاد، والبط يتعلگ وياكل من الجدر', 3],
     ], end: 'المضيف',
   },
   3: {
     sub: 'مي سريع، وادي، والجسر دا يتهدم فوگكم', places: [
-      ['rapids', 'الشلالات', 'نزول سريع بين الصخور، وتاليها طبّة مترين', 2, [246, 1352]],
-      ['crane', 'كرات الرافعة', 'ثلث كرات حديد تتمرجح فوگ المي، كل وحدة بوكت', 2, [336, 1138]],
-      ['flume', 'العبّارة المعلّگة', 'مجرى بالهوا، حيطانه واگعة والهوا يدفعكم. اللي يطلع برّا ينزل للوادي', 3, [204, 914]],
-      ['tunnel', 'نفق بلا وطنية', 'الكهرباء تطفى! ماكو ضوه غير الموخرات الحامية', 3, [406, 850]],
-      ['pontoon', 'الجسر العايم', 'نصين ينفتحون وينسدون: ادخلوا بالوكت لو يردّوكم', 3, [516, 690]],
-      ['rain', 'مطر السكراب', 'الجسر يذب حديد وطابوگ. وين ما تشوفون ظل، انهزموا', 3, [312, 614]],
-      ['leap', 'الطفرة', 'الجسر واگع وساد النهر. باگلة للكل، وكلكم سوه... تطيرون', 3, [214, 462]],
-      ['jaws', 'الشلال والكسّارة', 'نزول ٩ متر، وصبّتين تنطبق وتنفتح بالطريق', 3, [384, 360]],
+      ['rapids', 'الشلالات', 'نزول سريع بين الصخور والشوك، وتاليها طبّة مترين', 2],
+      ['crane', 'كرات الرافعة', 'ثلث كرات حديد بمسامير تتمرجح، كل وحدة بوكت', 3],
+      ['flume', 'العبّارة المعلّگة', 'مجرى بالهوا، حيطانه واگعة. اللي يطلع برّا ينزل للوادي', 3],
+      ['tunnel', 'نفق بلا وطنية', 'ظلمة، وسيل يلحگكم من ورا. ماكو ضوه غير الموخرات الحامية', 3],
+      ['pontoon', 'الجسر العايم', 'نصين ينفتحون وينسدون: ادخلوا بالوكت لو يردّوكم', 2],
+      ['rain', 'مطر السكراب', 'الجسر يذب حديد. وين ما تشوفون ظل، انهزموا', 3],
+      ['leap', 'الطفرة', 'الجسر واگع وساد النهر. باگلة للكل، وكلكم سوه... تطيرون', 2],
+      ['jaws', 'الشلال والكسّارة', 'نزول ٩ متر، وصبّتين بأسنان تنطبق وتنفتح', 3],
     ], end: 'أضوية العرس',
   },
 };
@@ -61,7 +66,13 @@ function draw(c) {
 
   // the land: soft steps like on a map, trees, houses
   for (const [o, k] of [[26, 0.1], [17, 0.16], [9, 0.26]]) poly(band(from, to, o, 2), tone.bank, `opacity="${k}" stroke="${tone.bank}" stroke-width="${o * 0.9}" stroke-linejoin="round"`);
-  const Q = W / 700, spots = text.places.map(([, , , , [x, y]]) => [x * Q, y * Q]);
+  const spots = spread();
+  /** a free place for every card: near its piece, off the river, off the other cards */
+  function spread() {
+    const wet = []; for (let s = from; s <= to; s += 2) for (const k of [-1, -0.5, 0, 0.5, 1]) wet.push(at(s, k * (r.half(s) + 2))); const flags = [...c.saves.map((q) => at(q.s, 0)), at(4, 0), at(total - 4, 0)], cards = text.places.map(([name, , why]) => { const m = middle(c, r, name); return { m: at(m, 0), h: 62 + 32 * Math.ceil((why.length + 3) / 25), p: null }; });
+    const cost = (a, x, y) => { const w = 156, h = a.h / 2 + 6; let v = Math.hypot(x - a.m[0], y - a.m[1]) * 0.35; for (const [u, z] of wet) { const dx = w + 8 - Math.abs(u - x), dy = h + 8 - Math.abs(z - y); if (dx > 0 && dy > 0) v += 60; } for (const [u, z] of flags) { const dx = w + 118 - Math.abs(u - x), dy = h + 30 - Math.abs(z - y); if (dx > 0 && dy > 0) v += 900; } for (const b of cards) if (b !== a && b.p) { const dx = w * 2 + 14 - Math.abs(b.p[0] - x), dy = h + b.h / 2 + 12 - Math.abs(b.p[1] - y); if (dx > 0 && dy > 0) v += 4000 + dx * dy * 0.05; } return v; };
+    for (let turn = 0; turn < 6; turn++) for (const a of cards) { let best = 1e12, p = null; for (let x = 172; x <= W - 172; x += 12) for (let y = Math.max(TOP + 20 + a.h / 2, a.m[1] - 460); y <= Math.min(H - a.h / 2 - 14, a.m[1] + 460); y += 12) { const v = cost(a, x, y); if (v < best) { best = v; p = [x, y]; } } a.p = p; } return cards.map((a) => a.p);
+  }
   const palm = () => `<g><circle cx=".7" cy="1" r="2.1" fill="${INK}" opacity=".13"/>${Array.from({ length: 8 }, (_, i) => `<path d="M0 0Q1 -.75 2.5 0Q1 .5 0 0" transform="rotate(${i * 45 + 9})" fill="${i % 2 ? tone.tree : '#7DB277'}"/>`).join('')}<circle r=".4" fill="#8a6237"/></g>`;
   const reed = () => `<g>${Array.from({ length: 7 }, (_, i) => `<path d="M${(i - 3) * 0.42} 1Q${(i - 3) * 0.5} -.6 ${(i - 3) * 0.8} -${1.6 + (i % 3) * 0.6}" stroke="${i % 3 ? tone.tree : '#93B863'}" stroke-width=".34" fill="none" stroke-linecap="round"/>`).join('')}</g>`;
   const house = () => `<g><rect x="-2.2" y="-1.7" width="5.2" height="4.2" fill="${INK}" opacity=".12"/><rect x="-2.6" y="-2.1" width="5.2" height="4.2" fill="#E7CFA0" stroke="#B99258" stroke-width=".25"/><rect x="-1.9" y="-1.4" width="2" height="1.6" fill="#D6B67F"/></g>`, crag = () => `<g><path d="M-2.6 1.6L-1.4 -1.6L.6 -2.4L2.5 -.6L2.2 1.7Z" fill="#B79A83"/><path d="M-1.4 -1.6L.6 -2.4L.9 1.7L-2.6 1.6Z" fill="#CDB29A"/></g>`;
@@ -74,10 +85,16 @@ function draw(c) {
   for (const w of r.falls) { poly(strip(w.s - 0.6, w.s + 2.4, (s) => -r.half(s), (s) => r.half(s)), '#fff', 'opacity=".9"'); poly(strip(w.s - 0.9, w.s - 0.2, (s) => -r.half(s), (s) => r.half(s)), DEEP, 'opacity=".7"'); }
   for (const g of c.gaps) { poly(strip(g.from, g.to, (s) => g.side * (r.half(s) + 0.2), (s) => g.side * (r.half(s) + 8)), '#4B3A33', 'opacity=".5"'); const l = []; for (let s = g.from; s <= g.to; s += 1) l.push(at(s, g.side * r.half(s))); svg.push(`<polyline points="${pts(l)}" fill="none" stroke="${RED}" stroke-width="6" stroke-dasharray="11 8"/>`); }
 
+  // what is sharp along the banks
+  for (const w of c.thorns) { const l = []; for (let s = w.from; s <= w.to; s += 1) l.push(at(s, w.side * (r.half(s) - 0.1))); svg.push(`<polyline points="${pts(l)}" fill="none" stroke="${RED}" stroke-width="7" stroke-linecap="round"/>`); for (let s = w.from; s <= w.to; s += 1.7) here(s, w.side * r.half(s), `<path d="M0 -.75L${-w.side * 2.1} 0L0 .75Z" fill="#22282C"/>`); }
   const beam = (a, b, w, fill, more = '') => `<rect x="${a}" y="${-w / 2}" width="${b - a}" height="${w}" rx="${Math.min(w / 2, 0.4)}" fill="${fill}" ${more}/>`, turnArrow = (R, dir) => `<path d="M${-R} 0A${R} ${R} 0 0 1 ${R * 0.7} ${-R * 0.7}" fill="none" stroke="${RED}" stroke-width=".75" stroke-linecap="round" transform="scale(${dir} 1)"/><path d="M${R * 0.7 + 1.1} ${-R * 0.7 - 1.3}L${R * 0.7 + 1} ${-R * 0.7 + 1.3}L${R * 0.7 - 1.5} ${-R * 0.7 + 0.5}Z" fill="${RED}" transform="scale(${dir} 1)"/>`;
   const push = (x, y, dir, l = 4) => `<path d="M${x} ${y}h${dir * l}" stroke="${RED}" stroke-width=".8" stroke-linecap="round"/><path d="M${x + dir * (l + 1.7)} ${y}l${-dir * 2} -1.2v2.4Z" fill="${RED}"/>`;
   const cow = (x, dir) => `<g transform="translate(${x} 0) scale(${dir} 1)"><ellipse rx="1.35" ry=".85" fill="#2C2B33"/><circle cx="1.45" r=".55" fill="#3B3A44"/><path d="M1.5 -.45Q2.3 -1.2 1.4 -1.5M1.5 .45Q2.3 1.2 1.4 1.5" stroke="#E9DEC4" stroke-width=".3" fill="none" stroke-linecap="round"/></g>`;
+  const spiked = (R, n = 12) => `<g>${Array.from({ length: n }, (_, i) => `<path d="M-.38 ${-R}L0 ${-R - 1}L.38 ${-R}Z" fill="#22282C" transform="rotate(${(i * 360) / n})"/>`).join('')}</g>`;
   const DRAW = {
+    burr: (q) => here(q.s, q.d, `${spiked(q.r * 1.1, 10)}<circle r="${q.r * 1.15}" fill="#9a7650" stroke="${RED}" stroke-width=".5"/>`),
+    saw: (q) => { const h = r.half(q.s); here(q.s, 0, `${beam(-h - 1, h + 1, 0.5, '#5b4431')}<g transform="translate(${q.A * 0.55} -.2)">${spiked(1.5, 14)}<circle r="1.65" fill="#fff" stroke="#8b979c" stroke-width=".2"/><circle r=".8" fill="${RED}"/></g>${push(q.A * 0.55 - 3.4, -2.6, -1, 1.4)}${push(q.A * 0.55 + 2.2, -2.6, 1, 0.8)}`); },
+    fire: (q) => { here(q.s, q.d, `<circle r="${q.r}" fill="#FF7A1A" opacity=".2"/><circle r="${q.r}" fill="none" stroke="#FF6A00" stroke-width=".7" stroke-dasharray="2.2 1.5"/>`); upright(q.s, q.d + Math.sign(q.d) * 1.4, `<path d="M-2 1.6Q-2.6 -.8 -.8 -2.2Q-.6 -1 .1 -1.2Q.2 -3 1.2 -3.8Q1.1 -2 2.1 -.9Q2.7 .8 1.9 1.6Z" fill="${RED}"/><path d="M-1 1.6Q-1.2 .2 0 -.8Q1.3 .2 1 1.6Z" fill="${GOLD}"/>`); },
     pier: (q) => here(q.s, q.d, `<circle cx=".5" cy=".6" r="${q.r}" fill="${INK}" opacity=".25"/><circle r="${q.r}" fill="${q.look === 'brick' ? '#C98A5B' : '#B8A78C'}" stroke="#7d6b52" stroke-width=".25"/><circle r="${q.r * 0.55}" fill="none" stroke="#7d6b52" stroke-width=".18"/>`),
     rock: (q) => here(q.s, q.d, `<path d="M${-q.r} .3L${-q.r * 0.5} ${-q.r * 0.9}L${q.r * 0.5} ${-q.r}L${q.r * 1.05} -.1L${q.r * 0.5} ${q.r * 0.9}L${-q.r * 0.6} ${q.r * 0.8}Z" fill="#8F8072" stroke="#fff" stroke-width=".5" stroke-linejoin="round"/><path d="M${-q.r * 0.5} ${-q.r * 0.9}L${q.r * 0.5} ${-q.r}L.2 .1Z" fill="#B3A291"/>`),
     stake: (q) => here(q.s, q.d, `<path d="M-.75 .8L0 -1.1L.75 .8Z" fill="${RED}" stroke="#fff" stroke-width=".25" stroke-linejoin="round"/>`),
@@ -102,24 +119,26 @@ function draw(c) {
     bridge: (q) => { const h = r.half(q.s); here(q.s, 0, `<g opacity=".97">${beam(-h - 8, -1.2, 3.4, '#5C656B')}${beam(1.6, h + 8, 3.4, '#5C656B')}${[-3, -2, -1, 1, 2, 3].map((i) => `<path d="M${i * 3 - (i > 0 ? 1.2 : 0)} -1.7l1.3 3.4" stroke="#8D979D" stroke-width=".35"/>`).join('')}<path d="M-1.6 -2.2l1.4 1.2l-1 1.4l1.6 1.8M1.4 -2l.9 1.6l-1 1.2l1 1.4" stroke="#fff" stroke-width=".35" fill="none"/></g><path d="M0 9Q-5.5 0 0 -8.5" fill="none" stroke="${RED}" stroke-width=".8" stroke-dasharray="1.8 1.1" stroke-linecap="round"/><path d="M1.2 -11l-.1 3.4l-2.8 -1.5Z" fill="${RED}"/>`); },
     jaws: (q) => { const h = r.half(q.s); here(q.s, 0, [-1, 1].map((e) => `<rect x="${e > 0 ? h - 2.9 : -h - 1.6}" y="-1.7" width="4.5" height="3.4" rx=".6" fill="#9AA0A3" stroke="#fff" stroke-width=".3"/>${push(e * (h - 3.2), 0, -e, 0.3)}`).join('')); },
   };
-  const order = ['wind', 'isle', 'whirl', 'dark', 'reed', 'rock', 'pier', 'stake', 'wall', 'boom', 'herd', 'net', 'pump', 'rotor', 'boat', 'duck', 'swing', 'doors', 'drop', 'jaws', 'bridge', 'food', 'wheel']; for (const k of order) for (const q of c.things) if (q.k === k) DRAW[k](q);
+  const order = ['fire', 'wind', 'isle', 'whirl', 'dark', 'reed', 'rock', 'pier', 'stake', 'burr', 'saw', 'wall', 'boom', 'herd', 'net', 'pump', 'rotor', 'boat', 'duck', 'swing', 'doors', 'drop', 'jaws', 'bridge', 'food', 'wheel']; for (const k of order) for (const q of c.things) if (q.k === k) DRAW[k](q);
 
+  // whoever comes from behind: its first and its last metre, and the way between
+  if (c.hunt) { const { from: a, to: b, kind } = c.hunt; for (const e of [-1, 1]) { const l = []; for (let s = a; s <= b; s += 1) l.push(at(s, e * (r.half(s) - 1.1))); svg.push(`<polyline points="${pts(l)}" fill="none" stroke="${RED}" stroke-width="5" stroke-dasharray="4 11" stroke-linecap="round" opacity=".9"/>`); } for (let s = a + 6; s < b - 3; s += 11) here(s, 0, `<path d="M-2 1.5L0 -.7L2 1.5" fill="none" stroke="${RED}" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"/>`); const h = r.half(a) - 0.8; here(a - 4, 0, kind === 'flood' ? `<path d="M${-h} 1Q${-h * 0.5} -3 0 -.6T${h} -.6V3H${-h}Z" fill="#fff" stroke="${DEEP}" stroke-width=".4"/>` : `<rect x="${-h}" y="-1.1" width="${h * 2}" height="2.2" rx="1" fill="${RED}"/>${Array.from({ length: 9 }, (_, i) => `<path d="M${-h + 0.4 + (i * (h * 2 - 0.8)) / 8.6} -1l.35 -1.5l.35 1.5Z" fill="#22282C"/>`).join('')}<rect x="-2.6" y="1.1" width="5.2" height="5.4" rx=".6" fill="${kind === 'cutter' ? '#4f8a4b' : GOLD}" stroke="#fff" stroke-width=".3"/>`); }
   // where it begins, where it is kept, where it ends
   here(4, 0, `<circle r="3.6" fill="${INK}" opacity=".18" cx=".5" cy=".6"/><circle r="2.9" fill="none" stroke="#F08A1C" stroke-width="1.5"/><circle r="2.9" fill="none" stroke="#FFF0CF" stroke-width="1.5" stroke-dasharray="2.28 2.28"/><circle r="1.3" fill="#C9D2D6" stroke="#8b979c" stroke-width=".25"/><circle r=".95" fill="${RED}"/>${['#F2B233', '#E4442C', '#8C5BD6', '#2F9A94'].map((q, i) => `<circle cx="${Math.sin((i * Math.PI) / 2) * 3.4}" cy="${Math.cos((i * Math.PI) / 2) * 3.4}" r="1.05" fill="${q}" stroke="#fff" stroke-width=".3"/>`).join('')}`);
   const html = [], tag = (x, y, body, cls, more = '') => html.push(`<div class="${cls}" style="left:${f(x)}px;top:${f(y)}px;${more}">${body}</div>`);
-  for (const q of c.saves) { const [x, y] = at(q.s, 0); tag(x, y, `<b>⚑</b>محطة ${num(q.n)}`, 'save'); }
+  for (const q of c.saves) { const [x, y] = at(q.s, 0); tag(x, y, `<b>⚑</b>چك بوينت ${num(q.n)}`, 'save'); }
   { const [x, y] = at(4, 0); tag(x + (c.id === 1 ? 92 : -92), y + 6, 'البداية', 'end'); const [u, v] = at(total - 4, 0); tag(u, v, text.end, 'end finish'); }
-  text.places.forEach(([name, title, why, hard, spot], i) => {
-    const x = spot[0] * Q, y = spot[1] * Q, [mx, my] = at(middle(c, r, name), 0); svg.push(`<path d="M${f(mx)} ${f(my)}L${f(x)} ${f(y)}" stroke="${INK}" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round" opacity=".55"/>`);
+  text.places.forEach(([name, title, why, hard], i) => {
+    const [x, y] = spots[i], [mx, my] = at(middle(c, r, name), 0); svg.push(`<path d="M${f(mx)} ${f(my)}L${f(x)} ${f(y)}" stroke="${INK}" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round" opacity=".55"/>`);
     html.push(`<div class="place h${hard}" style="left:${f(x)}px;top:${f(y)}px"><h3><i>${num(i + 1)}</i>${title}</h3><p>${why}</p></div>`);
   });
-  const old = { 1: 212, 2: 246, 3: 262 }[c.id], head = `<header><div><small>الفصل ${['', 'الأول', 'الثاني', 'الثالث'][c.id]}</small><h1>${c.name}</h1><p>${text.sub}</p></div><ul><li><b>${num(Math.round(total / 10) * 10)}</b> متر <em>چان ${num(old)}</em></li><li><b>${num(text.places.length)}</b> عوائق</li><li><b>${num(c.saves.length)}</b> محطات حفظ</li></ul><div class="key"><span class="h1">خفيف</span><span class="h2">وسط</span><span class="h3">صعب</span></div></header>`;
+  const head = `<header><div><small>الفصل ${['', 'الأول', 'الثاني', 'الثالث'][c.id]}</small><h1>${c.name}</h1><p>${text.sub}</p></div><ul><li><b>${num(Math.round(total / 10) * 10)}</b> متر</li><li><b>${num(text.places.length)}</b> عوائق</li><li><b>${num(c.saves.length)}</b> چك بوينت</li></ul><div class="key"><span class="h1">خفيف</span><span class="h2">وسط</span><span class="h3">صعب</span><span class="kill">أحمر بشوك = طگة</span></div></header>`;
   return { H, html: `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><link rel="stylesheet" href="${url('fonts/fonts.css')}"><style>
   *{box-sizing:border-box;margin:0}body{width:${W}px;height:${H}px;position:relative;font-family:Tajawal,sans-serif;color:${INK};background:linear-gradient(${tone.land[0]},${tone.land[1]});overflow:hidden}
   svg.map{position:absolute;inset:0}header{position:absolute;inset:0 0 auto 0;height:${TOP}px;padding:34px 44px 0;background:linear-gradient(#1d4f4b,#275B57);color:#fff;border-radius:0 0 44px 44px;z-index:5}
   header small{display:block;font-size:27px;font-weight:700;color:#97EBE4;margin-bottom:8px}h1{font-size:66px;font-weight:800;line-height:1.05}header p{font-size:28px;font-weight:500;color:#d9f3ef;margin-top:6px}
   header ul{position:absolute;left:44px;top:36px;list-style:none;padding:0;text-align:left;font-size:27px;line-height:1.45}header ul b{font-size:38px;font-weight:800;color:${GOLD}}header em{font-style:normal;font-size:21px;color:#97EBE4}
-  .key{position:absolute;left:44px;bottom:22px;display:flex;gap:12px}.key span{font-size:23px;font-weight:700;padding:3px 18px 0;border-radius:30px;color:#fff}.key .h1{background:#2F9A94}.key .h2{background:#D9921B}.key .h3{background:${RED}}
+  .key{position:absolute;left:44px;bottom:22px;display:flex;gap:12px}.key span{font-size:23px;font-weight:700;padding:3px 18px 0;border-radius:30px;color:#fff}.key .h1{background:#2F9A94}.key .h2{background:#D9921B}.key .h3{background:${RED}}.key .kill{background:#22282C;border-bottom:5px solid ${RED};border-radius:8px}
   .place{position:absolute;width:308px;transform:translate(-50%,-50%);background:rgba(255,253,247,.94);border-radius:20px;padding:11px 16px 12px;box-shadow:0 5px 18px rgba(22,63,60,.17);border-right:9px solid #2F9A94}.place.h2{border-color:#D9921B}.place.h3{border-color:${RED}}
   h3{font-size:31px;font-weight:800;line-height:1.15;display:flex;align-items:center;gap:9px}h3 i{font-style:normal;min-width:40px;height:40px;border-radius:50%;background:${INK};color:#fff;font-size:26px;display:grid;place-items:center;padding-top:4px;flex:none}.place p{font-size:24.5px;font-weight:500;line-height:1.3;margin-top:4px}
   .save{position:absolute;transform:translate(-50%,-50%);background:${GOLD};color:${INK};font-weight:800;font-size:29px;padding:7px 20px 4px;border-radius:40px;border:4px solid #fff;box-shadow:0 5px 14px rgba(22,63,60,.25);white-space:nowrap}.save b{margin-left:8px}
