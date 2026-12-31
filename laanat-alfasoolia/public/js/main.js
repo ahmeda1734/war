@@ -88,7 +88,7 @@ function heard(e, st) {
     case 'smash': n('smash'); noise.buzz([30, 20, 40]); stop(0.07); say.go('smash', -1, 3); break;
     case 'halt': n('halt'); say.go('halt', -1, 3); break; case 'lift': n('lift'); say.go('lift', -1, 4, 0.9); break; case 'ram': n('ram'); noise.buzz([40, 30, 40]); stop(0.05); say.go('ram', -1, 4); break;
     case 'net': n('net'); noise.buzz(40); say.go('net', -1, 4); break;
-    case 'crash': n('crash', e.hit ? 1 : 0.5); if (e.hit) { noise.buzz([70, 30, 50]); stop(0.07); say.go('crash', -1, 4); } else say.go('near', -1, 1, 0.3); break;
+    case 'crash': n('crash', e.hit ? 1 : 0.6 / (1 + (e.r ?? 0) / 9)); if (e.hit) { noise.buzz([70, 30, 50]); stop(0.07); say.go('crash', -1, 4); } else if (e.r < 8) say.go('near', -1, 1, 0.5); break;
     case 'crush': n('crush'); noise.buzz([80, 30, 80]); stop(0.09); say.go('crush', -1, 4); break; case 'squash': n('wood', 1.3); noise.buzz(40); if (JOKE.has(e.w)) say.go(e.w, -1, 2); break;
     case 'spill': n('spill', e.n); ui.bump('amount'); if (e.n > 0.02) { noise.buzz(25); say.go('spill', e.s ?? -1, 2, 0.5); } if (st.amount < 0.3) say.go('low', -1, 3, 0.8); break;
     case 'bean': n('bean'); ui.bump('amount'); break; case 'food': n('food'); if (e.w === 'bagilla') n('go'); break;

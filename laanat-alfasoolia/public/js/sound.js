@@ -105,7 +105,7 @@ export function river(on) { if (!on || flowing || !ctx || !bank.get('water2')) r
 export function rush(speed) { if (!flowing) return river(true); flowing.g.gain.setTargetAtTime(0.34 + clamp(speed / 9) * 1.1, ctx.currentTime, 0.2); flowing.f.frequency.setTargetAtTime(900 + 2600 * clamp(speed / 7), ctx.currentTime, 0.2); }
 
 // ---- what stands along the river: the louder the nearer. Every bed is made once and then only turned up and down --------
-const beds = new Map(), LEVEL = { falls: 0.55, wind: 0.6, pump: 0.8, wheel: 0.7 };
+const beds = new Map(), LEVEL = { falls: 0.55, wind: 0.6, pump: 0.8, wheel: 0.5 };
 function bake(seconds, fill) { const R = ctx.sampleRate, b = ctx.createBuffer(1, Math.round(seconds * R), R), x = b.getChannelData(0); fill(x, R); let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); for (let i = 0; i < x.length; i++) x[i] *= 0.8 / (m || 1); return b; }
 /** a struck body: what goes in rings on at f for so long; the end of the ring runs on into its beginning */
 function rings(x, R, hits, f, last) { const r = Math.exp(-1 / (last * R)), c = 2 * r * Math.cos((2 * Math.PI * f) / R), n = x.length, push = new Float32Array(n); for (const [t, v] of hits) push[Math.floor((t % (n / R)) * R)] += v; let a = 0, b = 0; for (let k = 0; k < 2; k++) for (let i = 0; i < n; i++) { const y = c * a - r * r * b + push[i]; b = a; a = y; if (k) x[i] += y * (1 - r) * 40; } }
@@ -121,7 +121,7 @@ export function scene(near) {
 
 const SCALE = [0, 1.5, 3, 5, 7, 8, 10, 12, 13.5, 15, 17, 19]; let run = 0, runAt = 0; // bayati, the scale of the songs at home
 /** the policeman's whistle, with a pea in it */
-const whistle = (t, d) => { tone(t, 2250, d, { type: 'square', vol: 0.08, wob: 150, rate: 34, cut: 5200, a: 0.01 }); tone(t, 2330, d, { vol: 0.16, wob: 120, rate: 34, a: 0.01 }); noise(t, d, { f: 2600, q: 3, vol: 0.14, a: 0.01 }); };
+const whistle = (t, d) => { tone(t, 2250, d, { type: 'square', vol: 0.12, wob: 150, rate: 34, cut: 5200, a: 0.01 }); tone(t, 2330, d, { vol: 0.25, wob: 120, rate: 34, a: 0.01 }); noise(t, d, { f: 2600, q: 3, vol: 0.14, a: 0.01 }); };
 export const SOUND = {
   tap: () => tone(0, 520, 0.07, { to: 300, vol: 0.4 }), pop: () => tone(0, 300, 0.11, { to: 760, vol: 0.5 }), no: () => { tone(0, 233, 0.12, { type: 'square', vol: 0.16, cut: 1500 }); tone(0.12, 185, 0.18, { type: 'square', vol: 0.16, cut: 1500 }); },
   bean: () => { const now = ctx?.currentTime ?? 0; run = now - runAt < 1.3 ? Math.min(run + 1, SCALE.length - 1) : 0; runAt = now; const f = 392 * 2 ** (SCALE[run] / 12); bell(0, f, 0.2, 0.22); play('bubble2', { gain: 0.35, rate: 1 + run * 0.05 }); },

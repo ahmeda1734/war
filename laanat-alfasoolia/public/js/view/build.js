@@ -46,6 +46,15 @@ export function shanasheel(roll, { w = 5.6, h = 7, d = 5, glow = null } = {}) {
   for (let x = -bw / 2; x <= bw / 2; x += 0.31) out.push(at(skin(new THREE.ConeGeometry(0.15, 0.24, 4), 'plank', wood), bx + x, y0 - 0.17, z, Math.PI, Math.PI / 4));
   for (const s of [-1, 1]) { const x = bx + s * (bw / 2 + 0.55); if (Math.abs(x) < w / 2 - 0.35) out.push(patch(0.5, 1.2, 0.06, '#241910', x, 4.6, f + 0.01), slab(0.6, 0.08, 0.12, 'plank', wood, x, 5.24, f + 0.04)); } return out;
 }
+/** a bow of reeds over the water: a bundle, thick at its feet and thin where it bends, tied every step of the way, its loose ends sticking out */
+export function reedBow(points, r0, r1, { ties = 17, roll = Math.random } = {}) {
+  const line = new THREE.CatmullRomCurve3(points.map((p) => V(...p))), steps = 36, sides = 9, wide = (t) => r1 + (r0 - r1) * Math.abs(2 * t - 1) ** 1.4, belly = (t) => wide(t) * (0.93 + 0.09 * Math.abs(Math.sin(t * (ties + 1) * Math.PI))), g = new THREE.TubeGeometry(line, steps, 1, sides), p = g.attributes.position;
+  for (let i = 0; i <= steps; i++) { const c = line.getPointAt(i / steps), r = belly(i / steps); for (let k = 0; k <= sides; k++) { const n = i * (sides + 1) + k, q = r * (1 + 0.1 * Math.sin(k * 2.7 + i)); p.setXYZ(n, c.x + (p.getX(n) - c.x) * q, c.y + (p.getY(n) - c.y) * q, c.z + (p.getZ(n) - c.z) * q); } } g.computeVertexNormals();
+  const out = [skin(g, 'thatch', (q) => C('#c9a35c').lerp(C('#8f7038'), 0.5 + 0.5 * Math.sin(q.x * 7.3 + q.y * 5.1 + q.z * 9)), { own: [4, 22] })], arr = (v) => [v.x, v.y, v.z];
+  for (let j = 1; j <= ties; j++) { const t = j / (ties + 1), r = wide(t) * 1.02; out.push(pole(arr(line.getPointAt(t - 0.004)), arr(line.getPointAt(t + 0.004)), r, r, 'thatch', '#5b3f1e', 9)); }
+  for (let j = 0; j < 26; j++) { const t = 0.12 + 0.76 * roll(), c = line.getPointAt(t), d = line.getTangentAt(t), a = roll() * TAU, out1 = V(Math.sin(a) * -d.y, Math.sin(a) * d.x, Math.cos(a)).multiplyScalar(wide(t) * 0.95), l = (t < 0.5 ? 1 : -1) * (0.5 + roll() * 0.7), from = c.clone().add(out1), to = from.clone().addScaledVector(d, l).addScaledVector(out1, 0.5 + roll() * 0.6); out.push(pole(arr(from), arr(to), 0.022, 0.006, 'thatch', j % 3 ? '#d8b56c' : '#a98a4a', 3)); }
+  return out;
+}
 /** a hall of reeds: bows of tied bundles, mats over them, a lattice in front. Its door looks towards +z */
 export function mudhif({ len = 11, wide = 5.4, tall = 4.6, glow = null } = {}) {
   const out = [], bow = (t) => [Math.cos(t * Math.PI) * (wide / 2) * (1 - 0.12 * Math.sin(t * Math.PI)), Math.sin(t * Math.PI) ** 0.8 * tall], tied = (a, b) => (p) => C(a).lerp(C(b), Math.abs(Math.sin(p.y * 3.4)) > 0.93 || Math.abs(Math.sin(p.x * 3.1 + 0.8)) > 0.96 ? 0.85 : 0), n = Math.round(len / 1.7);

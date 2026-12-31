@@ -325,7 +325,7 @@ export class Run {
     }
     for (const o of this.drops) {
       const { q } = o; if (Math.abs(q.s - this.s) > 40) { o.n = null; continue; } const f = dropAt(q, this.time), was = o.n; o.n = f.p >= FALL_TIME ? f.n : f.n - 1; if (was === null || o.n === was) continue;
-      const p = body.translation(), dx = p.x - q.x, dy = p.y - q.y, r = Math.hypot(dx, dy) || 0.01, hit = r < RAFT.ring + 0.75 && this.z < 1; this.tell('crash', { i: q.id, hit }); if (!hit) { if (r < 5.5) body.applyImpulse({ x: (dx / r) * RAFT.mass * (5.5 - r) * 0.4, y: (dy / r) * RAFT.mass * (5.5 - r) * 0.4 }, true); continue; }
+      const p = body.translation(), dx = p.x - q.x, dy = p.y - q.y, r = Math.hypot(dx, dy) || 0.01, hit = r < RAFT.ring + 0.75 && this.z < 1; this.tell('crash', { i: q.id, hit, r: Math.round(r) }); if (!hit) { if (r < 5.5) body.applyImpulse({ x: (dx / r) * RAFT.mass * (5.5 - r) * 0.4, y: (dy / r) * RAFT.mass * (5.5 - r) * 0.4 }, true); continue; }
       body.applyImpulse({ x: (dx / r) * RAFT.mass * 3.2, y: (dy / r) * RAFT.mass * 3.2 }, true); body.applyTorqueImpulse((this.dice() < 0.5 ? -1 : 1) * 260, true); this.#spill(0.09, null, 'shock'); this.#prick(q.x, q.y, 'crash'); this.vz = Math.max(this.vz, 1.8); this.z = Math.max(this.z, 0.02); if (this.rested.fall <= 0 && this.dice() < 0.5) { const sit = this.p.filter((w) => w.mode === 'sit').sort((m, n) => { const a = this.seatAt(m), b = this.seatAt(n); return Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y); })[0]; if (sit) this.fall(sit, 'crash'); }
     }
     const p = body.translation(); for (const m of this.movers) for (const o of m.on) {

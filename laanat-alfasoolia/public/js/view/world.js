@@ -163,7 +163,7 @@ export class World {
       case 'ram': fx.leaves(e.x, -e.y, 20, 'wood'); fx.splash(e.x, -e.y, 0.9); this.shake(0.45); this.animals.forEach((o) => o.hit(0.7)); break;
       case 'lift': this.#others(null, 'joy', 0.8); break;
       case 'net': for (const d of [-1.4, 0, 1.4]) fx.splash(e.x + d, -e.y + d * 0.3, 0.8); raft.hop.kick(6); this.shake(0.4); this.animals.forEach((o) => o.hit(0.8)); break;
-      case 'crash': if (e.hit) { this.shake(0.85); raft.hop.kick(9); raft.bob.kick(-5); this.animals.forEach((o) => o.hit(1.3)); } else this.shake(0.3); break;
+      case 'crash': if (e.hit) { this.shake(0.85); raft.hop.kick(9); raft.bob.kick(-5); this.animals.forEach((o) => o.hit(1.3)); } else this.shake(0.45 / (1 + (e.r ?? 0) / 5)); break;
       case 'crush': this.shake(0.95); raft.hop.kick(-12); fx.dust(e.x, this.H + 0.8, -e.y, 9); fx.splash(e.x, -e.y, 1.4); this.animals.forEach((o) => o.hit(1.6)); break;
       case 'squash': this.shake(0.5); fx.splash(e.x, -e.y, 0.8); this.animals.forEach((o) => o.hit(0.9)); break;
       case 'spill': fx.spill(st.x, this.H + 0.95, -st.y, e.n, base); raft.sx.kick(rnd(-3, 3)); raft.sz.kick(rnd(-3, 3)); break;
