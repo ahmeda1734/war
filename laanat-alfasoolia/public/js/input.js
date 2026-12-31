@@ -16,7 +16,7 @@ export class Input {
     addEventListener('blur', () => this.drop()); document.addEventListener('visibilitychange', () => document.hidden && this.drop());
     this.#keys(first);
   }
-  #down(seat) { const a = this.go.place(seat); return { seat, x: 0, y: 0, px: Math.cos(a), py: Math.sin(a), want: null, moved: 0, live: false, from: performance.now(), last: 0 }; }
+  #down(seat) { const a = this.go.place(seat); return { seat, x: 0, y: 0, a0: a, px: Math.cos(a), py: Math.sin(a), want: null, moved: 0, live: false, from: performance.now(), last: 0 }; }
   /** the finger slid by so many points, right and up */
   #pull(h, dx, dy) {
     h.moved += Math.hypot(dx, dy); h.px += dx / REACH; h.py += dy / REACH; const l = Math.hypot(h.px, h.py); if (l > 1.3) { h.px *= 1.3 / l; h.py *= 1.3 / l; } // the middle comes along: turning back is felt at once

@@ -36,7 +36,7 @@
 
 <canvas id="view"></canvas>
 <div id="pad"></div>
-<div id="flash"></div>
+<div id="flash"></div><div id="warn"></div><div id="cut"></div>
 <div id="labels"></div>
 
 <div id="hud" class="hud">
@@ -49,11 +49,11 @@
 </div>
 <div id="route" class="hud"><svg class="tent"><use href="#i-tent"/></svg><div><i></i><b></b></div></div>
 <div id="acts" class="hud"></div>
-<div id="helps" class="hud"><button data-do="stop">بس!</button><button data-do="pull">اسحب!</button><button data-do="blow">انفخ!</button></div>
+<div id="helps" class="hud"><button data-do="stop">بس!</button><button data-do="pull">اسحب!</button></div>
 <div id="feast" class="hud"><b></b><i><u></u></i></div>
 <div id="say"></div>
 <div id="card"><small></small><b></b><span></span></div>
-<div id="hand"><i></i><svg><use href="#i-hand"/></svg></div>
+<div id="hand"><i></i><svg><use href="#i-hand"/></svg><b></b></div>
 
 <section id="boot"><img src="./img/logo.webp" alt="لعنة الفاصولية" width="900" height="470"><div class="load"><i></i></div><p id="bootSay">دا نطبخ الفاصولية...</p></section>
 
@@ -63,7 +63,7 @@
 </section>
 
 <section id="solo" class="sheet"><button class="round close" data-go="home"><svg><use href="#i-close"/></svg></button><h2>وين واصلين؟</h2><div class="chapters"></div>
-  <div class="choose" id="soloWho"><button data-v="all"><b>أتحكم بالكل</b><span>المس الحيوان اللي تريده يضرط</span></button><button data-v="one"><b>حيوان واحد</b><span>والبقية يلعبهم الموبايل</span></button></div></section>
+  <div class="choose" id="soloWho"><button data-v="all"><b>ويه ثلاث ربع</b><span>إلك ربع النجادة، والبقية يلعبهم الموبايل</span></button><button data-v="one"><b>وحدك بالنجادة</b><span>الحافة كلها إلك، تلف عليها شلون ما تريد</span></button></div></section>
 
 <section id="pick" class="sheet"><button class="round close" data-go="pick-done"><svg><use href="#i-close"/></svg></button><h2>منو إنت؟</h2><div class="cast"></div><div class="who"><b></b><p class="good"></p><p class="bad"></p></div><div class="dyes"></div><label class="name online">اسمك <input id="myName" maxlength="12" autocomplete="off" enterkeyhint="done" placeholder="شيصيحولك؟"></label><button class="btn gold" data-go="pick-done">هذا آني</button></section>
 

@@ -1,7 +1,8 @@
 // Rooms: the way in, who is there, and the line to the server when it breaks. The raft itself comes through line.js.
 import { CHAPTERS, chapterOf } from '../shared/chapters.js';
 import { River } from '../shared/river.js';
-import { SEATS } from '../shared/sim.js';
+import { seatsFor } from '../shared/sim.js';
+import { SOLO } from '../shared/tuning.js';
 import { Line } from './line.js';
 import { CAST, latin, num } from './say.js';
 import { face } from './ui.js';
@@ -30,7 +31,7 @@ export function start(game) {
   /** a new raft: the pool, a chapter from its start, or where the friends are right now */
   function go(g) {
     if (!seat) { early.go = g; return; } // the raft can be here before the answer that says who we are
-    const i = g.seats.findIndex((s) => s.id === seat?.id), pool = g.chapter === 0, chapter = chapterOf(g.chapter), seats = g.seats.map((s, k) => ({ ...s, label: k === i ? '' : s.name || (s.id ? CAST[s.animal].nick : 'الموبايل') })); S.link?.stop?.(); S.link = new Line({ send: (row) => sock?.connected && sock.emit('in', row), n: g.n, seats: g.seats, seat: i, angle: ((SEATS[g.seats.length]?.[i] ?? 0) * Math.PI) / 180, river: new River(chapter), rocks: chapter.rocks ?? [] }); S.mode = pool ? 'room' : 'online'; S.tags = true; S.tagsFor = pool ? 1e9 : 6; S.waiting = true; game.stage(chapter, seats, i >= 0 ? [i] : []); if (pool) game.world.poolShift = -6 - Math.max(0, Math.min(1, (800 - innerHeight) / 180)) * 1.8; // the raft floats between the code and the friends, on small phones too
+    const i = g.seats.findIndex((s) => s.id === seat?.id), pool = g.chapter === 0, chapter = chapterOf(g.chapter), seats = g.seats.map((s, k) => ({ ...s, label: k === i ? '' : s.name || (s.id ? CAST[s.animal].nick : 'الموبايل') })); S.link?.stop?.(); S.link = new Line({ send: (row) => sock?.connected && sock.emit('in', row), n: g.n, seats: g.seats, seat: i, place: i >= 0 ? seatsFor(g.seats.length)[i] : null, strong: i >= 0 && g.lead === i ? SOLO.strong : 1, river: new River(chapter), solid: chapter.solid ?? [], open: (s, side) => (chapter.gaps ?? []).some((q) => q.side === side && s > q.from && s < q.to) }); S.mode = pool ? 'room' : 'online'; S.tags = true; S.tagsFor = pool ? 1e9 : 6; game.stage(chapter, seats, i >= 0 ? [i] : [], g.taken ?? []); if (pool) game.world.poolShift = -6 - Math.max(0, Math.min(1, (800 - innerHeight) / 180)) * 1.8; // the raft floats between the code and the friends, on small phones too
     const out = $('#pause [data-go=quit]'); out.lastChild.textContent = room?.host === seat?.id ? 'رجّعنا للغرفة' : 'اطلع'; $('#pause [data-go=retry]').style.display = room?.host === seat?.id ? '' : 'none';
     if (pool) ui.screen('room'); else if (g.fresh) game.begin(); else { ui.screen('play'); teach.start(); if (!g.again) noise.sound('go'); if (i < 0) ui.toast('تتفرج هالجولة، بالجاية تركب وياهم', 3500); } show(room);
   }

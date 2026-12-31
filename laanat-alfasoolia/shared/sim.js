@@ -338,7 +338,7 @@ export class Run {
   }
   /** a fish jumps, and no dog can bear that */
   #fish() {
-    if (this.rested.fish > 0) return; this.rested.fish = 11 + this.dice() * 9; const c = this.body.translation(), a = this.dice() * 6.28, x = c.x + Math.cos(a) * 3.6 + Math.cos(this.dir), y = c.y + Math.sin(a) * 3.6 + Math.sin(this.dir), at = this.river.find(x, y, this.s, { s: 0, d: 0 }); if (Math.abs(at.d) > this.river.half(at.s) - 0.7 || this.z > 0.5) return;
+    if (this.rested.fish > 0) return; this.rested.fish = 24 + this.dice() * 22; const c = this.body.translation(), a = this.dice() * 6.28, x = c.x + Math.cos(a) * 3.6 + Math.cos(this.dir), y = c.y + Math.sin(a) * 3.6 + Math.sin(this.dir), at = this.river.find(x, y, this.s, { s: 0, d: 0 }); if (Math.abs(at.d) > this.river.half(at.s) - 0.7 || this.z > 0.5) return;
     this.tell('fish', { x: +x.toFixed(1), y: +y.toFixed(1) }); for (const p of this.p) if (p.animal === 'dog' && p.mode === 'sit') { this.release(p.i); p.away = 1.6; p.on = 0; this.tell('hop', { s: p.i, x: +x.toFixed(1), y: +y.toFixed(1) }); }
   }
   #duck(dt) {

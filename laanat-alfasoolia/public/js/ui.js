@@ -1,6 +1,6 @@
 // Everything on the glass: gauges, buttons, sayings, sheets, the board of shame. It is told what to show and tells back what was pressed.
 import { CAST, CHAPTER_TEXT, COLOURS, LOST, num, shame, verdict } from './say.js';
-import { ABILITY } from '../shared/tuning.js';
+import { ABILITY, JUMP } from '../shared/tuning.js';
 import { CHAPTERS } from '../shared/chapters.js';
 const HERE = new URL('..', import.meta.url).href;
 const $ = (s, from = document) => from.querySelector(s), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -36,25 +36,31 @@ export class UI {
     const box = $('#acts'); box.replaceChildren(); document.body.classList.toggle('one', mine.length === 1); this.acts = mine.map((i) => { const b = make('button', 'act'), f = make('i', 'face'); face(f, seats[i].animal, seats[i].tint); b.append(f, make('span', '', CAST[seats[i].animal].act)); this.holds(b, () => this.tell('act', { i })); box.append(b); return { i, b, w: -1, rule: ABILITY[seats[i].animal] }; });
     const l = $('#labels'); l.replaceChildren(); this.labels = seats.map((s, i) => { const e = make('span', '', s.label ?? ''); e.style.opacity = s.label ? 1 : 0; l.append(e); void i; return e; });
   }
-  route(chapter) { const d = $('#route div'); d.querySelectorAll('u').forEach((u) => u.remove()); for (const b of chapter.bridges ?? []) { const u = document.createElement('u'); u.style.bottom = `${(b.y / chapter.length) * 100}%`; d.append(u); } this.long = chapter.length; }
+  /** the way up the edge: stations are little flags, the leap is a gap; `n`: so many stations are behind us */
+  route(chapter, n = 0) { const d = $('#route div'), at = (s, cls) => { const u = make('u', cls); u.style.bottom = `${(s / chapter.length) * 100}%`; d.append(u); return u; }; d.querySelectorAll('u').forEach((u) => u.remove()); this.stops = (chapter.saves ?? []).map((q) => at(q.s, 'save')); for (const b of (chapter.things ?? []).filter((q) => q.k === 'bridge')) at(b.s, 'jump'); this.long = chapter.length; this.was.way = -1; this.station(n); }
+  station(n) { this.stops?.forEach((u, i) => u.classList.toggle('on', i < n)); }
   #bar(k, v, low) { const g = this.g[k], w = this.was; if (Math.abs((w[k] ?? -1) - v) > 0.004) { w[k] = v; g.bar.style.transform = `scaleX(${v.toFixed(3)})`; } if (w[k + 'low'] !== low) { w[k + 'low'] = low; g.el.classList.toggle('low', low); } }
   bump(k) { const e = this.g[k].el; e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
-  hud(st, { help = {}, pump = 0 } = {}) {
+  hud(st, help = {}) {
     this.#bar('amount', clamp(st.amount), st.amount < 0.3); this.#bar('heat', clamp(st.heat), st.heat < 0.3); this.#bar('air', clamp(st.air), st.air < 0.5); const w = this.was, air = st.air < 0.985 || st.holes.length > 0; if (w.airOn !== air) this.g.air.el.classList.toggle('show', (w.airOn = air));
-    const k = clamp(st.y / this.long); if (Math.abs((w.way ?? -1) - k) > 0.002) { w.way = k; this.line.style.transform = `scaleY(${k.toFixed(3)})`; this.dot.style.bottom = `${(k * 100).toFixed(1)}%`; }
+    const k = clamp(st.s / this.long); if (Math.abs((w.way ?? -1) - k) > 0.002) { w.way = k; this.line.style.transform = `scaleY(${k.toFixed(3)})`; this.dot.style.bottom = `${(k * 100).toFixed(1)}%`; }
     for (const a of this.acts) { const p = st.p[a.i]; if (!p) continue; const wait = p.on > 0 ? 0 : clamp(p.w / a.rule.wait), no = p.m === 1 || p.d; if (Math.abs(wait - a.w) > 0.012 || (wait === 0) !== (a.w === 0)) { a.w = wait; a.b.style.setProperty('--w', wait.toFixed(3)); } if (a.on !== p.on > 0) a.b.classList.toggle('on', (a.on = p.on > 0)); if (a.no !== no) a.b.classList.toggle('no', (a.no = no)); }
-    for (const [n, b] of Object.entries(this.helps)) { const on = !!help[n]; if (w['h' + n] !== on) { w['h' + n] = on; b.classList.toggle('show', on); } } if (Math.abs((w.pump ?? -1) - pump) > 0.02) this.helps.blow.style.setProperty('--c', (w.pump = pump).toFixed(2));
+    for (const [n, b] of Object.entries(this.helps)) { const on = !!help[n]; if (w['h' + n] !== on) { w['h' + n] = on; b.classList.toggle('show', on); } }
     const f = st.feast; if (!!f !== !!w.feast) { this.feast.classList.toggle('show', !!f); if (f) this.hush(); } // the call to jump together stands alone
-    w.feast = !!f; if (f) { const n = st.p.length, say = this.acts.length > 1 ? 'كلهم سوه: اكبس وعوف!' : `كلكم سوه! ${num(f.got)}/${num(n)}`; if (w.feastSay !== say) this.feast.firstChild.textContent = w.feastSay = say; this.feast.lastChild.firstChild.style.transform = `scaleX(${clamp(f.left / 9).toFixed(3)})`; }
+    w.feast = !!f; if (f) { const n = st.p.length, say = !f.near ? 'جهّزوا الطفرة... يم الجسر' : n < 2 ? 'هسه! دوس وطير!' : `هسه! كلكم دوسوا سوه ${num(f.got)}/${num(n)}`; if (w.near !== f.near) this.feast.classList.toggle('now', (w.near = f.near)); if (w.feastSay !== say) this.feast.firstChild.textContent = w.feastSay = say; this.feast.lastChild.firstChild.style.transform = `scaleX(${clamp(f.left / JUMP.time).toFixed(3)})`; }
   }
   tags(place, dim) { this.labels?.forEach((e, i) => { if (!e.textContent) return; const p = place(i); e.style.transform = `translate(${p.x.toFixed(1)}px,${(p.y - 58).toFixed(1)}px) translate(-50%,-100%)`; const o = dim ? 0 : 1; if (e.o !== o) e.style.opacity = e.o = o; }); }
   nudge(i, on) { this.acts?.find((a) => a.i === i)?.b.classList.toggle('ready', on); }
-  /** the teaching hand: what 'hold' | 'pull' | 'tap' | null, and where */
-  point(what, x = 0, y = 0) { const h = this.hand; if (this.was.hand !== what) { this.was.hand = what; h.classList.toggle('show', !!what); if (what) h.dataset.do = what; } if (what) h.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) scale(var(--hand,1))`; }
+  /** the teaching hand: what 'hold' | 'slide' | 'tap' | null, and where */
+  point(what, x = 0, y = 0) { const h = this.hand; if (this.was.hand !== what) { this.was.hand = what; h.classList.toggle('show', !!what); if (what) { h.dataset.do = what; h.lastElementChild.textContent = { hold: 'دوس وخلّي إصبعك', slide: 'اسحب يمنة ويسرة', tap: 'قدرتك' }[what]; } } if (what) h.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) scale(var(--hand,1))`; }
   say(text, animal, tint) { const s = $('#say'), p = make('p', '', text); s.replaceChildren(...(animal ? [face(make('i', 'face'), animal, tint)] : []), p); s.classList.remove('show'); void s.offsetWidth; s.classList.add('show'); }
   card(small, big, text) { const c = $('#card'); c.children[0].textContent = small; c.children[1].textContent = big; c.children[2].textContent = text; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); }
   hush() { $('#say').classList.remove('show'); $('#card').classList.remove('show'); }
   flash() { const f = $('#flash'); f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); }
+  /** the own bottom is about to go off: the edge of the glass glows */
+  warn(k) { if (Math.abs((this.was.warn ?? 0) - k) < 0.03 && (k > 0 || !this.was.warn)) return; this.was.warn = k; $('#warn').style.opacity = (k * 0.85).toFixed(2); }
+  /** from the place of the wreck to the station: a blink */
+  cut() { const c = $('#cut'); c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); }
   confetti(n = 46) { for (let i = 0; i < n; i++) { const b = make('i', 'bit'); b.style.cssText = `left:${Math.random() * 100}%;background:${['#ffc62e', '#f4452f', '#5fd0c4', '#fffdf6', '#8f7bea'][i % 5]};--d:${1.7 + Math.random() * 1.6}s;--x:${(Math.random() - 0.5) * 160}px;--r:${Math.random() * 1400 - 700}deg;animation-delay:${Math.random() * 0.7}s`; b.addEventListener('animationend', () => b.remove()); document.body.append(b); } }
 
   // ---- sheets -------------------------------------------------------------------------------------------------------
@@ -67,10 +73,10 @@ export class UI {
   }
   who(n, shut) { const c = CAST[n]; $('.who b').textContent = `${c.name} «${c.nick}»`; $('.who .good').textContent = shut ? `ينفتح بعد ما تكملون الفصل ${num(c.after)}` : c.good; $('.who .bad').textContent = shut ? '' : c.bad; }
   faces(me) { for (const f of document.querySelectorAll('.face-btn .face')) face(f, me.animal, me.tint); }
-  lost(why, skip) { const t = LOST[why] ?? LOST.empty; $('#lost h1').textContent = t.t; $('#lost p').textContent = t.s; $('.skip').classList.toggle('show', skip); }
+  lost(why, skip, station = 0) { $('#lost [data-go=retry]').lastChild.textContent = station ? 'كمّل من المحطة' : 'مرة ثانية'; const t = LOST[why] ?? LOST.empty; $('#lost h1').textContent = t.t; $('#lost p').textContent = t.s; $('.skip').classList.toggle('show', skip); }
   end(result, seats, { unlock = null, last = false, chapter }) {
     const v = verdict(result.amount, result.heat), box = $('#end'), nicks = [...new Set(result.crew.map((p) => CAST[p.animal].nick))].slice(0, 4); $('.sheikh', box).innerHTML = sheikh(v.good); $('h2', box).textContent = v.t; $('.sub', box).textContent = v.good === 2 ? `«ها خوتي ها... جابوها حارّة ${nicks.join(' و')}!»` : v.s;
-    const got = [result.amount >= 0.7, result.heat >= 0.4, result.beans / result.all >= 0.65]; [...box.querySelectorAll('.stars i')].forEach((s, i) => { s.classList.remove('on'); clearTimeout(s.wait); if (got[i]) s.wait = setTimeout(() => { s.classList.add('on'); this.tell('star', i); }, 500 + 330 * i); });
+    const got = [result.amount >= 0.75, result.heat >= 0.55, result.beans / result.all >= 0.85]; [...box.querySelectorAll('.stars i')].forEach((s, i) => { s.classList.remove('on'); clearTimeout(s.wait); if (got[i]) s.wait = setTimeout(() => { s.classList.add('on'); this.tell('star', i); }, 500 + 330 * i); });
     $('.shame', box).replaceChildren(...shame(result.crew).map((r, k) => { const li = make('li'), t = make('div'), p = result.crew[r.i]; t.append(make('b', '', p.name ? `${r.t}: ${p.name}` : r.t), make('span', '', r.s)); li.append(face(make('i', 'face'), p.animal, p.tint), t); li.style.animationDelay = `${1.4 + k * 0.16}s`; return li; }));
     const u = $('.unlock', box); u.classList.toggle('show', !!unlock); if (unlock) { const t = make('div'); t.append(make('b', '', `${unlock === 'cat' ? 'انفتحت' : 'انفتح'} ${CAST[unlock].name} «${CAST[unlock].nick}»!`), make('span', '', CAST[unlock].good)); u.replaceChildren(face(make('i', 'face'), unlock, 0), t); } $('[data-go=next]', box).textContent = last ? 'يتبع...' : 'الفصل الجاي'; void seats; void chapter;
   }

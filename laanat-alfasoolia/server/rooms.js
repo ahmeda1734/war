@@ -20,7 +20,7 @@ class Room {
   get here() { return this.people.filter((p) => p.sid); }
   state() { return { code: this.code, host: this.host, phase: this.phase, chapter: this.chapter, extra: this.extra, people: this.people.map((p) => ({ id: p.id, name: p.name, animal: p.animal, tint: p.tint, on: !!p.sid })) }; }
   tell() { this.house.cast(this.code, 'room', this.state()); }
-  go(fresh) { return { n: this.n, chapter: this.phase === 'lobby' ? 0 : this.chapter, fresh, seats: this.seats, lead: this.run?.leader ?? -1 }; }
+  go(fresh) { return { n: this.n, chapter: this.phase === 'lobby' ? 0 : this.chapter, fresh, seats: this.seats, lead: this.run?.leader ?? -1, taken: [...(this.run?.taken ?? [])].filter((i) => i < 1000) }; }
   /** one person among friends made of code: the friends help and do not drive, as when somebody plays alone */
   lead() { const r = this.run; if (!r) return; const on = this.seats.map((s, i) => i).filter((i) => !this.bots.has(i)), one = !this.pool && on.length === 1 && this.seats.length > 1 ? on[0] : -1; if (one === r.leader) return; r.leader = one; r.p.forEach((p, i) => { p.strong = i === one ? SOLO.strong : 1; }); }
 
