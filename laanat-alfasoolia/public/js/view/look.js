@@ -66,7 +66,7 @@ export class Sky {
     this.u = { ...AIR, uLine: { value: null }, uLift: { value: 0 } }; this.lines = new Map();
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(50, 40, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: this.u, vertexShader: 'varying vec3 vWorld;varying vec3 vDir;void main(){vDir=position;vWorld=cameraPosition+position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
       fragmentShader: `${HEAD_F}uniform sampler2D uLine;uniform float uLift;varying vec3 vDir;void main(){vec3 d=normalize(vDir);float el=asin(d.y),az=atan(-d.z,d.x);vec3 air=airAt(d),c=skyAt(vec3(d.x,max(d.y,.02),d.z)/length(vec3(d.x,max(d.y,.02),d.z)));float s=max(0.,dot(d,uSun));c+=uHazeB*(pow(s,700.)*2.4+pow(s,40.)*.22);c=mix(c,air,1.-smoothstep(-.01,.17,el));c=mix(air,c,smoothstep(-.012,.02,el));
-        vec2 at=vec2(az/6.28318+.5,(el+uLift)/.245);if(at.y>.01&&at.y<1.){vec4 l=texture2D(uLine,at);vec3 ground=uHazeA*uHazeA*vec3(.60,.72,.70);float up=smoothstep(-.058,.012,el);c=mix(c,mix(air,ground,.45),l.r*up*.8);c=mix(c,mix(air,ground,.8),l.g*up*.85);}
+        vec2 at=vec2(az/6.28318+.5,(el+uLift)/.245);if(at.y>.01&&at.y<1.){vec4 l=texture2D(uLine,at);vec3 ground=uHazeA*uHazeA*vec3(.60,.72,.70);float up=smoothstep(-.036,.022,el);c=mix(c,mix(air,ground,.45),l.r*up*.8);c=mix(c,mix(air,ground,.8),l.g*up*.85);}
         gl_FragColor=vec4(film(c),1.);${END}}` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.mesh.name = 'sky';
   }
