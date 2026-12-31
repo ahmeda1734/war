@@ -56,4 +56,4 @@ function lay(c) {
 export const CHAPTERS = STORY.map(lay);
 export const chapterOf = (id) => (id === 0 ? HOME : CHAPTERS.find((c) => c.id === id) ?? CHAPTERS[0]);
 /** the pool at home: a toy while friends arrive, and the first thing a new player touches */
-export const HOME = { id: 0, name: 'البيت', pool: [-4.2, 6.4], length: 1e6, look: 'morning', river: [[-16, 0, 5.4, 0], [34, 0, 5.4, 0]], rocks: [], reeds: [], food: [], logs: [], bridges: [], beans: [], trails: [], whirls: [{ x: 0, y: 1, r: 9, s: 0.55 }], ducks: [{ y: 4.6, x: -3.2, dx: -3.2, n: 1 }, { y: 5, x: 3, dx: 3, n: 1 }] };
+export const HOME = { id: 0, name: 'البيت', pool: [-4.2, 6.4], length: 1e6, look: 'morning', river: [[-28, 0, 5.4, 0], [34, 0, 5.4, 0]], rocks: [], reeds: [], food: [], logs: [], bridges: [], beans: [], trails: [], whirls: [{ x: 0, y: 1, r: 9, s: 0.55 }], ducks: [{ y: 4.6, x: -3.2, dx: -3.2, n: 1 }, { y: 5, x: 3, dx: 3, n: 1 }] };

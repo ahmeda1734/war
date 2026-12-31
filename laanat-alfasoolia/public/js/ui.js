@@ -50,7 +50,7 @@ export class UI {
   tags(place, dim) { this.labels?.forEach((e, i) => { if (!e.textContent) return; const p = place(i); e.style.transform = `translate(${p.x.toFixed(1)}px,${(p.y - 58).toFixed(1)}px) translate(-50%,-100%)`; const o = dim ? 0 : 1; if (e.o !== o) e.style.opacity = e.o = o; }); }
   nudge(i, on) { this.acts?.find((a) => a.i === i)?.b.classList.toggle('ready', on); }
   /** the teaching hand: what 'hold' | 'pull' | 'tap' | null, and where */
-  point(what, x = 0, y = 0) { const h = this.hand; if (this.was.hand !== what) { this.was.hand = what; h.classList.toggle('show', !!what); if (what) h.dataset.do = what; } if (what) h.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`; }
+  point(what, x = 0, y = 0) { const h = this.hand; if (this.was.hand !== what) { this.was.hand = what; h.classList.toggle('show', !!what); if (what) h.dataset.do = what; } if (what) h.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) scale(var(--hand,1))`; }
   say(text, animal, tint) { const s = $('#say'), p = make('p', '', text); s.replaceChildren(...(animal ? [face(make('i', 'face'), animal, tint)] : []), p); s.classList.remove('show'); void s.offsetWidth; s.classList.add('show'); }
   card(small, big, text) { const c = $('#card'); c.children[0].textContent = small; c.children[1].textContent = big; c.children[2].textContent = text; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); }
   hush() { $('#say').classList.remove('show'); $('#card').classList.remove('show'); }
