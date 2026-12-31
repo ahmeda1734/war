@@ -1,4 +1,10 @@
-# لعنة الفاصولية (`laanat-alfasoolia/`)
+# لعنة الفاصولية
+
+The owner writes in Iraqi Arabic: reply in Arabic, short and without technical words.
+The library of skills («المكتبة») has its own repository, https://github.com/ahmeda1734/skills (public): clone it beside this one
+(`git clone --depth 1 https://github.com/ahmeda1734/skills ../skills`), read its `CLAUDE.md` and `.claude/skills/router/SKILL.md`, open only what
+the present step needs. New skills go there, never here. The game grew up in `ahmeda1734/war` (branch `claude/laanat-alfasoolia`) and
+lives here since 2027-01-01; the other games in `war` are none of its business.
 
 A co-op browser game for 1 to 4 phones held upright: as many animals as people sit on one inflated ring, bottoms outward, and
 steer it down an Iraqi river by farting, to bring a pot of beans to the wedding of the sheikh's son hot and full. All
