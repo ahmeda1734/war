@@ -9,8 +9,8 @@ if (!want.length || want.includes('logo')) { const p = await open('logo', 760, 4
 const png = async (what, w, h, scale, to, ...how) => { const p = await open(what, w, h, scale), tmp = `/tmp/fasoolia-${process.pid}.png`; await p.screenshot({ path: tmp }); execFileSync('convert', [tmp, ...how, root + to]); await p.close(); };
 // these are moments of the real game: tools/film.mjs plays up to them
 const moment = (to, size, dpr, line, ...how) => { const tmp = `/tmp/fasoolia-${process.pid}.png`; execFileSync('node', [root + 'tools/film.mjs', tmp, '--bare', '--size', size, '--dpr', String(dpr), ...line.split(' ')], { stdio: ['ignore', 'ignore', 'inherit'] }); execFileSync('convert', [tmp, ...how, root + to]); };
-const CHAPTERS = { 1: '--chapter 1 --at 186 --eye 10,-1,5.4,9,1,3.2,56', 2: '--chapter 2 --at 12 --eye 10,1.5,5,9,0,1.4,56', 3: '--chapter 3 --event leap --after 0.5 --eye 10,0,3.4,4,0,2.8,50' };
+const CHAPTERS = { 1: '--chapter 1 --at 199 --eye 10,-1,5.4,9,1,3.2,56', 2: '--chapter 2 --at 12 --eye 10,1.5,5,9,0,1.4,56', 3: '--chapter 3 --event leap --after 0.5 --eye 10,0,3.4,4,0,2.8,50' };
 for (const n of [1, 2, 3]) if (!want.length || want.includes(`ch${n}`)) moment(`public/img/ch${n}.webp`, '400x300', 2, CHAPTERS[n], '-resize', '340x', '-quality', '82');
 if (!want.length || want.includes('icon')) for (const [n, size] of [['512', 512], ['192', 192], ['180', 180]]) await png('icon&size=560', 512, 512, 1, `public/img/icon-${n}.png`, '-resize', `${size}x`, '-strip');
-if (!want.length || want.includes('share')) { const [x, y, w] = [660, 34, 500], pic = `position:fixed;left:${x}px;top:${y}px;width:${w}px`.replaceAll(' ', ''); moment('public/img/share.jpg', '1200x630', 1, `--chapter 1 --at 186 --eye 10.5,-2,4.8,9,3.4,2.9,50 --logo ${pic}`, '-quality', '86', '-strip'); }
+if (!want.length || want.includes('share')) { const [x, y, w] = [660, 34, 500], pic = `position:fixed;left:${x}px;top:${y}px;width:${w}px`.replaceAll(' ', ''); moment('public/img/share.jpg', '1200x630', 1, `--chapter 1 --at 199 --eye 10.5,-2,4.8,9,3.4,2.9,50 --logo ${pic}`, '-quality', '86', '-strip'); }
 await browser.close(); site.close();

@@ -1,6 +1,6 @@
 # لعنة الفاصولية (`laanat-alfasoolia/`)
 
-A co-op browser game for 2 to 4 phones held upright (also alone): animals sit on one inflated ring, bottoms outward, and
+A co-op browser game for 1 to 4 phones held upright: as many animals as people sit on one inflated ring, bottoms outward, and
 steer it down an Iraqi river by farting, to bring a pot of beans to the wedding of the sheikh's son hot and full. All
 words on screen are Iraqi Arabic, right to left. It exists to make grown-up friends laugh; when a choice is open, take
 the funnier one, and never explain in text what a picture or a push can show.
@@ -16,7 +16,7 @@ npm start                       # page and rooms on $PORT, 3000 by default
 npm test                        # rules, the line, rooms, and bots playing the whole story, about ten seconds
 npm run build                   # squeezes every file once into .squeezed/ (what Render runs)
 node tools/people.mjs [chapter] [players] [tries] [clumsy]   # how often clumsy made-up people finish: the measure of
-                                # difficulty; players 5 = one person with three friends played by the phone
+                                # difficulty; players 5 = one person with three friends played by the phone; a good player is 0.25, an average one 0.5
 node tools/bots.mjs [chapter]   # good players: can it be done, how long does it take, where does it hurt
 node tools/plan.mjs OUT [chapter…]   # the plan of every chapter as a picture, drawn from the game's own numbers
 node tools/film.mjs …           # pictures and clips with sound of any moment, without a phone; usage at its top
@@ -36,7 +36,7 @@ node tools/vendor.mjs           # public/vendor: again after a new version, or w
 | `shared/tuning.js` | every number that decides how it feels |
 | `shared/sim.js` | the rules: one `Run` is one try at one chapter, on Rapier 2D. No drawing, no noise: it tells `events` and shows `view()` |
 | `shared/chapters.js`, `river.js` | the story: a chapter is a list of pieces of river (`len`, `turn`, `half` its width, `run` its speed, `drop`, `fall`) with the things that stand in them; the best way through is found by itself and the beans are laid along it |
-| `shared/movers.js` | what moves by the clock (wheels, herds, nets, boats, falling scrap, the crusher): rules and picture ask the same place |
+| `shared/movers.js` | what moves by the clock (wheels, saws, herds, nets, boats, falling scrap, the crusher): rules and picture ask the same place |
 | `shared/bots.js` | made-up friends: hold a seat when nobody does, and test every chapter |
 | `shared/wire.js` | a view as short rows of whole numbers, and the way between two views |
 | `server/rooms.js`, `index.js`, `site.js` | rooms and seats, sockets and limits, files from memory under `/a/<version>/` |
@@ -44,7 +44,7 @@ node tools/vendor.mjs           # public/vendor: again after a new version, or w
 | `public/js/local.js`, `net.js`, `line.js` | the same calls for a run on this phone and one on the server; `line.js` guesses ahead and smooths what arrives |
 | `public/js/say.js` | every sentence, and when it may be said |
 | `public/js/sound.js` | recorded and made noises, one desk with a limiter |
-| `public/js/view/` | `world` (camera, chapter, loop), `look` (air, light, sky), `matter`, `shapes` (materials, building blocks), `ground` (banks and country), `water`, `plants`, `build` (houses, bridges, halls), `land` (puts it all along the river), `moving` (what `movers.js` moves), `goods`, `signs`, `people`, `cast` (animals), `raft`, `effects` |
+| `public/js/view/` | `world` (camera, chapter, loop), `look` (air, light, sky), `matter`, `shapes` (materials, building blocks), `ground` (banks and country), `water`, `plants`, `build` (houses, bridges, halls, the checkpoint gate), `danger` (all that is sharp, burns or hunts), `land` (puts it all along the river), `moving` (what `movers.js` moves), `goods`, `signs`, `people`, `cast` (animals), `raft`, `effects` |
 
 The server runs the one true `Run` of a room; phones send only what the finger does. Alone, the same `Run` runs on the phone.
 
@@ -54,12 +54,22 @@ Hold = gas that does not stop, the raft goes at once; let go = it ends. Sliding 
 ring (a quarter with four people). Held too long the bottom swells, trembles, turns red and bangs. No arrow, no charging, no aiming:
 that was the first version and the owner did not like it («Angry Birds»).
 
+## Death, as the owner asked for it
+
+One touch of something sharp bursts the ring; 1.45 s later everybody is back at the last of four checkpoints, without a screen in between.
+The pot pays for it (`POT.wreck`, `few` by the number of people, `toll` by chapter) and is all the lives there are. Black iron spikes on red
+mean death, everywhere and only there: nothing else may look like that, and nothing that kills may look different.
+`DEADLY` in `movers.js` names the moving things that burst; `thorns` in a piece of river are spikes on its bank; `burr` and `stake` stand in the
+water; `fire` forbids gas near it; `hunt` is what comes from behind and eats whoever waits. Calm water and no spikes at a checkpoint.
+Animals = people. In a room somebody who comes late looks on and gets a place at the next return (`Room.fits`, `again(true)`: nothing given,
+nothing taken); friends played by the phone come only when somebody asks for them.
+
 ## Adding
 
 - **A chapter**: first its plan as a picture (`SAY` in `tools/plan.mjs`), shown to the owner. Then an entry in `STORY`
   (`shared/chapters.js`), its name and lines in `say.js`, what stands along it in `land.js`, its picture with `tools/pictures.mjs`.
   Then `tools/bots.mjs`, `tools/people.mjs` and `npm test`: every chapter must be finishable, and each harder than the one before.
-  `rough` says how much a knock spills in that chapter: the finest screw for the difficulty.
+  `rough` says how much a knock spills in that chapter, `toll` how much a burst costs: the finest screws for the difficulty.
 - **A thing that moves**: its clock in `movers.js`, its touch in `sim.js` (`#gates`), its shape in `moving.js`, and the bots must see it.
 - **An animal**: a sculpture in `tools/animals.mjs`, `CAST` in `say.js`, `ABILITY` in `tuning.js`, its two sides in `sim.js`, its
   voice in `sound.js`, and `ANIMALS` in `server/rooms.js`. Abilities are jokes with a use, never an advantage.

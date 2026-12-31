@@ -7,7 +7,7 @@
 //   node tools/film.mjs OUT.mp4 --home --for 4                      the first screen; --touch "0.4 195,540 2.5 60,0" lays a finger on it:
 //                                                                   from second 0.4 for 2.5 s, and draws it 60 to the right meanwhile
 //
-// --seed 5  another try   --nth 2  the second such event   --skill 0.7  how good the friends are   --crew dog,cat,horse,sheep
+// --seed 5  another try   --nth 2  the second such event   --skill 0.7  how good the friends are   --crew dog,cat,horse,sheep   --alone  one animal, the whole ring
 // --force hole,fall:2,food:0,act:1,heat:0.3,amount:0.4,air:0.5   done to them when the film begins (or --lead seconds before it)
 // --size 390x844  --dpr 2  --fps 30  --bare  without buttons and words   --list  only tells what happens and when   --fresh  with the hand that teaches
 // --play  the finger of --touch is the person of the first seat; the friends help   --logo "left:30px;top:20px;width:400px"  the name of the game on it
@@ -21,7 +21,7 @@ for (const k of ['seed', 'nth', 'skill', 'before', 'after', 'for', 'dpr', 'fps',
 const { chromium } = createRequire('/usr/lib/node_modules/')('playwright'), server = await startServer({ port: 0, host: '127.0.0.1' }), browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: o.dpr, hasTouch: true, isMobile: true, locale: 'ar-IQ', serviceWorkers: 'block' }), page = await ctx.newPage(); page.on('pageerror', (e) => console.log('error', e.stack?.slice(0, 500)));
 
-await page.addInitScript(({ seconds, me, fresh }) => {
+await page.addInitScript(({ seconds, me, fresh, alone }) => {
   let now = 1000, queue = [], id = 0, roll = 12345; const timers = new Map(), later = window.setTimeout.bind(window), clear = window.clearTimeout.bind(window), day = Date.now(); Math.random = () => ((roll = (roll * 16807) % 2147483647) - 1) / 2147483646;
   performance.now = () => now; Date.now = () => day + now; window.requestAnimationFrame = (f) => { queue.push([++id, f]); return id; }; window.cancelAnimationFrame = (i) => { queue = queue.filter((x) => x[0] !== i); }; window.free = true;
   window.setTimeout = (f, ms = 0, ...a) => { if (window.free) return later(f, ms, ...a); timers.set(++id + 1e6, { at: now + ms, f, a }); return id + 1e6; }; window.clearTimeout = (i) => { if (!timers.delete(i)) clear(i); };
@@ -33,8 +33,8 @@ await page.addInitScript(({ seconds, me, fresh }) => {
   window.go = (n, ms) => { window.free = false; for (let k = 0; k < n; k++) { now += ms; for (const e of [...ends]) if (e[0] <= desk.currentTime) { ends.delete(e); const f = e[1].onended; e[1].onended = null; f?.call(e[1]); } for (const [i, t] of [...timers]) if (t.at <= now) { timers.delete(i); t.f(...t.a); } const list = queue; queue = []; for (const [, f] of list) f(now); dress(); } };
   /** as far as second t of the run itself: its clock stands still for a moment at every hard knock, the page's does not */
   window.reach = (t, ms) => { const run = window.S.link.run; for (let k = 0; k < 60 * 300 && run.time < t; k++) window.go(1, ms); };
-  localStorage.setItem('fasoolia.save', JSON.stringify({ done: { 1: { stars: 3 }, 2: { stars: 2 }, 3: { stars: 2 } }, open: {}, seen: fresh ? {} : { go: 1, slide: 1, act: 1 } })); localStorage.setItem('fasoolia.me', JSON.stringify({ animal: me, tint: 0, name: '' }));
-}, { seconds: film ? o.for : 1, me: (o.crew ?? 'donkey').split(',')[0], fresh: !!o.fresh });
+  localStorage.setItem('fasoolia.save', JSON.stringify({ done: { 1: { stars: 3 }, 2: { stars: 2 }, 3: { stars: 2 } }, open: {}, seen: fresh ? {} : { go: 1, slide: 1, act: 1 } })); localStorage.setItem('fasoolia.me', JSON.stringify({ animal: me, tint: 0, name: '' })); localStorage.setItem('fasoolia.solo', JSON.stringify(alone ? 'one' : 'all'));
+}, { seconds: film ? o.for : 1, me: (o.crew ?? 'donkey').split(',')[0], fresh: !!o.fresh, alone: !!o.alone });
 await page.goto(`http://127.0.0.1:${server.port}/?test`); { const end = Date.now() + 60000; while (!(await page.evaluate(() => window.ready).catch(() => 0))) { if (Date.now() > end) throw new Error('the page did not get ready'); await page.waitForTimeout(100); } } await page.waitForTimeout(700); // the noises come in after the picture
 
 /** everything up to the moment the film begins; nothing is drawn on the way */
