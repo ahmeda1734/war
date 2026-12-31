@@ -9,10 +9,10 @@ import { flag, plain } from './build.js';
 export const INK = { lablabi: '#ffc233', bagilla: '#8fcf5e', radish: '#ff6b57', laban: '#fbf7ea' };
 
 /** one bean, bent like a kidney, along x */
-export function kidney(r = 0.1, long = 0.14, round = 8) { const g = new THREE.CapsuleGeometry(r, long, 3, round); g.rotateZ(Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + (p.getX(i) ** 2 * 1.9) / (r * 10 + long)); g.computeVertexNormals(); return g; }
+export function kidney(r = 0.1, long = 0.14, round = 8, cap = 3) { const g = new THREE.CapsuleGeometry(r, long, cap, round); g.rotateZ(Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + (p.getX(i) ** 2 * 1.9) / (r * 10 + long)); g.computeVertexNormals(); return g; }
 /** what you see from far away and want: a heap of white beans */
-export function heapShape() { const out = [], tone = ['#fbeccb', '#f3deb0', '#fff5df', '#ecd2a0']; for (let i = 0; i < 7; i++) { const a = i * 2.4, r = i ? 0.17 + (i % 2) * 0.05 : 0; out.push(at(plain(kidney(0.1, 0.13), tone[i % 4]), Math.cos(a) * r, 0.16 + (i ? (i % 3) * 0.035 : 0.13), Math.sin(a) * r, 0.3 * Math.sin(i), a * 1.7, 0.3 * Math.cos(i * 2))); } return join(out); }
-export const dishShape = () => join([turned([[0, 0.02], [0.3, 0.03], [0.4, 0.11], [0.44, 0.2], [0.4, 0.2], [0.34, 0.11], [0, 0.08]], 'mat', '#c79a55', 18), skin(at(new THREE.TorusGeometry(0.42, 0.028, 5, 24), 0, 0.2, 0, Math.PI / 2), 'cloth', '#d0382a')]);
+export function heapShape() { const out = [], tone = ['#fbeccb', '#f3deb0', '#fff5df', '#ecd2a0']; for (let i = 0; i < 7; i++) { const a = i * 2.4, r = i ? 0.17 + (i % 2) * 0.05 : 0; out.push(at(plain(kidney(0.1, 0.13, 6, 2), tone[i % 4]), Math.cos(a) * r, 0.16 + (i ? (i % 3) * 0.035 : 0.13), Math.sin(a) * r, 0.3 * Math.sin(i), a * 1.7, 0.3 * Math.cos(i * 2))); } return join(out); }
+export const dishShape = () => join([turned([[0.3, 0.0], [0.4, 0.1], [0.44, 0.2], [0.35, 0.13], [0, 0.08]], 'mat', '#c79a55', 14), skin(at(new THREE.TorusGeometry(0.42, 0.03, 3, 16), 0, 0.2, 0, Math.PI / 2), 'cloth', '#d0382a')]);
 
 const bread = (x, y, z, turn, s = 1) => { const g = new THREE.SphereGeometry(1, 12, 8), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = p.getX(i); p.setXYZ(i, k * 0.36, p.getY(i) * 0.085 * (1 + 0.25 * noise(k * 5 + 3, p.getZ(i) * 5)), p.getZ(i) * 0.15 * (1 - Math.abs(k) ** 1.6 * 0.75)); } g.computeVertexNormals(); return at(plain(g, (q) => C('#e2b26a').lerp(C('#b06a2c'), clamp(q.y * 9))), x, y, z, 0.25, turn, 0.1, s); };
 function tray(colour) {

@@ -4,11 +4,11 @@ import * as THREE from 'three';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = (h) => new THREE.Color(h);
 /** sun: its direction on the map in degrees (0 east, 90 the way every chapter begins) and its height. `sky` is a real one, see tools/textures.py */
 export const LOOKS = {
-  morning: { sky: 'sky1', sun: [148, 36], light: '#ffdfae', power: 2.75, over: '#cfeef2', under: '#dcc59a', fill: 1.8, haze: ['#bcd9d3', '#ffe9bd'], thick: 0.0082, film: 0.88,
+  morning: { sky: 'sky1', sun: [148, 36], light: '#ffdfae', power: 2.75, over: '#cfeef2', under: '#dcc59a', fill: 1.8, haze: ['#bcd9d3', '#ffe9bd'], thick: 0.0066, film: 0.88,
     water: { deep: '#1d6f69', mid: '#2f9a90', thin: '#7fd6c6', foam: '#f3fbf4', bank: '#5d6a45' }, soil: { wet: '#7d6245', shore: '#b3925f', dry: '#d3b27a', far: '#c8b27c', grass: '#8b9c45', stone: '#c9a878' } },
-  marsh: { sky: 'sky2', sun: [28, 50], light: '#fff0cd', power: 2.7, over: '#d3f1f2', under: '#bcc78c', fill: 1.8, haze: ['#c6e4dc', '#f6f3d2'], thick: 0.0088, film: 0.88,
+  marsh: { sky: 'sky2', sun: [28, 50], light: '#fff0cd', power: 2.7, over: '#d3f1f2', under: '#bcc78c', fill: 1.8, haze: ['#c6e4dc', '#f6f3d2'], thick: 0.0062, film: 0.88,
     water: { deep: '#1c6660', mid: '#2f948a', thin: '#8ad9bd', foam: '#f6fbef', bank: '#4b6535' }, soil: { wet: '#5f5a38', shore: '#8f8650', dry: '#a99c5c', far: '#93a158', grass: '#7f9f40', stone: '#b7a878' } },
-  evening: { sky: 'sky3', sun: [172, 21], light: '#ffbe7d', power: 3.0, over: '#c3c2ee', under: '#d39c7c', fill: 1.75, haze: ['#b3a6bd', '#ffc08a'], thick: 0.0086, film: 0.9,
+  evening: { sky: 'sky3', sun: [172, 21], light: '#ffbe7d', power: 3.0, over: '#c3c2ee', under: '#d39c7c', fill: 1.75, haze: ['#b3a6bd', '#ffc08a'], thick: 0.0072, film: 0.9,
     water: { deep: '#1e5a66', mid: '#33858d', thin: '#86cfc4', foam: '#fff4e2', bank: '#7a4d3c' }, soil: { wet: '#6d4a3a', shore: '#9d7052', dry: '#c69066', far: '#b98563', grass: '#8f8a4c', stone: '#cf8a5c' } },
 };
 
@@ -65,13 +65,12 @@ export class Sky {
   constructor() {
     this.u = { ...AIR, uLine: { value: null }, uLift: { value: 0 } }; this.lines = new Map();
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(50, 40, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: this.u, vertexShader: 'varying vec3 vWorld;varying vec3 vDir;void main(){vDir=position;vWorld=cameraPosition+position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
-      fragmentShader: `${HEAD_F}uniform sampler2D uLine;uniform float uLift;varying vec3 vDir;void main(){vec3 d=normalize(vDir);float el=asin(d.y),az=atan(-d.z,d.x);vec3 air=airAt(d),c=skyAt(vec3(d.x,max(d.y,.02),d.z)/length(vec3(d.x,max(d.y,.02),d.z)));float s=max(0.,dot(d,uSun));c+=uHazeB*(pow(s,700.)*2.4+pow(s,40.)*.22);c=mix(c,air,1.-smoothstep(-.01,.17,el));
-        vec2 at=vec2(az/6.28318+.5,(el+uLift)/.245);if(at.y>.01&&at.y<1.){vec4 l=texture2D(uLine,at);vec3 ground=uHazeA*uHazeA*vec3(.60,.72,.70);float up=smoothstep(.0,.075,el);c=mix(c,mix(air,ground,.45),l.r*up*.8);c=mix(c,mix(air,ground,.8),l.g*up*.85);}
-        c=mix(air,c,smoothstep(-.012,.02,el));
+      fragmentShader: `${HEAD_F}uniform sampler2D uLine;uniform float uLift;varying vec3 vDir;void main(){vec3 d=normalize(vDir);float el=asin(d.y),az=atan(-d.z,d.x);vec3 air=airAt(d),c=skyAt(vec3(d.x,max(d.y,.02),d.z)/length(vec3(d.x,max(d.y,.02),d.z)));float s=max(0.,dot(d,uSun));c+=uHazeB*(pow(s,700.)*2.4+pow(s,40.)*.22);c=mix(c,air,1.-smoothstep(-.01,.17,el));c=mix(air,c,smoothstep(-.012,.02,el));
+        vec2 at=vec2(az/6.28318+.5,(el+uLift)/.245);if(at.y>.01&&at.y<1.){vec4 l=texture2D(uLine,at);vec3 ground=uHazeA*uHazeA*vec3(.60,.72,.70);float up=smoothstep(-.058,.012,el);c=mix(c,mix(air,ground,.45),l.r*up*.8);c=mix(c,mix(air,ground,.8),l.g*up*.85);}
         gl_FragColor=vec4(film(c),1.);${END}}` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.mesh.name = 'sky';
   }
-  set(kind) { let t = this.lines.get(kind); if (!t) this.lines.set(kind, (t = skyline(kind))); this.u.uLine.value = t; this.u.uLift.value = kind === 'evening' ? 0.02 : 0.012; }
+  set(kind) { let t = this.lines.get(kind); if (!t) this.lines.set(kind, (t = skyline(kind))); this.u.uLine.value = t; this.u.uLift.value = kind === 'evening' ? 0.058 : 0.066; }
 }
 /** direction of the light in the world of the picture */
 export const sunOf = (look) => { const [a, e] = look.sun.map((q) => (q * Math.PI) / 180); return V(Math.cos(a) * Math.cos(e), Math.sin(e), -Math.sin(a) * Math.cos(e)); };
