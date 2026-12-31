@@ -1,15 +1,8 @@
 // Everything along the river that does not move by itself: banks, date palms, reeds, rocks, reed houses, bridges, the landing place.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dice } from '../../shared/river.js';
-
-const C = (h) => new THREE.Color(h), V = (x, y, z) => new THREE.Vector3(x, y, z);
-/** gives every corner a colour: a fixed one or fn(position, normal) */
-export function paint(g, fn) { const n = g.index ? g : g, p = n.attributes.position, m = n.attributes.normal, c = new Float32Array(p.count * 3), a = V(), b = V(), flat = typeof fn === 'function' ? null : C(fn); for (let i = 0; i < p.count; i++) { const q = flat ?? fn(a.fromBufferAttribute(p, i), b.fromBufferAttribute(m, i)); c.set([q.r, q.g, q.b], i * 3); } n.setAttribute('color', new THREE.BufferAttribute(c, 3)); return n; }
-/** one mesh out of many; pictures and extra corners are dropped */
-export function join(list) { return mergeGeometries(list.map((g) => { const f = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(f.attributes)) if (!['position', 'normal', 'color'].includes(k)) f.deleteAttribute(k); return f; })); }
-const at = (g, x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => { g.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), typeof s === 'number' ? V(s, s, s) : V(...s))); return g; };
-const box = (w, h, d, colour, ...where) => at(paint(new THREE.BoxGeometry(w, h, d), colour), ...where);
+import { C, V, at, box, join, landing, paint } from './shapes.js';
+import { lively, personGeometry } from './people.js';
 
 function wave(x, z) { return Math.sin(x * 1.7 + z * 0.9) * 0.5 + Math.sin(x * 0.6 - z * 1.3 + 2) * 0.5; }
 
@@ -71,6 +64,18 @@ function landingGeometry(half) {
   for (let i = 0; i < 9; i++) parts.push(box(0.5, 0.12, 2.6, i % 2 ? '#b47c48' : '#9c6a3c', half - 1.6 + i * 0.54, 0.35, 1.2)); return join(parts);
 }
 
+/** a tree trunk that drifts, lying along x: bark, pale ends with year rings, stubs and one green leaf that did not give up */
+export function logGeometry(long, seed = 3) {
+  const roll = dice(seed * 77 + 5), parts = [], g = new THREE.CylinderGeometry(0.35, 0.33, long, 13, Math.max(6, Math.round(long * 5)), true), p = g.attributes.position, bark = [C('#7a4d2c'), C('#a06b3f'), C('#5e3a21')];
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + 0.07 * Math.sin(a * 5 + y * 0.9) + 0.04 * Math.sin(y * 5 + a * 2); p.setXYZ(i, x * k, y, z * k); } g.computeVertexNormals();
+  parts.push(paint(g, (q) => { const a = Math.atan2(q.z, q.x), w = Math.sin(a * 5 + q.y * 0.9) * 0.6 + Math.sin(q.y * 7 + a * 3) * 0.4; return bark[1].clone().lerp(w > 0 ? bark[0] : bark[2], Math.min(1, Math.abs(w))).lerp(C('#86b05a'), Math.max(0, Math.sin(q.y * 2.3 + 1) - 0.55) * Math.max(0, Math.sin(a * 1 + 0.8))); }));
+  for (const e of [-1, 1]) for (const [r, c, h] of [[0.36, '#8a5a34', 0], [0.31, '#f0cd94', 0.012], [0.21, '#d39c5c', 0.02], [0.17, '#f3d7a2', 0.028], [0.08, '#d39c5c', 0.036]]) parts.push(at(paint(new THREE.CircleGeometry(r, 14), c), 0, e * (long / 2 + h), 0, e > 0 ? -Math.PI / 2 : Math.PI / 2));
+  for (let i = 0; i < 2; i++) { const l = 0.34 + roll() * 0.2, stub = paint(new THREE.CylinderGeometry(0.07, 0.11, l, 7), (q) => C(q.y > l * 0.49 ? '#f0cd94' : '#7a4d2c')); at(stub, 0, l / 2 + 0.26, 0); stub.rotateX(-0.5); stub.rotateZ(-Math.PI / 2); stub.rotateY(i * 2.2 + 0.9); parts.push(at(stub, 0, (i ? -1 : 1) * long * (0.12 + roll() * 0.2), 0)); }
+  const whole = join(parts); whole.rotateZ(Math.PI / 2); const leaf = at(paint(new THREE.SphereGeometry(0.17, 8, 6), '#8cc56a'), long * 0.18, 0.62, 0.05, 0.3, 0.6, 0.5, [1.5, 0.25, 0.8]), stem = at(paint(new THREE.CylinderGeometry(0.03, 0.04, 0.34, 5), '#5f8f45'), long * 0.12, 0.46, 0.03, 0, 0, -0.35); return join([whole, leaf, stem]);
+}
+/** the line of foam around it */
+export function logFoam(long) { const s = new THREE.Shape(), r = 0.52, h = long / 2 - 0.05; s.absarc(h, 0, r, -Math.PI / 2, Math.PI / 2); s.absarc(-h, 0, r, Math.PI / 2, Math.PI * 1.5); const g = new THREE.ShapeGeometry(s, 9); g.rotateX(-Math.PI / 2); return g; }
+
 /** leaves that move with the wind; bend comes from the height of a corner */
 export function windy(strength, clock) { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { s.uniforms.uTime = clock; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec2 spot=vec2(instanceMatrix[3][0],instanceMatrix[3][2]);float bendy=position.y*position.y*${strength.toFixed(4)};transformed.x+=sin(uTime*1.35+spot.x*.7+spot.y*.4+position.x)*bendy;transformed.z+=cos(uTime*1.1+spot.y*.6+position.z)*bendy*.7;\n#endif`); }; return m; }
 
@@ -92,8 +97,8 @@ const BEHIND = 16, AHEAD = 38;
 
 export class Land {
   constructor(clock) {
-    this.group = new THREE.Group(); this.leaf = windy(0.0042, clock); this.reedy = windy(0.022, clock); this.stone = new THREE.MeshLambertMaterial({ vertexColors: true }); this.wood = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    this.made = { palm: [1, 2, 3].map(palmGeometry), reed: [4, 5].map((s) => reedGeometry(s, false)), dry: [6, 7].map((s) => reedGeometry(s, true)), rock: [11, 12, 13].map(rockGeometry), house: mudhifGeometry() };
+    this.group = new THREE.Group(); this.leaf = windy(0.0042, clock); this.reedy = windy(0.022, clock); this.stone = new THREE.MeshLambertMaterial({ vertexColors: true }); this.wood = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); this.alive = lively(clock);
+    this.made = { palm: [1, 2, 3].map(palmGeometry), reed: [4, 5].map((s) => reedGeometry(s, false)), dry: [6, 7].map((s) => reedGeometry(s, true)), rock: [11, 12, 13].map(rockGeometry), house: mudhifGeometry(), people: [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [2, 6], [4, 7]].map(([k, n]) => personGeometry(k, n)) };
     const disc = new THREE.CircleGeometry(1, 36); disc.rotateX(-Math.PI / 2); this.disc = disc;
     const flat = (colour, wide) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uTime: clock, uTone: { value: C(colour) }, uAlpha: { value: 1 } }, vertexShader: `uniform float uTime;void main(){vec4 w=instanceMatrix*vec4(position,1.);vec2 mid=instanceMatrix[3].xz;float a=atan(position.z,position.x);float k=${wide}+.045*sin(uTime*1.7+a*3.+mid.x*3.)+.035*sin(uTime*1.1-a*5.+mid.y);vec2 d=w.xz-mid;w.xz=mid+d+normalize(d+1e-5)*k*step(.5,length(position.xz));gl_Position=projectionMatrix*viewMatrix*modelMatrix*w;}`, fragmentShader: 'uniform vec3 uTone;uniform float uAlpha;void main(){gl_FragColor=vec4(uTone,uAlpha);\n#include <colorspace_fragment>\n}' });
     this.foam = flat('#f2fffb', '.26'); this.pond = flat('#8fd9c4', '.13');
@@ -114,13 +119,27 @@ export class Land {
     for (let y = river.from + 2; y < river.to; y += 2.6 + roll() * 3.4) for (const side of [-1, 1]) { if (roll() < 0.24) continue; const o = 1.15 + roll() ** 1.6 * 9, yy = y + roll() * 2; palms.push({ x: river.middle(yy) + side * (river.half(yy) + o), y: yy, s: 0.8 + roll() * 0.45, r: roll() * 6.28, h: 0.25 }); }
     for (let y = river.from + 1; y < river.to; y += 1.5 + roll() * 3) for (const side of [-1, 1]) { if (roll() < 0.35) continue; tufts.push({ x: river.middle(y) + side * (river.half(y) + 0.15 + roll() * 0.7), y, s: [0.42 + roll() * 0.3, 0.5 + roll() * 0.35, 0.42 + roll() * 0.3], r: roll() * 6.28, h: -0.05 }); }
     for (let y = 20 + roll() * 12; y < river.to - 14; y += 34 + roll() * 22) { const side = roll() < 0.5 ? -1 : 1, o = 4.6 + roll() * 1.6; houses.push({ x: river.middle(y) + side * (river.half(y) + o), y, r: side < 0 ? Math.PI / 2 : -Math.PI / 2, s: 1, h: 0.45 }); for (let i = palms.length; i--;) if (Math.hypot(palms[i].x - houses.at(-1).x, palms[i].y - y) < 4.4) palms.splice(i, 1); }
-    this.#scatter(this.made.palm, this.leaf, palms); this.#scatter(this.made.reed, this.reedy, tufts); this.#scatter([this.made.house], this.wood, houses);
+    const people = [], stand = (side, y, off, kind = Math.floor(roll() * 6), h = 0.42) => { const x = river.middle(y) + side * (river.half(y) + off); people.push({ x, y, r: side < 0 ? 0.95 + roll() * 0.5 : -0.95 - roll() * 0.5, s: 1.04 + roll() * 0.16, h, kind }); };
+    for (const q of houses) for (let i = 0; i < 2; i++) stand(q.x < river.middle(q.y) ? -1 : 1, q.y - 1.7 - i * 1.1, 1.15 + roll() * 0.7); // a family in front of its house
+    if (!chapter.pool) { stand(1, 8.6, 0.55, 2); stand(1, 10, 0.75, 3); stand(-1, 9.4, 0.6, 1); for (const side of [-1, 1]) for (let i = 0; i < 11; i++) stand(side, chapter.length - 13 + i * 1.75 + roll() * 0.6, 0.55 + (i % 3) * 0.6 + roll() * 0.3); this.#feast(river, chapter, look, roll, people, houses); }
+    for (let i = palms.length; i--;) if (people.some((q) => Math.hypot(palms[i].x - q.x, palms[i].y - q.y) < 1.5)) palms.splice(i, 1);
+    this.#scatter(this.made.people, this.alive, people); this.#scatter(this.made.palm, this.leaf, palms); this.#scatter(this.made.reed, this.reedy, tufts); this.#scatter([this.made.house], this.wood, houses);
     const rocks = chapter.rocks ?? [], reeds = chapter.reeds ?? []; this.#scatter(this.made.rock, this.stone, rocks.map((q) => ({ x: q.x, y: q.y, s: [q.r * 1.03, q.r * 1.0, q.r * 1.03], r: q.x * 7, h: 0.02 })));
     const g = reeds.map((q, i) => ({ x: q.x, y: q.y, s: [q.r * 1.06, 0.92 + ((i * 7) % 5) * 0.07, q.r * 1.06], r: i * 1.9, ref: i, dry: q.dry })); this.reeds = [this.#scatter(this.made.reed, this.reedy, g.filter((q) => !q.dry)), this.#scatter(this.made.dry, this.reedy, g.filter((q) => q.dry))];
     const rings = [...reeds.map((q, i) => ({ x: q.x, y: q.y, s: q.r * 0.98, h: 0.03, ref: i })), ...rocks.map((q) => ({ x: q.x, y: q.y, s: q.r * 1.0, h: 0.03 }))]; this.foam.uniforms.uTone.value.set(look.foam); this.pond.uniforms.uTone.value.set(look.light); this.reeds.push(this.#scatter([this.disc], this.foam, rings, { shadow: false, order: 1 }), this.#scatter([this.disc], this.pond, rings.map((q) => ({ ...q, h: 0.034 })), { shadow: false, order: 2 }));
     for (const b of chapter.bridges ?? []) { const m = new THREE.Mesh(bridgeGeometry(river.half(b.y)), this.wood); m.position.set(river.middle(b.y), 0, -b.y); m.castShadow = true; this.group.add(m); }
     if (!chapter.pool) { const m = new THREE.Mesh(landingGeometry(river.half(chapter.length)), this.wood); m.position.set(river.middle(chapter.length), 0, -chapter.length - 1.5); m.castShadow = true; this.group.add(m); }
     this.group.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
+  }
+  /** the end of the way: a landing of sand right across the water, the guest house on it, the sheikh and everybody who is hungry */
+  #feast(river, chapter, look, roll, people, houses) {
+    const front = landing(river, chapter), m = river.middle(chapter.length + 9), offs = [-0.9, -0.15, 0.35, 1.1, 2.4, 4.6, 8, 14, 24], tall = [-0.7, -0.12, 0.16, 0.34, 0.46, 0.5, 0.52, 0.8, 1.3], pos = [], col = [], idx = [], c = C('#fff'), wet = C(look.wet), sand = C(look.sand), grass = C(look.grass), deep = C(look.under), wide = 30, w = offs.length;
+    for (let k = 0; k <= wide; k++) { const x = m - 15 + k; offs.forEach((o, i) => { const n = wave(x * 0.42, o * 0.9 + 3), side = Math.max(0, Math.abs(x - m) - 4.5) * 0.07; pos.push(x, tall[i] + (i > 2 ? n * 0.06 + side : 0), -(front(x) + o)); c.copy(i < 1 ? deep : i < 3 ? wet : sand); if (i >= 3) c.lerp(grass, THREE.MathUtils.smoothstep(Math.abs(x - m) + o * 0.4 + n, 6, 11)); c.multiplyScalar(0.95 + 0.07 * wave(o * 2, x * 1.3)); col.push(c.r, c.g, c.b); }); }
+    for (let k = 0; k < wide; k++) for (let i = 0; i < w - 1; i++) { const a = k * w + i, b = a + w; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); const bank = new THREE.Mesh(g, this.stone); bank.receiveShadow = true; this.group.add(bank);
+    houses.push({ x: m, y: front(m) + 11.6, r: 0, s: 1.45, h: 0.42 }); // its door looks at the river
+    const face = (x, off, kind, s = 1.04 + roll() * 0.16) => people.push({ x, y: front(x) + off, r: (x - m) * -0.09, s, h: 0.42, kind }); face(m, 1.5, 6, 1.42);
+    for (let i = 0; i < 10; i++) { const side = i % 2 ? 1 : -1, n = Math.floor(i / 2); face(m + side * (1.55 + n * 0.98), 1.25 + (n % 2) * 0.95 + roll() * 0.3, Math.floor(roll() * 6)); }
   }
   /** some reeds are gone: broken through */
   remove(ids) { for (const i of ids) for (const r of this.reeds) r?.remove(i); }

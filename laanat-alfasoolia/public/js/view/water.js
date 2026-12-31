@@ -1,6 +1,7 @@
 // The river's water: one strip of mesh that knows how far the bank is and where the water runs, and one small picture of cells made here.
 // The foam that rises to the surface in crisp lines is the idea of the look «Cel-shaded» of dxu/wobble-fx (MIT, see CREDITS.md), written anew for phones.
 import * as THREE from 'three';
+import { landing } from './shapes.js';
 
 /** a picture that repeats without a seam: r = nearness of a cell's edge, g and a = soft noise, b = nearness of a cell's middle */
 export function cellTile(size = 256, cells = 9) {
@@ -40,8 +41,8 @@ export class Water {
         float shallow=1.-smoothstep(.0,3.4,vEdge+(fine-.5)*1.1);
         vec3 c=mix(uDeep,uMid,smoothstep(.2,.75,broad*.7+A.g*.3));
         c=mix(c,uLight,shallow*.75);c=mix(c,uSand,(1.-smoothstep(-.15,.75,vEdge+(fine-.5)*.3))*.55);
-        c=mix(c,uDeep*.86,inkLine(B.r+torn*.5,.17)*.42*(1.-shallow)*(.35+.65*patches));
-        float lines=inkLine(A.r+torn,.07+.06*patches)*mix(.16,.78,patches);
+        c=mix(c,uDeep*.86,inkLine(B.r+torn*.5,.14)*.3*(1.-shallow)*(.35+.65*patches));
+        float lines=inkLine(A.r+torn,.05+.045*patches)*mix(.05,.6,patches*patches);
         c=mix(c,uFoam,lines);
         float e=vEdge+(fine-.5)*.7+(broad-.5)*.8,lap=fract(e*.62+uTime*.23),near=1.-smoothstep(.5,2.6,e);
         c=mix(c,uFoam,near*.8*(1.-smoothstep(.07*near,.07*near+.045,abs(lap-.5))));
@@ -59,8 +60,8 @@ export class Water {
   }
   colours({ deep, mid, light, foam, sand }) { this.u.uDeep.value.set(deep); this.u.uMid.value.set(mid); this.u.uLight.value.set(light); this.u.uFoam.value.set(foam); this.u.uSand.value.set(sand); }
   shape(river, chapter) {
-    const across = 18, rows = river.to - river.from + 1, pos = [], edge = [], flow = [], index = [], f = { x: 0, y: 0 }, calm = new (river.constructor)({ ...chapter, whirls: [] });
-    for (let r = 0; r < rows; r++) { const y = river.from + r, m = river.middle(y), h = river.half(y), w = h + 2; for (let i = 0; i <= across; i++) { const k = (i / across) * 2 - 1, x = m + Math.sign(k) * Math.abs(k) ** 0.8 * w; pos.push(x, 0, -y); edge.push(h - Math.abs(x - m)); calm.flow(x, y, f); flow.push(f.x, -f.y); } }
+    const across = 18, rows = river.to - river.from + 1, pos = [], edge = [], flow = [], index = [], f = { x: 0, y: 0 }, calm = new (river.constructor)({ ...chapter, whirls: [] }), end = chapter.pool ? () => 1e9 : landing(river, chapter);
+    for (let r = 0; r < rows; r++) { const y = river.from + r, m = river.middle(y), h = river.half(y), w = h + 2; for (let i = 0; i <= across; i++) { const k = (i / across) * 2 - 1, x = m + Math.sign(k) * Math.abs(k) ** 0.8 * w; pos.push(x, 0, -y); edge.push(Math.min(h - Math.abs(x - m), end(x) - y)); calm.flow(x, y, f); flow.push(f.x, -f.y); } }
     for (let r = 0; r < rows - 1; r++) for (let i = 0; i < across; i++) { const a = r * (across + 1) + i, b = a + across + 1; index.push(a, a + 1, b, a + 1, b + 1, b); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2)); g.setIndex(index);
     this.mesh.geometry.dispose(); this.mesh.geometry = g; const w = chapter.pool ? [] : chapter.whirls ?? []; this.u.uWhirl.value.forEach((v, i) => (w[i] ? v.set(w[i].x, -w[i].y, w[i].r, -Math.sign(w[i].s)) : v.set(0, 0, 0, 0)));

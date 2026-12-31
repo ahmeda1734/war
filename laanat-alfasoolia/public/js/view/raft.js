@@ -1,6 +1,6 @@
 // النجادة: the striped rubber ring, its wooden tray and the pot of beans. The ring sags where it leaks, the beans slosh.
 import * as THREE from 'three';
-import { paint, join } from './land.js';
+import { paint, join } from './shapes.js';
 import { Spring } from './cast.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), C = (h) => new THREE.Color(h);
