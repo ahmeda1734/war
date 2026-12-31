@@ -3,16 +3,16 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { Run } from '../shared/sim.js';
 import { Bot } from '../shared/bots.js';
 import { CHAPTERS, HOME, chapterOf } from '../shared/chapters.js';
-import { STEP } from '../shared/tuning.js';
+import { SOLO, STEP } from '../shared/tuning.js';
 import { pack } from '../shared/wire.js';
 
 export const ANIMALS = ['buffalo', 'donkey', 'sheep', 'dog', 'cat', 'jackal', 'horse'], MOST = 4;
-const NAP = 2500, CROWN = 25_000, MINUTE = 60_000, FRAME = 50;
+const NAP = 2500, CROWN = 25_000, MINUTE = 60_000, FRAME = 50, SKILL = 0.85;
 export class Oops extends Error { constructor(text, gone = false) { super(text); this.gone = gone; } }
 const num = (x, most = 1) => (Number.isFinite(x) ? Math.max(-most, Math.min(most, x)) : 0), clean = (t) => String(t ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u206f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
 
 /** in the pool the phone's own friends only play about */
-class Idler { constructor(i) { this.i = i; this.wait = 1 + Math.random() * 4; this.goal = 0; } think(run, dt) { const p = run.p[this.i]; this.wait -= dt; if (p.t < 0) { if (this.wait <= 0 && run.press(this.i, Math.random() - 0.5, 0)) this.goal = 0.2 + Math.random() * 0.8; } else if (p.t > this.goal) { run.release(this.i); this.wait = 2.5 + Math.random() * 5; } } }
+class Idler { constructor(i) { this.i = i; this.wait = 1 + Math.random() * 4; this.goal = 0; } think(run, dt) { const p = run.p[this.i]; this.wait -= dt; if (p.t < 0) { if (this.wait <= 0 && run.press(this.i, run.seen(p.mid + Math.random() - 0.5))) this.goal = 0.3 + Math.random() * 1.1; } else if (p.t > this.goal) { run.release(this.i); this.wait = 2.5 + Math.random() * 5; } } }
 
 class Room {
   constructor(house, code) { Object.assign(this, { house, code, people: [], host: null, chapter: 1, phase: 'lobby', n: 0, extra: 0, run: null, seats: [], bots: new Map(), left: 0, at: 0, shot: 0, input: Date.now(), used: Date.now(), over: 0 }); }
@@ -20,31 +20,32 @@ class Room {
   get here() { return this.people.filter((p) => p.sid); }
   state() { return { code: this.code, host: this.host, phase: this.phase, chapter: this.chapter, extra: this.extra, people: this.people.map((p) => ({ id: p.id, name: p.name, animal: p.animal, tint: p.tint, on: !!p.sid })) }; }
   tell() { this.house.cast(this.code, 'room', this.state()); }
-  go(fresh) { return { n: this.n, chapter: this.phase === 'lobby' ? 0 : this.chapter, fresh, seats: this.seats, amount: this.run ? +this.run.amount.toFixed(3) : 1 }; }
+  go(fresh) { return { n: this.n, chapter: this.phase === 'lobby' ? 0 : this.chapter, fresh, seats: this.seats, lead: this.run?.leader ?? -1 }; }
+  /** one person among friends made of code: the friends help and do not drive, as when somebody plays alone */
+  lead() { const r = this.run; if (!r) return; const on = this.seats.map((s, i) => i).filter((i) => !this.bots.has(i)), one = !this.pool && on.length === 1 && this.seats.length > 1 ? on[0] : -1; if (one === r.leader) return; r.leader = one; r.p.forEach((p, i) => { p.strong = i === one ? SOLO.strong : 1; }); }
 
   /** same animal in the same colour twice: the newcomer gets another colour */
   dress(p, who) { if (ANIMALS.includes(who.animal)) p.animal = who.animal; if (Number.isInteger(who.tint) && who.tint >= 0 && who.tint < 8) p.tint = who.tint; if (who.name !== undefined) p.name = clean(who.name); const taken = new Set(this.people.filter((q) => q !== p && q.animal === p.animal).map((q) => q.tint)); for (let k = 0; k < 8 && taken.has(p.tint); k++) p.tint = (p.tint + 1) % 8; }
-  /** a new raft for whoever is here now */
-  launch(chapter, fresh = true) {
+  /** a new raft for whoever is here now; `from`: the station an earlier try begins again from */
+  launch(chapter, fresh = true, from = null) {
     const now = Date.now(), pool = chapter === HOME, on = this.people.filter((p) => p.sid || now - p.off < MINUTE), base = ANIMALS.filter((a) => !on.some((p) => p.animal === a)); this.seats = on.slice(0, MOST).map((p) => ({ id: p.id, name: p.name, animal: p.animal, tint: p.tint })); const least = pool ? this.extra : Math.max(this.extra, this.seats.length < 2 ? 1 : 0); for (let k = 0; k < least && this.seats.length < MOST; k++) this.seats.push({ id: null, name: '', animal: base[k % base.length] ?? 'dog', tint: 0 });
-    this.run?.free(); this.run = new Run(this.house.R, { chapter, seats: this.seats, seed: randomInt(1, 1e6) }); this.bots.clear(); this.seats.forEach((s, i) => { if (!s.id) this.bots.set(i, pool ? new Idler(i) : new Bot(i, { skill: 0.75 })); }); this.pool = pool; this.left = 0; this.over = 0; this.shot = 0; this.n++; this.input = now; this.house.cast(this.code, 'go', this.go(fresh));
+    this.run?.free(); this.run = new Run(this.house.R, { chapter, seats: this.seats, seed: randomInt(1, 1e6), from }); this.bots.clear(); this.seats.forEach((s, i) => { if (!s.id) this.bots.set(i, pool ? new Idler(i) : new Bot(i, { skill: SKILL })); }); this.pool = pool; this.lead(); this.left = 0; this.over = 0; this.shot = 0; this.n++; this.input = now; this.house.cast(this.code, 'go', this.go(fresh));
   }
   lobby() { this.phase = 'lobby'; this.launch(HOME); this.tell(); }
-  play(chapter, fresh = true) { this.chapter = chapter; this.phase = 'play'; this.launch(chapterOf(chapter), fresh); this.tell(); }
+  play(chapter, fresh = true, from = null) { this.chapter = chapter; this.phase = 'play'; this.launch(chapterOf(chapter), fresh, from); this.tell(); }
   seatOf(id) { return this.seats.findIndex((s) => s.id === id); }
 
   step(now) {
     const dt = Math.min(0.1, (now - this.at) / 1000); this.at = now; if (!this.run || !this.here.length || now - this.input > (this.pool ? 90_000 : 150_000) || (this.over && now - this.over > 3500)) return; // nobody is looking: the river stands still and costs nothing
-    for (const [i, s] of this.seats.entries()) if (s.id && !this.pool) { const p = this.who(s.id), away = !p || (!p.sid && now - p.off > NAP); if (away && !this.bots.has(i)) { this.run.cancel(i); this.bots.set(i, new Bot(i, { skill: 0.75 })); } else if (!away && this.bots.has(i)) { this.run.cancel(i); this.run.patch(i, false); this.run.pull(i, false); this.bots.delete(i); } }
+    for (const [i, s] of this.seats.entries()) if (s.id && !this.pool) { const p = this.who(s.id), away = !p || (!p.sid && now - p.off > NAP); if (away && !this.bots.has(i)) { this.run.cancel(i); this.bots.set(i, new Bot(i, { skill: SKILL })); this.lead(); } else if (!away && this.bots.has(i)) { this.run.cancel(i); this.run.pull(i, false); this.bots.delete(i); this.lead(); } }
     const said = []; this.left += dt; while (this.left >= STEP) { this.left -= STEP; for (const b of this.bots.values()) b.think(this.run, STEP); this.run.step(); said.push(...this.run.drain()); }
     if (said.length) { this.house.cast(this.code, 'ev', [this.n, Math.round(this.run.time * 1000), said]); for (const e of said) { if (e.k === 'lose') { this.over = now; this.phase = 'lost'; } if (e.k === 'finish') { this.over = now; this.phase = 'end'; } } if (this.over === now) this.tell(); }
     this.shot -= dt * 1000; if (this.shot <= 0) { const calm = this.pool && now - this.input > 15_000 && !this.bots.size; this.shot = Math.max(this.shot + (calm ? 400 : FRAME), 0); this.house.cast(this.code, 's', [this.n, pack(this.run.view())], true); }
   }
-  /** a row from a phone: [what, x, y, seconds held] */
+  /** a row from a phone: [what, where on the ring as seen on its glass] */
   finger(id, m) {
-    const i = this.seatOf(id), r = this.run; this.input = Date.now(); if (i < 0 || !r || this.bots.has(i)) return; const [k, x, y, t] = m;
-    if (k === 'p') { if (r.p[i].gap < 0.12) r.p[i].gap = 0; r.press(i, num(x), num(y)); } // the release before it may have been held up on the way: the phone has kept the pause
-    else if (k === 'a') r.aim(i, num(x), num(y)); else if (k === 'r') { r.aim(i, num(x), num(y)); r.release(i, Number.isFinite(t) ? Math.max(0, Math.min(3, t)) : null); } else if (k === 'c') r.cancel(i); else if (k === 'k') r.act(i); else if (k === 't') r.patch(i, !!x); else if (k === 'u') r.pull(i, !!x); else if (k === 'h') r.stop(i);
+    const i = this.seatOf(id), r = this.run; this.input = Date.now(); if (i < 0 || !r || this.bots.has(i)) return; const [k, x] = m;
+    if (k === 'p') r.press(i, Number.isFinite(x) ? num(x, 7) : null); else if (k === 'a') r.aim(i, num(x, 7)); else if (k === 'r') r.release(i); else if (k === 'k') r.act(i); else if (k === 'u') r.pull(i, !!x); else if (k === 'h') r.stop(i);
   }
 }
 
@@ -63,11 +64,11 @@ export class Rooms {
   /** a socket takes its seat; the newest screen wins */
   attach(code, key, sid) {
     const r = this.get(code), p = r.people.find((q) => q.key === key); if (!p) throw new Oops('مكانك راح، ادخل من جديد.', true); if (p.sid && p.sid !== sid) this.drop(p.sid, 'taken'); const had = r.seatOf(p.id) >= 0; p.sid = sid; this.sit(sid, r.code); r.input = r.used = Date.now();
-    const free = r.phase !== 'lobby' && !had ? r.seats.findIndex((s) => !s.id) : -1; if (free >= 0) { Object.assign(r.seats[free], { id: p.id, name: p.name, animal: p.animal, tint: p.tint }); r.run.cancel(free); Object.assign(r.run.p[free], { name: p.name, animal: p.animal, tint: p.tint, wait: 3, on: 0 }); r.bots.delete(free); this.cast(r.code, 'go', r.go(false)); } // came late: takes over from one of the phone's friends
+    const free = r.phase !== 'lobby' && !had ? r.seats.findIndex((s) => !s.id) : -1; if (free >= 0) { Object.assign(r.seats[free], { id: p.id, name: p.name, animal: p.animal, tint: p.tint }); r.run.cancel(free); Object.assign(r.run.p[free], { name: p.name, animal: p.animal, tint: p.tint, wait: 3, on: 0 }); r.bots.delete(free); r.lead(); this.cast(r.code, 'go', r.go(false)); } // came late: takes over from one of the phone's friends
     if (!r.run || (r.phase === 'lobby' && !had)) r.lobby(); else { this.cast(sid, 'go', { ...r.go(false), again: true }); r.tell(); } return { room: r, id: p.id };
   }
   detach(r, id, sid) { const p = r.who(id); if (!p || p.sid !== sid) return; p.sid = null; p.off = Date.now(); r.used = Date.now(); const i = r.seatOf(id); if (i >= 0 && r.run) { r.run.cancel(i); r.run.pull(i, false); } r.tell(); }
-  leave(r, id) { const p = r.who(id); if (!p) return; r.people.splice(r.people.indexOf(p), 1); if (!r.people.length) { r.run?.free(); this.all.delete(r.code); return; } if (r.host === id) r.host = (r.here[0] ?? r.people[0]).id; const s = r.seats[r.seatOf(id)]; if (r.phase === 'lobby') r.lobby(); else { if (s) { r.bots.set(r.seats.indexOf(s), new Bot(r.seats.indexOf(s), { skill: 0.75 })); s.id = null; } r.tell(); } }
+  leave(r, id) { const p = r.who(id); if (!p) return; r.people.splice(r.people.indexOf(p), 1); if (!r.people.length) { r.run?.free(); this.all.delete(r.code); return; } if (r.host === id) r.host = (r.here[0] ?? r.people[0]).id; const s = r.seats[r.seatOf(id)]; if (r.phase === 'lobby') r.lobby(); else { if (s) { r.bots.set(r.seats.indexOf(s), new Bot(r.seats.indexOf(s), { skill: SKILL })); s.id = null; r.lead(); } r.tell(); } }
 }
 
 /** what a button may ask for */
@@ -76,7 +77,8 @@ export const ACTS = {
   chapter(r, id, m) { boss(r, id); if (r.phase !== 'lobby') return; r.chapter = chapterId(m.c); r.tell(); },
   extra(r, id, m) { boss(r, id); if (r.phase !== 'lobby') return; const n = Math.max(0, Math.min(MOST - r.people.length, Math.trunc(num(m.n, 9)))); if (n !== r.extra) { r.extra = n; r.lobby(); } },
   start(r, id, m) { boss(r, id); if (r.phase !== 'lobby') return; r.play(chapterId(m.c ?? r.chapter)); },
-  retry(r) { if (r.phase === 'lobby') return; const again = r.phase === 'play'; if (again && Date.now() - (r.last ?? 0) < 4000) return; r.last = Date.now(); r.play(r.chapter, false); },
+  /** after the pot was empty from the last station, otherwise from the beginning */
+  retry(r) { if (r.phase === 'lobby') return; if (r.phase === 'play' && Date.now() - (r.last ?? 0) < 4000) return; const from = r.phase === 'lost' && r.run ? r.run.again() : null; r.last = Date.now(); r.play(r.chapter, false, from); },
   next(r) { if (r.phase !== 'end') return; if (r.chapter >= CHAPTERS.length) return r.lobby(); r.play(r.chapter + 1); },
   skip(r, id) { boss(r, id); if (r.phase !== 'lost' || r.chapter >= CHAPTERS.length) return; r.play(r.chapter + 1); },
   lobby(r, id) { boss(r, id); if (r.phase !== 'lobby') r.lobby(); },

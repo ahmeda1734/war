@@ -3,7 +3,7 @@ import RAPIER from '@dimforge/rapier2d-compat';
 import { io } from 'socket.io-client';
 import { Run } from '../shared/sim.js';
 import { Bot } from '../shared/bots.js';
-import { CHAPTERS, HOME } from '../shared/chapters.js';
+import { CHAPTERS, HOME, lay } from '../shared/chapters.js';
 import { dice } from '../shared/river.js';
 import { STEP } from '../shared/tuning.js';
 import { registerHooks } from 'node:module';
@@ -11,12 +11,15 @@ import { registerHooks } from 'node:module';
 registerHooks({ resolve: (what, from, next) => next(what.startsWith('../shared/') && from.parentURL?.includes('/public/js/') ? `../${what}` : what, from) });
 const w = console.warn; console.warn = () => {}; await RAPIER.init(); console.warn = w;
 export const CREW = ['buffalo', 'donkey', 'sheep', 'dog'], R = RAPIER;
-export const run = (chapter = 1, animals = CREW, seed = 7) => new Run(RAPIER, { chapter: chapter === 0 ? HOME : typeof chapter === 'number' ? CHAPTERS[chapter - 1] : chapter, seats: animals.map((animal) => ({ animal })), seed });
-/** a still, straight, endless river without anything in it */
-export const EMPTY = { id: 9, length: 900, river: [[-14, 0, 9, 0], [900, 0, 9, 0]], hard: 1 };
+export const run = (chapter = 1, animals = CREW, seed = 7, more = {}) => new Run(RAPIER, { chapter: chapter === 0 ? HOME : typeof chapter === 'number' ? CHAPTERS[chapter - 1] : chapter, seats: animals.map((animal) => ({ animal })), seed, ...more });
+/** a still, straight, wide river with only these things in it */
+export const still = (things = [], { len = 900, half = 9, run: flow = 0, ...more } = {}) => lay({ id: 9, name: '', warm: 300, course: [{ len, half, run: flow, things, ...more }] });
+export const EMPTY = still();
 export const go = (r, seconds, each) => { const seen = []; for (let k = 0; k < seconds / STEP; k++) { each?.(r); r.step(); seen.push(...r.drain()); if (r.over || r.done) break; } return seen; };
-export const hold = (r, i, seconds, x = 0, y = 0) => { r.press(i, x, y); const seen = go(r, seconds); r.release(i); return seen; };
-export const bots = (r, seed = 1, skill = 0.75) => { const roll = dice(seed * 91), all = r.p.map((_, i) => new Bot(i, { skill, dice: roll })); return () => { for (const b of all) b.think(r, STEP); }; };
+/** a finger down for so long; `want`: where on the ring, as an angle on the glass */
+export const hold = (r, i, seconds, want = null) => { r.press(i, want); const seen = go(r, seconds); r.release(i); return seen; };
+export const place = (r) => { const c = r.body.translation(), v = r.body.linvel(); return { x: c.x, y: c.y, vx: v.x, vy: v.y, a: r.body.rotation(), w: r.body.angvel() }; };
+export const bots = (r, seed = 1, skill = 0.9) => { const roll = dice(seed * 91), all = r.p.map((_, i) => new Bot(i, { skill, dice: roll })); return () => { for (const b of all) b.think(r, STEP); }; };
 
 /** a phone without a screen */
 export function friend(port, who = {}) {
