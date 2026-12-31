@@ -6,13 +6,14 @@ import { matter, readyMatter } from './matter.js';
 import { Collars, Water } from './water.js';
 import { Land } from './land.js';
 import { Moving } from './moving.js';
-import { RaftView } from './raft.js';
+import { PAINT, RaftView } from './raft.js';
 import { Effects } from './effects.js';
 import { Animal, Eyes, Spring, TINTS, readyCast } from './cast.js';
 import { INK, dishShape, fishShape, foodShape, heapShape } from './goods.js';
 import { River, clamp, mix, wrap } from '../../shared/river.js';
 import { seatsFor } from '../../shared/sim.js';
 import { FART } from '../../shared/tuning.js';
+import { shred } from './danger.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), UP = V(0, 1, 0), HANDFULS = 40, BOX = 15;
 const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
@@ -28,6 +29,7 @@ export class World {
     this.goods = matter({ near: false, dim: true }); const many = (g, n) => { const m = new THREE.InstancedMesh(g, this.goods, n); m.count = 0; m.frustumCulled = false; m.castShadow = true; this.scene.add(m); return m; }; this.dishes = many(dishShape(), HANDFULS); this.heaps = many(heapShape(), HANDFULS); this.foodShape = {}; this.cord = dress(new THREE.MeshLambertMaterial({ color: '#e9d9b0', side: THREE.DoubleSide }), 'cord', null, { dim: true });
     const dot = new THREE.CircleGeometry(0.2, 14); dot.rotateX(-Math.PI / 2); this.path = new THREE.InstancedMesh(dot, dress(new THREE.MeshBasicMaterial({ color: '#ffc233', transparent: true, opacity: 0.92, depthWrite: false }), 'dots'), 30); this.path.frustumCulled = false; this.path.renderOrder = 3; this.path.visible = false; this.scene.add(this.path);
     const tag = new THREE.ConeGeometry(0.17, 0.3, 4, 1); tag.rotateX(Math.PI); this.tag = new THREE.Mesh(tag, dress(new THREE.MeshStandardMaterial({ color: '#ffc62e', emissive: '#f58d1c', emissiveIntensity: 0.45, roughness: 0.4, flatShading: true }), 'tag')); this.tag.visible = false; this.scene.add(this.tag);
+    this.shreds = new THREE.InstancedMesh(shred('#ffffff'), this.goods, 16); this.shreds.count = 0; this.shreds.frustumCulled = false; this.shreds.castShadow = true; this.scene.add(this.shreds); for (let i = 0; i < 16; i++) this.shreds.setColorAt(i, new THREE.Color(PAINT[i % 4])); this.bang = null;
     this.tmp = V(); this.tmp2 = V(); this.o = new THREE.Object3D(); this.P = { x: 0, y: 0 }; this.F = { s: 0, d: 0 }; this.resize();
   }
   /** everything a picture needs: the animals, the matters, the skies, and the letters on the signs */
@@ -49,7 +51,21 @@ export class World {
     this.beanList = (chapter.beans ?? []).map((b, i) => ({ ...b, h: river.high(b.s), i, got: 0, t: 0 })); for (const f of this.foods) this.scene.remove(f.o); this.foods = (chapter.things ?? []).filter((q) => q.k === 'food').map((q, k) => { const o = new THREE.Mesh((this.foodShape[q.kind] ??= foodShape(q.kind)), this.goods); o.castShadow = true; this.scene.add(o); return { ...q, h: river.high(q.s), o, i: 1000 + k, on: true, show: 1, ring: Math.random() }; }); this.again();
   }
   /** the same chapter from its beginning or from a station, at once. taken: the beans that are gone already */
-  again(taken = []) { this.land.restore(); const gone = new Set(taken); for (const b of this.beanList) { b.got = gone.has(b.i) ? 2 : 0; b.t = 0; } for (const f of this.foods) f.on = true; for (const d of this.ducks.values()) this.#dropDuck(d); this.ducks.clear(); this.#noFish(); this.showPath(false); this.last = null; this.trauma = 0; this.sink = 0; this.snap = true; this.fx.clear(); for (const a of this.animals) { a.mood = {}; a.group.scale.setScalar(1); } }
+  again(taken = []) { this.land.restore(); const gone = new Set(taken); for (const b of this.beanList) { b.got = gone.has(b.i) ? 2 : 0; b.t = 0; } for (const f of this.foods) f.on = true; for (const d of this.ducks.values()) this.#dropDuck(d); this.ducks.clear(); this.#noFish(); this.showPath(false); this.last = null; this.trauma = 0; this.sink = 0; this.snap = true; this.fx.clear(); for (const a of this.animals) { a.mood = {}; a.group.scale.setScalar(1); } this.#whole(); }
+  #whole() { this.bang = null; this.raft.gone(null); this.shreds.count = 0; }
+  /** the ring is gone: rubber, beans and friends fly away from whatever it met */
+  #burst(e, st) {
+    const { fx, raft } = this, x = st.x, z = -st.y, y = this.H + 0.5, hx = e.x ?? x, hz = -(e.y ?? st.y), dx = x - hx, dz = z - hz, l = Math.hypot(dx, dz) || 1, ax = dx / l, az = dz / l, c = Math.cos(st.a), s = Math.sin(st.a), wood = e.w === 'caught' ? 1.7 : 1;
+    const who = this.animals.map((_, i) => { const q = st.a + (st.p[i]?.a ?? 0), ox = Math.cos(q) * 1.7 + ax * 2.4 * wood + rnd(-0.8, 0.8), oz = -Math.sin(q) * 1.7 + az * 2.4 * wood + rnd(-0.8, 0.8); return { vx: ox * c - oz * s, vz: ox * s + oz * c, vy: rnd(7.4, 10) * (e.w === 'boom' ? 1.15 : 1), spin: [rnd(-7, 7), rnd(-5, 5), rnd(-7, 7)], wet: false }; });
+    const bits = Array.from({ length: 16 }, (_, i) => { const q = (i / 16) * 6.283 + rnd(-0.2, 0.2), v = rnd(2.5, 7.5); return { x: x + Math.cos(q) * 1.5, y: y + rnd(0, 0.4), z: z - Math.sin(q) * 1.5, vx: Math.cos(q) * v + ax * 2, vz: -Math.sin(q) * v + az * 2, vy: rnd(2.5, 9), r: [rnd(0, 6), q, rnd(0, 6)], w: [rnd(-9, 9), rnd(-6, 6), rnd(-9, 9)], s: rnd(0.45, 0.95) }; });
+    this.bang = { t: 0, who, bits, w: e.w }; for (let i = 0; i < 3; i++) fx.burst(x + rnd(-1, 1), y, z + rnd(-1, 1), null); fx.spark(hx, y + 0.3, hz, 16, 7); for (let i = 0; i < 4; i++) fx.splash(x + rnd(-1.4, 1.4), z + rnd(-1.4, 1.4), 1.5); fx.mist(x, y, z, 7, 1.8); fx.spill(x, y + 1.2, z, 0.5); fx.spill(x, y + 1.6, z, 0.5); for (let i = 0; i < 5; i++) fx.ring(x, z, { size: 3 + i * 1.2, time: 0.55 + i * 0.16, wait: i * 0.05, wide: 0.18 });
+    if (e.w === 'boom') for (let i = 0; i < 22; i++) fx.flame(x + rnd(-1.8, 1.8), y + rnd(0, 0.8), z + rnd(-1.8, 1.8), rnd(2, 4)); this.shake(1); this.cam.zoom.kick(-1.5); this.cam.kick.kick(4); this.raft.gone(0);
+  }
+  #flying(dt) {
+    const b = this.bang, { o, fx } = this; b.t += dt; this.raft.gone(b.t); let n = 0; for (const q of b.bits) { q.vy -= 15 * dt; const low = fx.floor; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (q.y < low && q.vy < 0) { if (!q.wet) { q.wet = true; fx.splash(q.x, q.z, 0.35); } q.y = low - 0.02; q.vy = 0; q.vx *= 0.9; q.vz *= 0.9; q.w = [0, q.w[1] * 0.95, 0]; } q.r = q.r.map((v, i) => v + q.w[i] * dt); o.position.set(q.x, q.y, q.z); o.rotation.set(...q.r); o.scale.setScalar(q.s); o.updateMatrix(); this.shreds.setMatrixAt(n++, o.matrix); } o.rotation.set(0, 0, 0); this.shreds.count = n; this.shreds.instanceMatrix.needsUpdate = true;
+  }
+  /** where a friend is, seconds after the bang: up, over, and into the water */
+  #thrown(a, i) { const b = this.bang, f = b.who[i]; if (!f) return; const t = b.t, y = f.vy * t - 7.2 * t * t, low = -1.15; a.group.position.x += f.vx * Math.min(t, 1.25) * 1.15; a.group.position.z += f.vz * Math.min(t, 1.25) * 1.15; a.group.position.y += Math.max(low, y); a.group.rotation.set(f.spin[0] * Math.min(t, 1.2), a.face + f.spin[1] * Math.min(t, 1.2), f.spin[2] * Math.min(t, 1.2)); if (y < low + 0.5 && !f.wet) { f.wet = true; a.group.getWorldPosition(this.tmp2); this.fx.splash(this.tmp2.x, this.tmp2.z, 1.3); this.fx.ring(this.tmp2.x, this.tmp2.z, { size: 2 }); } }
   /** pictures of everything once, so that nothing is prepared in the middle of the game */
   async warm() { this.fishGeo ??= fishShape(); const off = []; this.scene.traverse((o) => { if (!o.visible) { off.push(o); o.visible = true; } }); try { await this.renderer.compileAsync(this.scene, this.camera); } finally { for (const o of off) o.visible = false; } }
   #dropDuck(d) { this.scene.remove(d.a.group); d.a.dispose(); }
@@ -76,16 +92,16 @@ export class World {
     const cos = Math.cos(st.a), sin = Math.sin(st.a), ax = this.snap ? 0 : (st.vx - v.vx) / Math.max(dt, 0.008), ay = this.snap ? 0 : (st.vy - v.vy) / Math.max(dt, 0.008); this.last = st; this.ax = (this.ax ?? 0) * 0.8 + ax * 0.2; this.ay = (this.ay ?? 0) * 0.8 + ay * 0.2; const push = { x: this.ax * cos + this.ay * sin, z: this.ax * sin - this.ay * cos }, base = { x: st.vx, z: -st.vy }, w = st.w;
     raft.sx.v += push.z * 0.36 * dt; raft.sz.v -= push.x * 0.36 * dt; raft.update(dt, t, { holes: st.holes, air: st.air, amount: st.amount, heat: st.heat, leanX: clamp(push.x * 0.004, -0.09, 0.09), leanZ: clamp(push.z * 0.004, -0.09, 0.09), guide: guide ?? (me !== null && st.p[me]?.c >= 0 ? 1 : 0.28) }); raft.u.uGlow.value *= Math.exp(-9 * dt);
 
-    fx.begin(); let hot = 0, hotAt = null; const red = st.p.findIndex((p) => p.m === 0 && p.h > FART.red);
+    if (this.bang) this.#flying(dt); fx.begin(); let hot = 0, hotAt = null; const red = st.p.findIndex((p) => p.m === 0 && p.h > FART.red);
     this.animals.forEach((a, i) => {
       const p = st.p[i]; if (!p) return; const q = a.state, wet = p.m === 1; if (wet !== a.swims) this.#swap(a, wet, p); if (dt > 0.001) { const step = wrap(p.a - a.was) / dt; a.walk += ((Math.abs(step) < 9 ? step : 0) - a.walk) * k(18); a.was = p.a; }
       q.on = !wet && p.c >= 0 && !(p.l > 0) && !st.wreck; q.heat = p.l > 0 ? 0 : p.h; q.lock = p.l > 0 ? clamp(p.l / FART.lock) : 0; q.walk = wet ? 0 : a.walk; q.lean = p.k; q.hot = p.f === 'radish' ? 0.45 + 0.35 * Math.sin(t * 21) : p.l > 0 ? 0.85 * clamp(p.l / FART.lock) : 0; q.dizzy = clamp((Math.abs(w) - 2.9) / 1.5); q.wet = wet || p.wet ? 1 : 0; q.swim = wet ? 1 : 0;
       if (st.feast && !wet) q.heat = Math.max(q.heat, 0.3 + 0.1 * Math.sin(t * 3 + i) + (st.feast.near ? 0.16 : 0));
       if (wet) {
         const h = this.heightAt(p.x, p.y, s); a.at.x += (p.x - a.at.x) * k(20); a.at.z += (-p.y - a.at.z) * k(20); a.at.y += (h - a.at.y) * k(9); a.group.position.set(a.at.x, a.at.y - 0.42 + Math.sin(t * 5 + i) * 0.09, a.at.z); a.group.rotation.set(-0.28, Math.atan2(st.x - a.at.x, -st.y - a.at.z), Math.sin(t * 4) * 0.12); q.push = { x: 0, z: 0 }; if (Math.random() < dt * 9) fx.splash(a.at.x + rnd(-0.4, 0.4), a.at.z + rnd(-0.4, 0.4), 0.2, { y: a.at.y }); if (Math.random() < dt * 3) fx.ring(a.at.x, a.at.z, { size: 1.3, time: 0.9, y: a.at.y });
-      } else { this.#sit(a, p.a); const c = Math.cos(-a.face), n = Math.sin(-a.face); q.push = { x: clamp((push.x * c - push.z * n) * 0.12 + w * 0.9, -5, 5), z: clamp(-(push.x * n + push.z * c) * 0.12 - w * w * 0.24, -5, 5) }; if (p.on > 0) this.#pose(a, p, t, dt); else if (a.big) { a.group.scale.setScalar(1); a.big = false; } if (p.d) a.group.position.y += Math.abs(Math.sin(t * 9)) * 0.7; if (p.n) { a.group.position.multiplyScalar(0.72); a.group.position.y = 0.6; } if (p.u) a.group.rotation.x = -0.16 - 0.14 * Math.sin(t * 9); }
+      } else { this.#sit(a, p.a); const c = Math.cos(-a.face), n = Math.sin(-a.face); q.push = { x: clamp((push.x * c - push.z * n) * 0.12 + w * 0.9, -5, 5), z: clamp(-(push.x * n + push.z * c) * 0.12 - w * w * 0.24, -5, 5) }; if (p.on > 0) this.#pose(a, p, t, dt); else if (a.big) { a.group.scale.setScalar(1); a.big = false; } if (p.d) a.group.position.y += Math.abs(Math.sin(t * 9)) * 0.7; if (p.n) { a.group.position.multiplyScalar(0.72); a.group.position.y = 0.6; } if (p.u) a.group.rotation.x = -0.16 - 0.14 * Math.sin(t * 9); if (this.bang) this.#thrown(a, i); }
       // eyes: at whoever is about to go off, at the own bottom, else ahead and around
-      const other = red >= 0 && red !== i ? st.p[red] : null; q.gaze = q.on && p.h > FART.red ? [0, -0.3] : other ? [clamp(-Math.sin(other.a - p.a) * 1.1, -0.9, 0.9), 0.05] : [Math.sin(t * 0.7 + i * 2) * 0.5 - a.walk * 0.2, 0.15 + Math.sin(t * 0.9 + i) * 0.15]; if (!(a.mood.left > 0)) { if (Math.abs(w) > 4 || st.z > 1.2) a.feel('fear', 0.3); else if (st.wreck) a.feel('fear', 0.4); }
+      const other = red >= 0 && red !== i ? st.p[red] : null; q.gaze = q.on && p.h > FART.red ? [0, -0.3] : other ? [clamp(-Math.sin(other.a - p.a) * 1.1, -0.9, 0.9), 0.05] : [Math.sin(t * 0.7 + i * 2) * 0.5 - a.walk * 0.2, 0.15 + Math.sin(t * 0.9 + i) * 0.15]; if (!(a.mood.left > 0)) { if (Math.abs(w) > 4 || st.z > 1.2) a.feel('fear', 0.3); else if (st.wreck) a.feel('fear', 0.4); else if (st.chase !== null && st.chase !== undefined && st.s - st.chase < 13) a.feel('fear', 0.3); }
       a.update(dt, t); if (p.on > 0) this.#after(a, t); a.marks.vent.getWorldPosition(a.vent ??= V());
       fx.stream(i, q.on, dt, a.vent.x, a.vent.y, a.vent.z, st.a + p.a, { power: (0.62 + 0.5 * p.h) * (st.turbo > 0 ? 1.35 : 1) * (p.f === 'laban' ? 0.7 : 1) * (p.b ? 0.35 : 1), heat: p.h, kind: p.f === 'laban' ? 'laban' : st.turbo > 0 ? 'rapid' : '', base });
       if (!wet && (p.l > 0 ? Math.random() < dt * 15 : p.h > FART.red && Math.random() < dt * 24 * (p.h - 0.35))) fx.smoke(a.vent.x, a.vent.y + 0.15, a.vent.z, p.l > 0 ? 1.7 : 1.1, base); if (p.f === 'radish' && Math.random() < dt * 9) fx.puffs.add({ x: a.vent.x, y: a.vent.y, z: a.vent.z, vy: 1, vx: base.x * 0.7, vz: base.z * 0.7, size: 0.1, grow: 1.4, left: 0.5, color: new THREE.Color('#c79f38') });
@@ -191,9 +207,12 @@ export class World {
       case 'stop': this.animals[e.o]?.hit(0.7); break; case 'ready': raft.u.uGlow.value = 0.6; raft.hop.kick(2.4); break;
       case 'act': if (a.name === 'jackal') this.showPath(true); a.feel('proud', 1.4); a.puff.kick(4); break;
       case 'actend': a.group.scale.setScalar(1); if (a.name === 'jackal') this.showPath(false); break;
-      case 'save': waves(3, 3, { color: '#ffe27a' }); raft.u.uGlow.value = 0.8; this.#others(null, 'joy', 1.8); break;
-      case 'wreck': if (e.w === 'sunk') { waves(4, 2.4, { time: 1.2 }); fx.mist(st.x, this.H + 0.4, -st.y, 8, 1.6); } this.#others(null, 'fear', 1.6); this.shake(0.4); break;
-      case 'return': this.snap = true; this.sink = 0; this.last = null; fx.clear(); for (const f of this.foods) f.on = true; this.#others(null, 'relief', 1.2); break;
+      case 'save': { const s = this.at.s; for (const d of [-1, 1]) { const p = this.river.put(s + 1, d * (this.river.half(s) - 0.4), this.P); for (const k of ['leaf', 'spark', 'feather', 'red', 'milk']) fx.confetti(p.x, this.H + 2.6, -p.y, 9, k); } } waves(3, 3, { color: '#ffe27a' }); raft.u.uGlow.value = 0.8; this.#others(null, 'joy', 1.8); break;
+      case 'hiss': this.moving.event(e); this.shake(0.18); this.#others(null, 'fear', 0.9); break;
+      case 'hunt': this.shake(0.7); this.#others(null, 'fear', 2); break; case 'stuck': this.shake(0.4); this.#others(null, 'joy', 1.8); break; case 'close': this.#others(null, 'relief', 1.1); break;
+      case 'wool': fx.leaves(e.x, -e.y, 26, 'feather'); raft.hop.kick(8); this.shake(0.4); a?.feel('ouch', 1.2); a?.squash.kick(-20); break;
+      case 'wreck': if (['pop', 'boom', 'caught'].includes(e.w)) { this.moving.event(e); this.#burst(e, st); this.#others(null, 'fear', 2.4); break; } if (e.w === 'sunk') { waves(4, 2.4, { time: 1.2 }); fx.mist(st.x, this.H + 0.4, -st.y, 8, 1.6); } this.#others(null, 'fear', 1.6); this.shake(0.4); break;
+      case 'return': this.#whole(); this.snap = true; this.sink = 0; this.last = null; fx.clear(); for (const f of this.foods) f.on = true; this.#others(null, 'relief', 1.2); break;
       case 'finish': this.animals.forEach((o) => o.feel('joy', 9)); break;
       case 'lose': this.animals.forEach((o) => o.feel('ouch', 9)); this.shake(0.5); break;
     }

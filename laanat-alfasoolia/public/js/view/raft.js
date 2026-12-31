@@ -59,7 +59,7 @@ export class RaftView {
         .replace('#include <opaque_fragment>', `if(shiny>0.){${GLOSS}outgoingLight+=skyAt(normalize(vec3(back.x,abs(back.y)+.02,back.z)))*(.035+.42*pow(1.-max(0.,dot(eyeTo,skin)),4.))*shiny*uDim;}\n#include <opaque_fragment>`);
     }, { dim: true });
     this.ring = new THREE.Mesh(tubeShape(), rubber); this.ring.position.y = 0.06; this.ring.castShadow = this.ring.receiveShadow = true; this.tilt.add(this.ring);
-    const solid = matter({ near: false, dim: true }), tray = new THREE.Mesh(trayShape(), solid); tray.position.y = -0.02; tray.receiveShadow = true; this.tilt.add(tray);
+    const solid = matter({ near: false, dim: true }), tray = new THREE.Mesh(trayShape(), solid); tray.position.y = -0.02; tray.receiveShadow = true; this.tilt.add(tray); this.tray = tray;
 
     this.pot = new THREE.Group(); this.pot.position.y = 0.05; this.tilt.add(this.pot);
     const metal = dress(new THREE.MeshPhongMaterial({ vertexColors: true, specular: '#9a9a96', shininess: 46 }), 'metal', (s) => {
@@ -76,6 +76,8 @@ export class RaftView {
     this.beans = new THREE.InstancedMesh(kidney, dress(new THREE.MeshPhongMaterial({ color: '#f6e6c6', specular: '#77705f', shininess: 50 }), 'bean', null, { dim: true }), 36); this.beans.receiveShadow = true; this.beans.frustumCulled = false; this.soup.add(this.beans); this.spot = Array.from({ length: 36 }, (_, i) => ({ r: 0.6 * Math.sqrt((i + 0.5) / 36), a: i * 2.4, q: (i * 1.7) % 6.28, s: 0.9 + ((i * 7) % 5) * 0.06 }));
     this.sx = new Spring(60, 3.2); this.sz = new Spring(60, 3.2); this.tx = new Spring(42, 5); this.tz = new Spring(42, 5); this.bob = new Spring(55, 4.5); this.hop = new Spring(190, 9); this.level = 1; this.q = new THREE.Object3D(); this.stir = 0;
   }
+  /** seconds since the ring burst, or null: whole again. The pot goes up with its beans, the planks stay behind and sink */
+  gone(t) { this.ring.visible = t === null; const p = this.pot, y = t === null ? 0 : Math.max(-1.6, 8.2 * t - 7.6 * t * t); p.position.y = 0.05 + y; p.rotation.set(t === null ? 0 : t * 3.4, 0, t === null ? 0 : t * 2.1); this.tray.position.y = -0.02 - (t === null ? 0 : Math.max(0, t - 0.35) * 0.9); this.tray.rotation.z = t === null ? 0 : Math.min(0.5, t * 0.4); }
   /** seats: [{ mid, wide }] of the crew, mine: whose part is lit (or null) */
   crew(seats, mine = null) { this.u.uPart.value.forEach((p, i) => (seats[i] ? p.set(seats[i].mid, seats[i].wide, i === mine ? 1 : 0, 0) : p.set(0, 0, 0, 0))); }
   mine(i) { this.u.uPart.value.forEach((p, k) => (p.z = k === i ? 1 : 0)); }
