@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, wri
 import { join, relative, resolve } from 'node:path';
 import { ahead } from '../server/site.js';
 const root = new URL('..', import.meta.url).pathname, out = resolve(process.argv[2] ?? ''); if (!process.argv[2] || (existsSync(out) && readdirSync(out).length)) { console.error('name a new or empty folder'); process.exit(1); }
-const NOT = /(^|\/)(sw\.js|app\.webmanifest|net\.js|line\.js|share\.jpg|icon-\d+\.png|.*\.glb)$/, ABOUT = 'لعبة تعاون عراقية مضحكة للموبايل: أربع حيوانات على نجادة وحدة بنهر ملتوي، تدوس وتضل تنطلق بالضرط. لازم يوصل جدر الفاصولية للعرس وهو حار ومليان. هاي نسخة تجربة تنلعب وحدك، بثلاث فصول.';
+const NOT = /(^|\/)(sw\.js|app\.webmanifest|net\.js|line\.js|share\.jpg|icon-\d+\.png|.*\.glb)$/, ABOUT = 'لعبة تعاون عراقية مضحكة للموبايل: كم حيوان على نجادة وحدة بنهر ملتوي كله شوك ونواعير، تدوس وتضل تنطلق بالضرط. لازم يوصل جدر الفاصولية للعرس وهو حار ومليان. هاي نسخة تجربة تنلعب وحدك، بثلاث فصول.';
 mkdirSync(out, { recursive: true }); cpSync(join(root, 'public'), out, { recursive: true, filter: (f) => !NOT.test(f) }); cpSync(join(root, 'shared'), join(out, 'shared'), { recursive: true });
 let page = readFileSync(join(out, 'index.html'), 'utf8'); const cut = (what, by = '') => { if (!what.test(page)) throw new Error(`index.html has changed: ${what}`); page = page.replace(what, by); };
 cut(/<link rel="manifest"[^\n]*\n/); cut(/<!--share-->\n/); cut(/(<title>[^<]*<\/title>)/, `$1\n<meta name="claude:search" content="${ABOUT}">`); 
