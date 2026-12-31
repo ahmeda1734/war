@@ -51,7 +51,7 @@ export class Water {
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*mix(.16,.10,foam);')
         .replace('#include <opaque_fragment>', `vec3 eye=normalize(cameraPosition-vWorld),bounce=reflect(-eye,wave);bounce.y=abs(bounce.y)+.02;float glance=pow(1.-max(0.,dot(eye,wave)),4.)*.86+.035;
         vec3 seen=mix(skyAt(normalize(bounce)),uBank*(uHazeA*.5+.5),(1.-smoothstep(.3,5.,edge))*(1.-smoothstep(.12,.62,bounce.y))*.85);outgoingLight=mix(outgoingLight,seen,glance*(1.-foam)*(1.-hole));
-        float sunny=pow(max(0.,dot(normalize(bounce),uSun)),420.)*2.4+pow(max(0.,dot(normalize(bounce),uSun)),48.)*.13;outgoingLight+=uHazeB*sunny*(1.-foam);
+        float sunny=pow(max(0.,dot(normalize(bounce),uSun)),420.)*1.5+pow(max(0.,dot(normalize(bounce),uSun)),48.)*.13;outgoingLight+=uHazeB*sunny*(1.-foam);
         outgoingLight*=1.-vWater.z*.93;if(uLamp.w>0.)outgoingLight+=mix(diffuseColor.rgb,vec3(.8),.25)*lampAt(vWorld)*(.6+1.6*pow(max(0.,dot(normalize(bounce),normalize(uLamp.xyz-vWorld))),6.));\n#include <opaque_fragment>`);
     }, { near: 'raft' });
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.name = 'water';
@@ -83,8 +83,8 @@ export class Collars {
       s.uniforms.uTile = water.u.uTile; s.uniforms.uFoam = water.u.uFoam; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aInfo;varying vec4 vInfo;varying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvInfo=aInfo;vAt=position.xz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uTile;uniform vec3 uFoam;varying vec4 vInfo;varying vec2 vAt;').replace('#include <color_fragment>', `
         /* vInfo: radius, half size, strength, run of the water. -z of the sheet lies down the river */
-        vec2 p=vAt*vInfo.y;float r=vInfo.x,n=texture2D(uTile,vWorld.xz*.16+vec2(uTime*.05,0.)).a,m=texture2D(uTile,vWorld.xz*.37-vec2(0.,uTime*.09)).b;float l=length(p)-r+(n-.5)*.34;
-        float ring=(1.-smoothstep(.02,.16+.2*vInfo.w,l))*(.55+.45*step(.35,m));float back=-p.y-r*.2,side=abs(abs(p.x)-r*(.86+back*.10))+(m-.5)*.24;float tail=step(0.,back)*(1.-smoothstep(.05,.24,side))*(1.-smoothstep(.2,1.,back/(vInfo.y*.95-r*.2)))*vInfo.w*step(.3,n);
+        vec2 p=vAt*vInfo.y;float r=vInfo.x,n=texture2D(uTile,vWorld.xz*.16+vec2(uTime*.05,0.)).a,m=texture2D(uTile,vWorld.xz*.41-vec2(0.,uTime*.09)).a;float l=length(p)-r+(n-.5)*.34;
+        float ring=(1.-smoothstep(.0,.18+.2*vInfo.w,l))*(.45+.55*smoothstep(.3,.55,m));float back=-p.y-r*.2,side=abs(abs(p.x)-r*(.86+back*.10))+(m-.5)*.24;float tail=step(0.,back)*(1.-smoothstep(.05,.24,side))*(1.-smoothstep(.2,1.,back/(vInfo.y*.95-r*.2)))*vInfo.w*step(.3,n);
         diffuseColor=vec4(uFoam,clamp(max(ring,tail),0.,1.)*vInfo.z*.9);if(diffuseColor.a<.02)discard;`).replace('#include <opaque_fragment>', 'outgoingLight*=uDim;\n#include <opaque_fragment>');
     }), room); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; this.room = room; this.still = []; this.o = new THREE.Object3D(); this.n = 0; this.mesh.count = 0;
   }

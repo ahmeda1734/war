@@ -14,10 +14,10 @@ export function unpack(q) {
     ducks: q[14].map((r) => ({ id: r[0], x: r[1] / 100, y: r[2] / 100, a: r[3] / 100, s: DUCK[r[4]] ?? 'idle' })), s: q[15] / 100, turbo: q[16] / 10, wreck: WRECK[q[17]] ?? null, booms: q[18].map((b) => b / 50) };
 }
 const mix = (a, b, k) => a + (b - a) * k, turn = (a, b, k) => a + wrap(b - a) * k;
-/** the view between a and b; k may go a little past 1 when the line is late */
+/** the view between a and b; k may go a little past 1 when the line is late. `step`: over the edge of a waterfall the water's height jumps, and z with it */
 export function blend(a, b, k) {
   if (!a || a === b || b.t < a.t) return b; const n = Math.min(1, Math.max(0, k)), near = n < 0.5 ? a : b; if (Math.hypot(b.x - a.x, b.y - a.y) > 6) return near; // carried back to a station: no flight across the land
-  return { ...near, t: mix(a.t, b.t, k), s: mix(a.s, b.s, k), x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), a: turn(a.a, b.a, k), vx: mix(a.vx, b.vx, n), vy: mix(a.vy, b.vy, n), w: mix(a.w, b.w, n), z: mix(a.z, b.z, n), air: mix(a.air, b.air, n), amount: mix(a.amount, b.amount, n), heat: mix(a.heat, b.heat, n),
+  return { ...near, step: b.z - a.z > 0.75 ? [a.s, a.z, b.s, b.z, n] : null, t: mix(a.t, b.t, k), s: mix(a.s, b.s, k), x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), a: turn(a.a, b.a, k), vx: mix(a.vx, b.vx, n), vy: mix(a.vy, b.vy, n), w: mix(a.w, b.w, n), z: mix(a.z, b.z, n), air: mix(a.air, b.air, n), amount: mix(a.amount, b.amount, n), heat: mix(a.heat, b.heat, n),
     p: near.p.map((p, i) => { const q = a.p[i], r = b.p[i]; if (!q || !r) return p; return { ...p, c: q.c < 0 || r.c < 0 ? p.c : mix(q.c, r.c, n), a: turn(q.a, r.a, n), k: mix(q.k, r.k, n), h: mix(q.h, r.h, n), x: q.m && r.m ? mix(q.x, r.x, n) : p.x, y: q.m && r.m ? mix(q.y, r.y, n) : p.y }; }),
     ducks: near.ducks.map((d) => { const q = a.ducks.find((o) => o.id === d.id), r = b.ducks.find((o) => o.id === d.id); return q && r ? { ...d, x: mix(q.x, r.x, n), y: mix(q.y, r.y, n), a: turn(q.a, r.a, n) } : d; }), booms: near.booms.map((x, i) => (x <= 1 && a.booms[i] <= 1 && b.booms[i] <= 1 ? mix(a.booms[i], b.booms[i], n) : x)) };
 }

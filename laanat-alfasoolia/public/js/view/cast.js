@@ -1,6 +1,8 @@
 // The animals: one skinned mesh each, all their eyes in a single draw call, every movement made here from springs.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { dress } from './look.js';
+import { STUFF } from './matter.js';
 
 export const TINTS = [null, '#ff6b57', '#ffc233', '#5fd0c4', '#8f7bea', '#f29ac0', '#57606e', '#ffffff'];
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
@@ -22,9 +24,8 @@ export class Eyes {
     this.kind = new THREE.InstancedBufferAttribute(new Float32Array(EYES * 2), 2);   // pupil size, dizzy 0..1
     for (const a of [this.look, this.lid, this.kind]) a.setUsage(THREE.DynamicDrawUsage);
     ball.setAttribute('aLook', this.look); ball.setAttribute('aLid', this.lid); ball.setAttribute('aKind', this.kind);
-    const skin = new THREE.MeshStandardMaterial({ roughness: 0.22, metalness: 0 });
     this.clock = { value: 0 };
-    skin.onBeforeCompile = (s) => {
+    const skin = dress(new THREE.MeshStandardMaterial({ roughness: 0.22, metalness: 0 }), 'eyes', (s) => {
       s.uniforms.uClock = this.clock;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLook,aLid;attribute vec2 aKind;varying vec4 vLook,vLid;varying vec2 vKind;varying vec3 vBall;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLook=aLook;vLid=aLid;vKind=aKind;vBall=position;');
@@ -46,7 +47,7 @@ export class Eyes {
         paint=mix(paint,vLid.rgb*mix(1.,.35,line),lids);
         paint=mix(paint,paint*.55,(1.-lids)*(1.-smoothstep(.0,.22,-upper)));
         diffuseColor.rgb=paint;`);
-    };
+    }, { dim: true });
     this.mesh = new THREE.InstancedMesh(ball, skin, EYES);
     this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.name = 'eyes';
     this.list = [];
@@ -81,23 +82,26 @@ export async function readyCast(names, base) { const all = await loadCast(names,
 const LID = { sheep: '#b06c42', buffalo: '#565e70', donkey: '#a6acb8', dog: '#eaa05a', cat: '#f2a24d', jackal: '#d9a35c', horse: '#9a5836', duck: '#ffe08a' };
 
 export function skinOf(tint) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 });
   m.userData.hot = { value: 0 }; m.userData.wet = { value: 0 }; m.userData.tint = { value: new THREE.Color(tint ?? '#fff') }; m.userData.dye = { value: tint ? 1 : 0 };
-  m.onBeforeCompile = (s) => {
-    s.uniforms.uHot = m.userData.hot; s.uniforms.uTint = m.userData.tint; s.uniforms.uDye = m.userData.dye; s.uniforms.uWet = m.userData.wet;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uv;varying vec2 vMask;'.replace('attribute vec2 uv;', '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask=uv;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uHot,uDye,uWet;uniform vec3 uTint;varying vec2 vMask;')
+  return dress(m, 'skin', (s) => {
+    s.uniforms.uHot = m.userData.hot; s.uniforms.uTint = m.userData.tint; s.uniforms.uDye = m.userData.dye; s.uniforms.uWet = m.userData.wet; s.uniforms.uMatter = STUFF.uMatter;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vMask;varying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask=uv;vRest=position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform mediump sampler2DArray uMatter;uniform float uHot,uDye,uWet;uniform vec3 uTint;varying vec2 vMask;varying vec3 vRest;')
       .replace('#include <color_fragment>', `#include <color_fragment>
       float grey=dot(diffuseColor.rgb,vec3(.3,.5,.2));
       diffuseColor.rgb=mix(diffuseColor.rgb,uTint*(.18+grey*1.25),vMask.x*uDye);
-      diffuseColor.rgb*=1.-.28*uWet;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.13,.06),vMask.y*uHot*.86);`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.12,.03)*vMask.y*uHot*uHot*.75;');
-  };
-  return m;
+      float hair=(texture(uMatter,vec3(vRest.xy*1.3+vRest.z*.7,0.)).g+texture(uMatter,vec3(vRest.zy*vec2(2.3,1.1)+.4,17.)).g)*1.19;
+      diffuseColor.rgb*=mix(1.,hair,.34*(1.-uHot*vMask.y));
+      diffuseColor.rgb*=1.-.30*uWet;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.11,.045),vMask.y*min(1.,uHot)*.88);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.32,max(uWet*.8,vMask.y*uHot*.7));')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.10,.025)*vMask.y*uHot*uHot*.8;')
+      .replace('#include <opaque_fragment>', 'outgoingLight+=uHazeB*pow(1.-max(0.,dot(normalize(vViewPosition),normal)),3.)*(.16+.3*uWet)*uDim*(.35+diffuseColor.rgb);\n#include <opaque_fragment>');
+  }, { dim: true });
 }
 
-/** One animal on its seat. `group` looks at the pot with +Z. */
+/** One animal on its place of the ring. `group` looks at the pot with +Z, so its bottom is at -Z; walking the way the angles grow is towards -X. */
 export class Animal {
   constructor(name, tint, eyes, { shadow = true } = {}) {
     const from = loaded.get(name); this.name = name; this.eyes = eyes;
@@ -107,46 +111,51 @@ export class Animal {
     copy.traverse((o) => { if (order.includes(o.name)) bones[o.name] = o; else if (/^(eye|vent)/.test(o.name)) marks[o.name] = o; });
     mesh.bind(new THREE.Skeleton(order.map((n) => bones[n]), from.mesh.skeleton.boneInverses), mesh.matrixWorld);
     mesh.material = this.skin = skinOf(tint); mesh.castShadow = shadow; mesh.receiveShadow = shadow; mesh.frustumCulled = false; this.mesh = mesh;
-    this.group.add(copy); this.bones = bones; this.marks = marks; this.rest = {};
+    this.group.add(copy); this.body = copy; this.bones = bones; this.marks = marks; this.rest = {};
     for (const [n, b] of Object.entries(bones)) this.rest[n] = { p: b.position.clone() };
     this.pair = ['eyeL', 'eyeR'].map((n) => eyes.add(marks[n], n === 'eyeL' ? 1 : -1));
     for (const e of this.pair) { e.color.set(tint && !['sheep'].includes(name) ? tint : LID[name] ?? '#999'); }
-    this.puff = new Spring(170, 11); this.squash = new Spring(210, 9); this.nod = new Spring(90, 8); this.wag = new Spring(140, 6); this.lean = new Spring(70, 8); this.pitch = new Spring(70, 8); this.jig = new Spring(260, 7);
-    this.phase = Math.random() * 9; this.blink = 1 + Math.random() * 3; this.mood = {}; this.look = [0, 0]; this.state = { charge: 0, hot: 0 };
+    this.go = new Spring(190, 17); this.puff = new Spring(170, 11); this.squash = new Spring(210, 9); this.nod = new Spring(90, 8); this.wag = new Spring(140, 6); this.lean = new Spring(70, 8); this.pitch = new Spring(70, 8); this.jig = new Spring(260, 7); this.side = new Spring(90, 11); this.feet = 0; this.gait = 0;
+    this.phase = Math.random() * 9; this.blink = 1 + Math.random() * 3; this.mood = {}; this.look = [0, 0]; this.state = { on: false, heat: 0, hot: 0 };
   }
   dispose() { this.pair.forEach((e) => this.eyes.remove(e)); this.skin.dispose(); this.mesh.skeleton.dispose(); }
-  /** a push went out: the bottom snaps, the head is thrown */
-  fire(power) { this.squash.kick(-9 - 11 * power); this.nod.kick(3 + 5 * power); this.wag.kick(9 + 16 * power); this.jig.kick(7 * power); this.feel('relief', 0.55 + power * 0.7); }
+  /** the gas starts: the bottom snaps, the head is thrown */
+  fire(power) { this.squash.kick(-9 - 11 * power); this.nod.kick(3 + 5 * power); this.wag.kick(9 + 16 * power); this.jig.kick(7 * power); if (power > 0.9) this.feel('relief', 0.5); }
   hit(power = 1) { this.squash.kick(6 * power); this.nod.kick(-5 * power); this.jig.kick(10 * power); this.feel('ouch', 0.45 + 0.4 * power); }
   feel(mood, seconds) { this.mood = { [mood]: seconds, name: mood, left: seconds }; }
-  /** state: charge 0..1.7, hot 0..1, dizzy 0..1, swim 0..1, push {x, z} (what the ring did, in the animal's frame), gaze [x, y] */
+  /** state: on (gas runs), heat 0..1 (1 = the bang), lock 0..1 (after it), walk (radians a second along the ring), lean -1..1, hot (what the skin shows on top),
+   *  dizzy 0..1, swim 0..1, push {x, z} (what the raft did, in the animal's frame), gaze [x, y] */
   update(dt, t) {
-    const s = this.state, b = this.bones, r = this.rest, c = Math.min(1, s.charge), over = clamp(s.charge - 1), w = t * 2.1 + this.phase;
+    const s = this.state, b = this.bones, r = this.rest, go = clamp(this.go.step(dt, s.on ? 1 : 0), -0.15, 1.35), heat = clamp(s.heat ?? 0, 0, 1.15), red = clamp((heat - 0.44) / 0.5), lock = clamp(s.lock ?? 0), w = t * 2.1 + this.phase;
     this.mood.left -= dt; const mood = this.mood.left > 0 ? this.mood.name : null;
-    const tremble = (c > 0.55 ? (c - 0.55) * 0.02 : 0) + over * 0.05, shake = Math.sin(t * 71 + this.phase) * tremble, shake2 = Math.cos(t * 57 + this.phase) * tremble;
-    const puff = this.puff.step(dt, c * 0.42 + over * 0.3), sq = this.squash.step(dt), jig = this.jig.step(dt), breathe = Math.sin(w) * 0.018;
+    // a fine buzz while gas runs; near the bang the whole animal shakes
+    const quake = red * red * 0.06, buzz = go * 0.009, shake = Math.sin(t * 71 + this.phase) * (quake + buzz), shake2 = Math.cos(t * 57 + this.phase) * (quake + buzz), flap = go * (0.035 + 0.05 * heat) * Math.sin(t * (62 - 20 * heat) + this.phase);
+    const puff = this.puff.step(dt, heat * 0.66 + Math.max(0, go) * 0.08 - lock * 0.1), sq = this.squash.step(dt), jig = this.jig.step(dt), breathe = Math.sin(w * (1 + lock * 2.4)) * (0.018 + lock * 0.03);
     const push = s.push ?? { x: 0, z: 0 }, lean = this.lean.step(dt, clamp(-push.x * 0.09, -0.5, 0.5)), pitch = this.pitch.step(dt, clamp(push.z * 0.07, -0.4, 0.4));
-    b.butt.scale.set(1 + puff * 0.8 - sq * 0.02 + jig * 0.012, 1 + puff * 0.85 - sq * 0.02 + breathe * 0.5 - jig * 0.012, 1 + puff * 0.62 + sq * 0.045);
-    b.butt.position.set(r.butt.p.x + shake + jig * 0.004, r.butt.p.y + puff * 0.12 + shake2, r.butt.p.z + sq * 0.012 - puff * 0.04);
-    b.butt.rotation.set(-c * 0.16 - pitch * 0.4, 0, lean * 0.35);
-    b.belly.scale.set(1 + puff * 0.5 + breathe, 1 + puff * 0.42 + breathe, 1 + puff * 0.2);
-    b.chest.rotation.set(c * 0.16 + pitch * 0.5, 0, lean * 0.45); b.chest.position.y = r.chest.p.y + breathe * 0.4;
+    // steps along the ring
+    const walk = s.walk ?? 0, fast = clamp(Math.abs(walk) / 1.1); this.gait += (fast - this.gait) * Math.min(1, dt * 14); this.feet += Math.abs(walk) * dt * 7.5; const am = this.gait, foot = Math.sin(this.feet), hop = Math.abs(Math.cos(this.feet)) * am, way = Math.sign(walk || 1), over = this.side.step(dt, s.lean ?? 0);
+    this.body.position.set(-over * 0.13, hop * 0.11, -go * 0.05); this.body.rotation.set(0, way * am * 0.3, over * 0.34 + foot * am * 0.11 + way * am * 0.07);
+    b.butt.scale.set(1 + puff * 0.8 - sq * 0.02 + jig * 0.012 + flap, 1 + puff * 0.85 - sq * 0.02 + breathe * 0.5 - jig * 0.012 - flap * 0.8, 1 + puff * 0.62 + sq * 0.045 + go * 0.05);
+    b.butt.position.set(r.butt.p.x + shake + jig * 0.004, r.butt.p.y + puff * 0.12 + shake2 + go * 0.05, r.butt.p.z + sq * 0.012 - puff * 0.04 - go * 0.05);
+    b.butt.rotation.set(-go * 0.2 - red * 0.08 - pitch * 0.4, 0, lean * 0.35 + foot * am * 0.12);
+    b.belly.scale.set(1 + puff * 0.4 + breathe, 1 + puff * 0.34 + breathe, 1 + puff * 0.16);
+    b.chest.rotation.set(go * 0.2 + pitch * 0.5 + lock * 0.18, 0, lean * 0.45); b.chest.position.y = r.chest.p.y + breathe * 0.4;
     const nod = this.nod.step(dt), gaze = s.gaze ?? [0, 0]; this.look[0] += (gaze[0] - this.look[0]) * Math.min(1, dt * 7); this.look[1] += (gaze[1] - this.look[1]) * Math.min(1, dt * 7);
-    b.neck.rotation.set(c * 0.24 + nod * 0.03 + pitch * 0.5, this.look[0] * 0.4, lean * 0.5);
-    b.head.rotation.set(-c * 0.18 + nod * 0.05 + Math.sin(w * 0.9) * 0.03 - this.look[1] * 0.3, this.look[0] * 0.6 + shake * 2, lean * 0.4 + Math.sin(w * 0.55) * 0.05 + shake2 * 2);
-    b.head.scale.setScalar(1 + puff * 0.12);
-    const wag = this.wag.step(dt), up = c * 0.9 + over * 0.35;
-    b.tail1.rotation.set(up + wag * 0.05 + Math.sin(w * 1.3) * 0.06, 0, Math.sin(w * 1.7) * 0.22 + wag * 0.05 * Math.sin(t * 40)); b.tail2.rotation.set(up * 0.6 + wag * 0.04, 0, Math.sin(w * 1.7 - 0.8) * 0.3 + wag * 0.06 * Math.cos(t * 43));
-    const ears = c * 0.5 + (mood === 'ouch' ? 0.5 : 0) - nod * 0.03;
+    b.neck.rotation.set(go * 0.12 - red * 0.2 + nod * 0.03 + pitch * 0.5 + lock * 0.3, this.look[0] * 0.4, lean * 0.5);
+    b.head.rotation.set(-go * 0.14 - red * 0.28 + lock * 0.34 + nod * 0.05 + Math.sin(w * 0.9) * 0.03 - this.look[1] * 0.3, this.look[0] * 0.6 + shake * 2.4 - way * am * 0.2, lean * 0.4 + Math.sin(w * 0.55) * 0.05 + shake2 * 2.4 + lock * Math.sin(t * 2.6) * 0.16);
+    b.head.scale.setScalar(1 + puff * 0.1);
+    const wag = this.wag.step(dt), up = Math.max(0, go) * 0.75 + red * 0.5 - lock * 0.3, flag = go * Math.sin(t * 34 + this.phase) * 0.12;
+    b.tail1.rotation.set(up + wag * 0.05 + Math.sin(w * 1.3) * 0.06, 0, Math.sin(w * 1.7) * 0.22 + flag + wag * 0.05 * Math.sin(t * 40)); b.tail2.rotation.set(up * 0.6 + wag * 0.04, 0, Math.sin(w * 1.7 - 0.8) * 0.3 + flag * 1.6 + wag * 0.06 * Math.cos(t * 43));
+    const ears = go * 0.3 + red * 0.5 + (mood === 'ouch' ? 0.5 : 0) + lock * 0.5 - nod * 0.03;
     b.earL.rotation.set(ears * -0.7, 0, Math.sin(w * 1.1) * 0.06 - ears * 0.4 + jig * 0.03); b.earR.rotation.set(ears * -0.7, 0, -Math.sin(w * 1.1 + 1) * 0.06 + ears * 0.4 - jig * 0.03);
-    const grip = c * 0.12; b.armL.rotation.set(grip, 0, -grip); b.armR.rotation.set(grip, 0, grip); b.legL.rotation.set(0, 0, grip * 0.8); b.legR.rotation.set(0, 0, -grip * 0.8);
+    const grip = go * 0.12 + red * 0.1, reach = foot * am * 0.55; b.armL.rotation.set(grip + reach * 0.4, 0, -grip - Math.max(0, reach)); b.armR.rotation.set(grip - reach * 0.4, 0, grip + Math.max(0, -reach)); b.legL.rotation.set(-reach * 0.5, 0, grip * 0.8 + Math.max(0, -reach) * 0.6); b.legR.rotation.set(reach * 0.5, 0, -grip * 0.8 - Math.max(0, reach) * 0.6);
     if (s.swim) { const k = t * 9 + this.phase; b.armL.rotation.x = Math.sin(k) * 1.1 - 0.7; b.armR.rotation.x = Math.sin(k + 3.1) * 1.1 - 0.7; b.legL.rotation.x = Math.sin(k + 1.5) * 0.6; b.legR.rotation.x = Math.sin(k + 4.6) * 0.6; b.head.rotation.x -= 0.35; }
-    this.skin.userData.hot.value += ((s.hot ?? 0) - this.skin.userData.hot.value) * Math.min(1, dt * 9); this.skin.userData.wet.value += ((s.wet ?? 0) - this.skin.userData.wet.value) * Math.min(1, dt * 4);
+    const glow = Math.max(s.hot ?? 0, clamp((heat - 0.3) / 0.6) * (1 - 0.14 * red * (0.5 + 0.5 * Math.sin(t * 19)))); this.skin.userData.hot.value += (glow - this.skin.userData.hot.value) * Math.min(1, dt * 12); this.skin.userData.wet.value += ((s.wet ?? 0) - this.skin.userData.wet.value) * Math.min(1, dt * 4);
     this.blink -= dt; if (this.blink < -0.13) this.blink = 1.4 + Math.random() * 3.6;
-    let open = this.blink < 0 ? 0.04 : 0.82, low = 0.1, tilt = 0, pupil = 0.6, dizzy = s.dizzy ?? 0;
-    if (c > 0.12) { open = mix(open, 0.44, c); low = mix(low, 0.52, c); tilt = 0.75 * c; pupil = mix(0.6, 0.42, c); }
-    if (over > 0) { open = 1; low = 0; pupil = 0.26 + 0.05 * Math.sin(t * 40); tilt = -0.2; }
-    if (mood === 'relief') { open = 0.5; low = 0.42; tilt = -0.45; } else if (mood === 'ouch') { open = 0.12; low = 0.4; tilt = 0.6; } else if (mood === 'fear') { open = 1; low = 0; pupil = 0.3; tilt = -0.35; } else if (mood === 'joy') { open = 0.72; low = 0.62; tilt = -0.15; } else if (mood === 'proud') { open = 0.45; low = 0.3; tilt = 0.3; }
+    let open = this.blink < 0 ? 0.04 : 0.82, low = 0.1, tilt = 0, pupil = 0.6; const dizzy = Math.max(s.dizzy ?? 0, lock > 0.55 ? 1 : 0);
+    if (go > 0.1) { const k = Math.min(1, go); open = mix(open, 0.52, k); low = mix(low, 0.46, k); tilt = 0.6 * k; pupil = mix(0.6, 0.48, k); }
+    if (red > 0.12) { open = mix(open, 1, Math.min(1, red * 1.6)); low = mix(low, 0, red); pupil = mix(pupil, 0.25 + 0.05 * Math.sin(t * 40), Math.min(1, red * 1.5)); tilt = mix(tilt, -0.25, red); }
+    if (mood === 'relief') { open = 0.5; low = 0.42; tilt = -0.45; } else if (mood === 'ouch') { open = 0.12; low = 0.4; tilt = 0.6; } else if (mood === 'fear') { open = 1; low = 0; pupil = 0.3; tilt = -0.35; } else if (mood === 'joy') { open = 0.72; low = 0.62; tilt = -0.15; } else if (mood === 'proud') { open = 0.45; low = 0.3; tilt = 0.3; } else if (lock > 0 && lock <= 0.55) { open = 0.36; low = 0.2; tilt = -0.5; }
     for (const e of this.pair) { e.look[0] = this.look[0] * 0.55 + shake * 3; e.look[1] = this.look[1] * 0.5 + 0.12; e.open = open; e.low = low; e.tilt = tilt; e.pupil = pupil; e.dizzy = dizzy; }
   }
 }
