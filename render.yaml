@@ -91,3 +91,26 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+
+  - type: web
+    name: laanat-alfasoolia
+    runtime: node
+    rootDir: laanat-alfasoolia
+    plan: free
+    region: frankfurt
+    # the build squeezes every file once, so that waking up is quick
+    buildCommand: npm ci --omit=dev --no-audit --no-fund && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - laanat-alfasoolia/**
+      ignoredPaths:
+        - "**/*.md"
+        - laanat-alfasoolia/docs/**
+        - laanat-alfasoolia/test/**
+        - laanat-alfasoolia/tools/**
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

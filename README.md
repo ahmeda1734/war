@@ -10,6 +10,7 @@
 | [alfasil](alfasil) | لعبة الفاصل، ضحك وتحقيق للربع من ٣ لـ١٢ لاعب، كلمن من موبايله: https://alfasil-3u6y.onrender.com |
 | [sawalif](sawalif) | سوالف الچذابين، چذب وغدر للربع من ٣ لـ١٢ لاعب، كلمن من موبايله: https://sawalif-3u6y.onrender.com |
 | [mafia-almahalla](mafia-almahalla) | مافيا المحلة، ورق سرّي وحَكَم للربع من ٤ لـ١٢ لاعب، كلمن من موبايله: https://mafia-almahalla-3u6y.onrender.com |
+| [laanat-alfasoolia](laanat-alfasoolia) | لعنة الفاصولية، نجادة تمشي بالضرط وجدر لازم يوصل للعرس، ٣D، تعاون من ٢ لـ٤ لاعبين، كلمن من موبايله |
 
 **السكلز** صارت بمستودع خاص بيها: [مكتبة السكلز](https://github.com/ahmeda1734/skills). المحادثة على هذا المستودع تجيبها من هناك وحدها.
 

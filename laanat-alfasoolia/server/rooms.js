@@ -52,7 +52,7 @@ export class Rooms {
   constructor({ R, cast, sit, drop }) { Object.assign(this, { R, cast, sit, drop }); this.all = new Map(); this.loop = setInterval(() => { const now = performance.timeOrigin + performance.now(); for (const r of this.all.values()) try { r.step(now); } catch (e) { console.error(r.code, e); r.run = null; r.phase = 'lobby'; r.lobby(); } }, 1000 / 60); this.broom = setInterval(() => this.sweep(), 5000); }
   stop() { clearInterval(this.loop); clearInterval(this.broom); for (const r of this.all.values()) r.run?.free(); this.all.clear(); }
   sweep(now = Date.now()) { for (const r of this.all.values()) { const on = r.here.length; if (on) r.used = now; if ((!on && now - r.used > 30 * MINUTE) || now - r.input > 180 * MINUTE) { for (const p of r.here) this.drop(p.sid, 'old'); r.run?.free(); this.all.delete(r.code); continue; } const h = r.who(r.host); if (on && (!h || (!h.sid && now - h.off > CROWN))) { r.host = r.here[0].id; r.tell(); } } }
-  get(code) { const r = this.all.get(String(code ?? '')); if (!r) throw new Oops('ماكو هيج غرفة. تأكد من الرمز.', true); return r; }
+  get(code) { const r = this.all.get(String(code ?? '')); if (!r) throw new Oops('ماكو هيچ غرفة. تأكد من الرمز.', true); return r; }
 
   create(who) { if (this.all.size >= 400) throw new Oops('السيرفر مليان هسه، جرّب بعد شوية.'); let code; do code = String(randomInt(1000, 10_000)); while (this.all.has(code)); const r = new Room(this, code); this.all.set(code, r); r.at = Date.now(); return this.join(code, who); }
   join(code, who) {
