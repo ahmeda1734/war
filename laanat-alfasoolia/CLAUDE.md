@@ -13,11 +13,12 @@ nothing paid, nothing without a licence, and when something cannot be downloaded
 
 ```
 npm start                       # page and rooms on $PORT, 3000 by default
-npm test                        # rules, the line, rooms, and bots playing the whole story, about a minute
+npm test                        # rules, the line, rooms, and bots playing the whole story, about ten seconds
 npm run build                   # squeezes every file once into .squeezed/ (what Render runs)
 node tools/people.mjs [chapter] # how often clumsy made-up people finish: the measure of difficulty
 node tools/bots.mjs [chapter]   # good players: can it be done, how long does it take, where does it hurt
 node tools/film.mjs …           # pictures and clips with sound of any moment, without a phone; usage at its top
+node tools/preview.mjs OUT       # the page as a folder that plays alone, for a private link
 node tools/animals.mjs [name…]  # sculpts public/models/*.glb
 node tools/pictures.mjs [what]  # faces, chapter pictures, logo, icons, invitation; again after the look has changed
 node tools/vendor.mjs           # public/vendor: again after a new version, or when a view file uses another THREE name
@@ -58,8 +59,8 @@ The server runs the one true `Run` of a room; phones send only what the finger d
 - Everything random in the rules comes from the run's own dice. `Math.random` in `sim.js` would make tests lie.
 - The camera never turns with the raft.
 - A phone that loses its line keeps its seat; a bot sits there after 2.5 s and stands up when the phone is back.
-- Without `data-v` on `<html>` (put there by our server) the page plays alone and asks for nothing from outside. A private
-  preview link is just the files of `public/` with `shared/` beside `js/`.
+- Without `data-v` on `<html>` (put there by our server) the page plays alone and asks for nothing from outside. That is what
+  `tools/preview.mjs` relies on.
 - Mid-range phones: under 60 draw calls and about 200,000 triangles with shadows. `pace()` in `main.js` lowers the sharpness
   by itself, and leaves it alone when that does not help.
 - One material shape with two meanings needs its own `customProgramCacheKey`, or three.js gives both the same program.

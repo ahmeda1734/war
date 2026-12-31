@@ -128,7 +128,7 @@ export class Land {
     const g = reeds.map((q, i) => ({ x: q.x, y: q.y, s: [q.r * 1.06, 0.92 + ((i * 7) % 5) * 0.07, q.r * 1.06], r: i * 1.9, ref: i, dry: q.dry })); this.reeds = [this.#scatter(this.made.reed, this.reedy, g.filter((q) => !q.dry)), this.#scatter(this.made.dry, this.reedy, g.filter((q) => q.dry))];
     const rings = [...reeds.map((q, i) => ({ x: q.x, y: q.y, s: q.r * 0.98, h: 0.03, ref: i })), ...rocks.map((q) => ({ x: q.x, y: q.y, s: q.r * 1.0, h: 0.03 }))]; this.foam.uniforms.uTone.value.set(look.foam); this.pond.uniforms.uTone.value.set(look.light); this.reeds.push(this.#scatter([this.disc], this.foam, rings, { shadow: false, order: 1 }), this.#scatter([this.disc], this.pond, rings.map((q) => ({ ...q, h: 0.034 })), { shadow: false, order: 2 }));
     for (const b of chapter.bridges ?? []) { const m = new THREE.Mesh(bridgeGeometry(river.half(b.y)), this.wood); m.position.set(river.middle(b.y), 0, -b.y); m.castShadow = true; this.group.add(m); }
-    if (!chapter.pool) { const m = new THREE.Mesh(landingGeometry(river.half(chapter.length)), this.wood); m.position.set(river.middle(chapter.length), 0, -chapter.length - 1.5); m.castShadow = true; this.group.add(m); }
+    if (!chapter.pool) { const gate = chapter.length - 3, m = new THREE.Mesh(landingGeometry(river.half(gate)), this.wood); m.position.set(river.middle(gate), 0, -gate); /* so the raft comes to rest beyond the flags, in full view */ m.castShadow = true; this.group.add(m); }
     this.group.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
   }
   /** the end of the way: a landing of sand right across the water, the guest house on it, the sheikh and everybody who is hungry */

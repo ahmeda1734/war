@@ -276,7 +276,7 @@ export class Run {
   #height(dt) {
     if (this.z <= 0 && this.vz <= 0) return; this.vz -= JUMP.gravity * dt; this.z += this.vz * dt; if (this.z > 0) return;
     const c = this.body.translation(), bridge = (this.chapter.bridges ?? []).find((b) => Math.abs(b.y - c.y) < 0.75 + RAFT.ring * 0.8), v = this.body.linvel();
-    if (bridge && this.flying) { this.z = 0.02; this.vz = 4.4; this.body.setLinvel({ x: v.x * 0.5, y: c.y > bridge.y - 1.2 ? 3.2 : -3.4 }, true); this.tell('boing', {}); this.#spill(0.03, null, 'shock'); return; }
+    if (bridge && this.flying) { const over = c.y > bridge.y - 1.2; this.z = 0.02; this.vz = 4.4; this.body.setLinvel({ x: v.x * 0.5, y: over ? 3.2 : -3.4 }, true); this.tell('boing', { w: over ? 'over' : 'back' }); this.#spill(0.03, null, 'shock'); return; }
     const p = Math.min(1.6, -this.vz / 6); this.z = 0; this.vz = 0; if (this.flying) this.#fly(false); this.tell('land', { p: +p.toFixed(2) }); if (p > 0.6) this.#spill(0.012 * p, null, 'shock');
   }
   #pot(dt) {
