@@ -13,7 +13,7 @@ export function setMute(on) { muted = on; try { localStorage.setItem('fasoolia.m
 export function open(context) {
   if (ctx && !context) return ctx; const Kind = globalThis.AudioContext ?? globalThis.webkitAudioContext; if (!context && !Kind) return null;
   ctx = context ?? new Kind({ latencyHint: 'interactive' }); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* only on iPhones */ }
-  const press = ctx.createDynamicsCompressor(); press.threshold.value = -14; press.ratio.value = 5; press.attack.value = 0.003; press.release.value = 0.18; bus = ctx.createGain(); bus.gain.value = muted ? 0 : 0.9; bus.connect(press).connect(ctx.destination);
+  const press = ctx.createDynamicsCompressor(); press.threshold.value = -14; press.ratio.value = 5; press.attack.value = 0.003; press.release.value = 0.18; bus = ctx.createGain(); bus.gain.value = muted ? 0 : 0.9; const last = ctx.createWaveShaper(), curve = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 2, a = Math.abs(x); curve[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); } last.curve = curve; const half = ctx.createGain(); half.gain.value = 0.5; bus.connect(press).connect(half).connect(last).connect(ctx.destination); // rounds off what is too loud instead of crackling
   echo = ctx.createGain(); const d = ctx.createDelay(1), back = ctx.createGain(), dull = ctx.createBiquadFilter(); d.delayTime.value = 0.27; back.gain.value = 0.42; dull.type = 'lowpass'; dull.frequency.value = 1500; echo.gain.value = 0.42; echo.connect(d).connect(dull).connect(bus); dull.connect(back).connect(d);
   hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const h = hiss.getChannelData(0); for (let i = 0; i < h.length; i++) h[i] = Math.random() * 2 - 1; return ctx;
 }
@@ -53,12 +53,12 @@ function throat(at, base, parts, vol = 0.8) {
 export function cry(animal, { at = 0, vol = 1, high = 1 } = {}) {
   const k = high; switch (animal) {
     case 'buffalo': return throat(at, 112 * k, [['m', 0.22, 0.95, 1.05, 0.8], ['u', 0.32, 1.08, 1.22], ['o', 0.5, 1.22, 0.86]], 1.1 * vol);
-    case 'donkey': throat(at, 520 * k, [['i', 0.2, 1, 1.35, 0.7], ['-', 0.03], ['a', 0.3, 0.52, 0.4], ['-', 0.05], ['i', 0.18, 1, 1.4, 0.7], ['-', 0.03], ['a', 0.38, 0.5, 0.36]], 0.95 * vol); return noise(at, 0.2, { f: 1900, to: 2900, q: 2, vol: 0.3 * vol, a: 0.05 });
+    case 'donkey': throat(at, 520 * k, [['i', 0.2, 1, 1.35, 0.7], ['-', 0.03], ['a', 0.3, 0.52, 0.4], ['-', 0.05], ['i', 0.18, 1, 1.4, 0.7], ['-', 0.03], ['a', 0.38, 0.5, 0.36]], 0.6 * vol); return noise(at, 0.2, { f: 1900, to: 2900, q: 2, vol: 0.3 * vol, a: 0.05 });
     case 'sheep': return throat(at, 330 * k, [['m', 0.07, 1, 1, 0.7], ['ae', 0.75, 1.06, 0.9, 1, 8.5]], 0.95 * vol);
     case 'dog': for (const t of [0, 0.2]) { throat(at + t, 300 * k, [['a', 0.05, 1.1, 1.5], ['o', 0.09, 1.4, 0.7]], 1.1 * vol); noise(at + t, 0.09, { f: 900, to: 500, q: 0.8, vol: 0.5 * vol }); } return;
-    case 'cat': return throat(at, 520 * k, [['m', 0.08, 0.9, 1, 0.6], ['i', 0.16, 1, 1.35, 0.8], ['a', 0.26, 1.35, 1.2], ['u', 0.2, 1.15, 0.8, 0.8]], 0.8 * vol);
-    case 'jackal': return throat(at, 470 * k, [['u', 0.2, 0.8, 1.3, 0.8], ['o', 0.55, 1.35, 1.5], ['u', 0.35, 1.45, 1]], 0.8 * vol);
-    case 'horse': return throat(at, 760 * k, [['i', 0.25, 1.25, 1.35, 0.9, 13], ['e', 0.4, 1.3, 0.8, 1, 13], ['a', 0.3, 0.75, 0.45, 0.8, 12]], 0.85 * vol);
+    case 'cat': return throat(at, 520 * k, [['m', 0.08, 0.9, 1, 0.6], ['i', 0.16, 1, 1.35, 0.8], ['a', 0.26, 1.35, 1.2], ['u', 0.2, 1.15, 0.8, 0.8]], 0.5 * vol);
+    case 'jackal': return throat(at, 470 * k, [['u', 0.2, 0.8, 1.3, 0.8], ['o', 0.55, 1.35, 1.5], ['u', 0.35, 1.45, 1]], 0.42 * vol);
+    case 'horse': return throat(at, 760 * k, [['i', 0.25, 1.25, 1.35, 0.9, 13], ['e', 0.4, 1.3, 0.8, 1, 13], ['a', 0.3, 0.75, 0.45, 0.8, 12]], 0.5 * vol);
     case 'duck': for (const [t, v] of [[0, 1], [0.17, 0.8], [0.3, 0.6]]) throat(at + t, 430 * k, [['ae', 0.11, 1.15, 0.85]], 0.8 * vol * v); return;
   }
 }
@@ -68,9 +68,9 @@ export function talk(text, animal, { at = 0, vol = 0.55 } = {}) { const base = 1
 // ---- the game's own ---------------------------------------------------------------------------------------------------
 export function fart(power, animal, kind = '', pan = 0) {
   const v = VOICE[animal] ?? 1, wild = rnd(0.93, 1.07);
-  if (kind === 'laban') return play(one(FARTS.small, 's'), { rate: 1.55 * v * wild, gain: 0.55, pan }); if (kind === 'rapid') return play(one(FARTS.small, 's'), { rate: 1.12 * v * wild, gain: 0.8, pan });
-  if (power >= 1.18) { play(one(FARTS.huge, 'h'), { rate: 1.08 * v ** 0.7 * wild, gain: 1.15, pan, cut: 2.1, far: true }); play('cannon3', { gain: 0.5, rate: 0.8, pan }); tone(0, 150, 0.5, { to: 48, vol: 0.5 }); return; }
-  const set = power < 0.36 ? 'small' : power < 0.78 ? 'mid' : 'big'; play(one(FARTS[set], set), { rate: v * (1.16 - 0.2 * power) * wild, gain: 0.72 + 0.4 * power, pan, cut: 0.28 + 1.15 * power, far: power > 0.9 }); if (power > 0.6) tone(0, 170, 0.22, { to: 60, vol: 0.28 * power }); if (Math.random() < 0.13) play(one(['slime3', 'slime9', 'slime13'], 'w'), { gain: 0.6, at: 0.12 * power, pan });
+  if (kind === 'laban') return play(one(FARTS.small, 's'), { rate: 1.55 * v * wild, gain: 1, pan }); if (kind === 'rapid') return play(one(FARTS.small, 's'), { rate: 1.12 * v * wild, gain: 1.15, pan });
+  if (power >= 1.18) { play(one(FARTS.huge, 'h'), { rate: 1.08 * v ** 0.7 * wild, gain: 1.5, pan, cut: 2.1, far: true }); play('cannon3', { gain: 0.5, rate: 0.8, pan }); tone(0, 150, 0.5, { to: 48, vol: 0.5 }); return; }
+  const set = power < 0.36 ? 'small' : power < 0.78 ? 'mid' : 'big'; play(one(FARTS[set], set), { rate: v * (1.16 - 0.2 * power) * wild, gain: 1.05 + 0.5 * power, pan, cut: 0.28 + 1.15 * power, far: power > 0.9 }); if (power > 0.6) tone(0, 170, 0.22, { to: 60, vol: 0.28 * power }); if (Math.random() < 0.13) play(one(['slime3', 'slime9', 'slime13'], 'w'), { gain: 0.6, at: 0.12 * power, pan });
 }
 /** the rubbery strain of holding it in; one per seat, follows the charge until stop() */
 const strains = new Map();
@@ -82,13 +82,13 @@ export function strain(i, charge, over, animal) {
 export function ease(i) { const s = strains.get(i); if (!s) return; strains.delete(i); const t = ctx.currentTime; s.g.gain.setTargetAtTime(0.0001, t, 0.015); s.wg.gain.setTargetAtTime(0.0001, t, 0.015); for (const x of s.all) x.stop(t + 0.12); }
 export const easeAll = () => { for (const i of [...strains.keys()]) ease(i); };
 let flowing = null;
-export function river(on) { if (!on || flowing || !ctx || !bank.get('water2')) return; const s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter(); s.buffer = bank.get('water2'); s.loop = true; s.loopStart = 0.12; s.loopEnd = 0.12 + 7.014127; f.type = 'lowpass'; f.frequency.value = 1400; g.gain.value = 0.16; s.connect(f).connect(g).connect(bus); s.start(0, 0.12); flowing = { s, g, f }; }
+export function river(on) { if (!on || flowing || !ctx || !bank.get('water2')) return; const s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter(); s.buffer = bank.get('water2'); s.loop = true; s.loopStart = 0.12; s.loopEnd = 0.12 + 7.014127; f.type = 'lowpass'; f.frequency.value = 1400; g.gain.value = 0.4; s.connect(f).connect(g).connect(bus); s.start(0, 0.12); flowing = { s, g, f }; }
 /** the river gets louder with speed */
-export function rush(speed) { if (!flowing) return river(true); flowing.g.gain.setTargetAtTime(0.09 + clamp(speed / 9) * 0.34, ctx.currentTime, 0.2); flowing.f.frequency.setTargetAtTime(900 + 2600 * clamp(speed / 7), ctx.currentTime, 0.2); }
+export function rush(speed) { if (!flowing) return river(true); flowing.g.gain.setTargetAtTime(0.34 + clamp(speed / 9) * 1.1, ctx.currentTime, 0.2); flowing.f.frequency.setTargetAtTime(900 + 2600 * clamp(speed / 7), ctx.currentTime, 0.2); }
 
 const SCALE = [0, 1.5, 3, 5, 7, 8, 10, 12, 13.5, 15, 17, 19]; let run = 0, runAt = 0; // bayati, the scale of the songs at home
 export const SOUND = {
-  tap: () => tone(0, 520, 0.07, { to: 300, vol: 0.2 }), pop: () => tone(0, 300, 0.11, { to: 760, vol: 0.28 }), no: () => { tone(0, 233, 0.12, { type: 'square', vol: 0.16, cut: 1500 }); tone(0.12, 185, 0.18, { type: 'square', vol: 0.16, cut: 1500 }); },
+  tap: () => tone(0, 520, 0.07, { to: 300, vol: 0.4 }), pop: () => tone(0, 300, 0.11, { to: 760, vol: 0.5 }), no: () => { tone(0, 233, 0.12, { type: 'square', vol: 0.16, cut: 1500 }); tone(0.12, 185, 0.18, { type: 'square', vol: 0.16, cut: 1500 }); },
   bean: () => { const now = ctx?.currentTime ?? 0; run = now - runAt < 1.3 ? Math.min(run + 1, SCALE.length - 1) : 0; runAt = now; const f = 392 * 2 ** (SCALE[run] / 12); bell(0, f, 0.2, 0.22); play('bubble2', { gain: 0.35, rate: 1 + run * 0.05 }); },
   food: () => { [0, 0.07, 0.14, 0.21].forEach((t, i) => bell(t, 440 * 2 ** (SCALE[i * 2] / 12), 0.22)); throat(0.1, 230, [['m', 0.12, 1, 1.2, 0.8], ['a', 0.1, 1.2, 1.1], ['m', 0.16, 1.1, 0.9, 0.8]], 0.5); },
   splash: (p = 1) => play(one(p > 0.8 ? ['splash1', 'splash7', 'splash11', 'splash4'] : ['splash6', 'splash9', 'splash10', 'splash15', 'splash8'], p > 0.8 ? 'sb' : 'ss'), { gain: 0.35 + 0.5 * Math.min(1.2, p), rate: rnd(0.9, 1.1) }),
@@ -98,7 +98,7 @@ export const SOUND = {
   boing: () => { tone(0, 190, 0.55, { to: 520, type: 'triangle', vol: 0.5, wob: 90, rate: 15 }); tone(0, 95, 0.4, { to: 260, vol: 0.3 }); },
   hole: () => { tone(0, 900, 0.05, { to: 200, type: 'square', vol: 0.4 }); noise(0.03, 1.5, { f: 5200, to: 2600, q: 0.9, vol: 0.5, a: 0.01 }); tone(0.05, 1500, 1.3, { to: 500, type: 'sawtooth', vol: 0.05, wob: 220, rate: 34, cut: 3000 }); },
   pump: (p = 1) => { fart(p * 0.7, 'sheep'); tone(0, 200, 0.24, { to: 420, type: 'triangle', vol: 0.3 }); }, mended: () => { bell(0, 523); bell(0.08, 659); bell(0.16, 784); },
-  spill: (n = 0.03) => { play(one(['slime3', 'slime9', 'slime13'], 'w'), { gain: 0.7, rate: rnd(0.9, 1.1) }); play('metal-hit5', { gain: 0.25 + Math.min(0.4, n * 5), rate: 0.7 }); }, slap: () => { play(one(['hit4', 'hit5'], 'h'), { gain: 1, rate: 1.1 }); noise(0, 0.08, { type: 'lowpass', f: 4200, vol: 0.9 }); }, whoosh: () => noise(0, 0.3, { f: 600, to: 2800, q: 0.9, vol: 0.7, a: 0.12 }),
+  spill: (n = 0.03) => { play(one(['slime3', 'slime9', 'slime13'], 'w'), { gain: 0.7, rate: rnd(0.9, 1.1) }); play('metal-hit5', { gain: 0.25 + Math.min(0.4, n * 5), rate: 0.7 }); }, slap: () => { play(one(['hit4', 'hit5'], 'h'), { gain: 2.2, rate: 1.1 }); noise(0, 0.1, { type: 'lowpass', f: 4200, vol: 1.7 }); tone(0, 210, 0.09, { to: 90, vol: 0.5 }); }, whoosh: () => noise(0, 0.3, { f: 600, to: 2800, q: 0.9, vol: 0.7, a: 0.12 }),
   burst: () => { play('bang8', { gain: 1, rate: 0.8, far: true }); fart(1.3, 'buffalo'); tone(0, 320, 0.9, { to: 60, type: 'sawtooth', vol: 0.2, cut: 900 }); }, leap: () => { play('cannon3', { gain: 0.9, rate: 0.7, far: true }); tone(0, 160, 0.9, { to: 900, type: 'triangle', vol: 0.3, wob: 40, rate: 12 }); for (let i = 0; i < 4; i++) fart(0.9 + i * 0.1, ['buffalo', 'donkey', 'sheep', 'dog'][i]); },
   dizzy: () => [0, 0.16, 0.32, 0.48].forEach((t, i) => tone(t, 700 + 130 * (i % 2), 0.16, { type: 'triangle', vol: 0.2, wob: 60, rate: 9 })), chorus: (n = 2) => { for (let i = 0; i < n + 1; i++) bell(i * 0.06, 523 * 2 ** (SCALE[i * 2] / 12), 0.2); }, go: () => { [0, 0.16, 0.32].forEach((t, i) => { bell(t, [392, 494, 587][i]); tak(t, 0.6); }); dum(0.48); bell(0.48, 784, 0.3, 0.6); },
   star: (i = 0) => { bell(0, 523 * 2 ** (i * 4 / 12), 0.3, 0.7); play('firework1', { gain: 0.3, rate: 1.3 }); }, win: () => { [[0, 392], [0.14, 392], [0.28, 392], [0.42, 523], [0.7, 466], [0.84, 523], [1, 659]].forEach(([t, f], i) => { const d = i === 6 ? 0.9 : 0.16; tone(t, f, d, { type: 'sawtooth', vol: 0.18, cut: 2600, a: 0.015 }); tone(t, f / 2, d, { type: 'sawtooth', vol: 0.12, cut: 1500, a: 0.015 }); }); [0, 0.28, 0.42, 0.7, 1].forEach((t) => dum(t, 0.7)); [0.14, 0.56, 0.84].forEach((t) => tak(t, 0.7)); halhoola(1.2); },
