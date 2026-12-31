@@ -43,7 +43,8 @@ class Room {
   /** a row from a phone: [what, x, y, seconds held] */
   finger(id, m) {
     const i = this.seatOf(id), r = this.run; this.input = Date.now(); if (i < 0 || !r || this.bots.has(i)) return; const [k, x, y, t] = m;
-    if (k === 'p') r.press(i, num(x), num(y)); else if (k === 'a') r.aim(i, num(x), num(y)); else if (k === 'r') { r.aim(i, num(x), num(y)); r.release(i, Number.isFinite(t) ? Math.max(0, Math.min(3, t)) : null); } else if (k === 'c') r.cancel(i); else if (k === 'k') r.act(i); else if (k === 't') r.patch(i, !!x); else if (k === 'u') r.pull(i, !!x); else if (k === 'h') r.stop(i);
+    if (k === 'p') { if (r.p[i].gap < 0.12) r.p[i].gap = 0; r.press(i, num(x), num(y)); } // the release before it may have been held up on the way: the phone has kept the pause
+    else if (k === 'a') r.aim(i, num(x), num(y)); else if (k === 'r') { r.aim(i, num(x), num(y)); r.release(i, Number.isFinite(t) ? Math.max(0, Math.min(3, t)) : null); } else if (k === 'c') r.cancel(i); else if (k === 'k') r.act(i); else if (k === 't') r.patch(i, !!x); else if (k === 'u') r.pull(i, !!x); else if (k === 'h') r.stop(i);
   }
 }
 

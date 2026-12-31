@@ -1,0 +1,48 @@
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { friend, until, wait } from './help.js';
+import { startServer } from '../server/index.js';
+import { unpack } from '../shared/wire.js';
+let site; before(async () => { site = await startServer({ port: 0, host: '127.0.0.1' }); }); after(() => site.stop());
+const pair = async (a = {}, b = {}) => { const A = await friend(site.port, { animal: 'donkey', tint: 0, name: 'أول', ...a }), B = await friend(site.port, { animal: 'donkey', tint: 0, name: 'ثاني', ...b }); const { code } = await A.create(); await B.join(code); await until(() => B.go && A.room?.people.length === 2 && A.go?.seats.length === 2); return { A, B, code, bye: () => { A.close(); B.close(); } }; };
+
+test('one makes a room, a friend comes in by its number, both swim in the same pool', async () => {
+  const { A, B, code, bye } = await pair(); assert.match(code, /^\d{4}$/); assert.equal(A.room.host, A.seat.id); assert.equal(A.go.chapter, 0); assert.deepEqual(A.go.seats.map((s) => s.id), [A.seat.id, B.seat.id]); const [p, q] = A.room.people; assert.equal(p.animal, q.animal); assert.notEqual(p.tint, q.tint, 'the same animal gets another colour');
+  assert.ok(!JSON.stringify([A.room, A.go]).includes(B.seat.key), 'nobody hears a friend’s key'); await until(() => A.shots.length > 5 && B.shots.length > 5); A.put('p', 0, 1); await wait(400); A.put('r', 0, 1, 0.4); await until(() => B.seen.some((e) => e.k === 'fart' && e.s === 0)); assert.ok(A.seen.some((e) => e.k === 'fart' && e.s === 0)); bye();
+});
+test('a chapter starts only for the host, and the raft moves for everybody alike', async () => {
+  const { A, B, bye } = await pair(); const no = await B.act('start', { c: 1 }); assert.equal(no.ok, false); assert.ok((await A.act('start', { c: 1 })).ok); await until(() => B.go.chapter === 1 && B.shots.length > 3); await until(() => A.shots.length > 3); const t = B.shots.map((s) => s[1][0]); assert.deepEqual(t, [...t].sort((a, b) => a - b)); assert.equal(B.shots[0][0], B.go.n);
+  for (let k = 0; k < 3; k++) { A.put('p', 0, 1); B.put('p', 0, 1); await wait(500); A.put('r', 0, 1, 0.5); B.put('r', 0, 1, 0.5); await wait(250); } const v = unpack(B.shots.at(-1)[1]); assert.ok(v.y > 4, `went ${v.y}`); assert.equal(v.p.length, 2); assert.ok(B.seen.filter((e) => e.k === 'fart').length >= 4); bye();
+});
+test('a finger moves only the own animal', async () => { const { A, B, bye } = await pair(); await until(() => A.shots.length > 2); B.put('p', 0, 1); await wait(300); B.put('r', 0, 1, 0.3); await until(() => A.seen.some((e) => e.k === 'fart')); assert.ok(A.seen.filter((e) => e.k === 'fart').every((e) => e.s === 1)); bye(); });
+test('the line breaks: a bot holds the seat, and with the key the same seat is there again', async () => {
+  const { A, B, code, bye } = await pair(); await A.act('start', { c: 1 }); await until(() => B.go.chapter === 1); const key = B.seat; B.close(); await until(() => A.room.people[1].on === false); const room = site.rooms.get(code); await until(() => room.bots.has(1), 4500); const n = A.seen.length; await until(() => A.seen.slice(n).some((e) => e.k === 'fart' && e.s === 1), 6000);
+  const C = await friend(site.port); const r = await C.ask('back', { code, key: key.key }); assert.ok(r.ok); assert.equal(r.id, key.id); await until(() => C.go?.again && C.shots.length > 2); assert.equal(C.go.chapter, 1); await until(() => !room.bots.has(1)); assert.ok(A.room.people[1].on); C.close(); bye();
+});
+test('the newest screen of a seat wins', async () => { const { A, B, code, bye } = await pair(); const C = await friend(site.port); await C.ask('back', { code, key: A.seat.key }); await until(() => A.out === 'taken'); assert.equal((await A.act('start', { c: 1 })).gone, true); assert.ok((await C.act('start', { c: 1 })).ok); C.close(); bye(); });
+test('wrong doors say so in plain words', async () => {
+  const A = await friend(site.port); const no = await A.ask('join', { code: '0000', who: {} }); assert.equal(no.ok, false); assert.equal(no.gone, true); assert.match(no.err, /غرفة/); assert.equal((await A.ask('back', { code: '1234', key: 'x' })).ok, false); assert.equal((await A.act('start')).gone, true); A.close();
+  const { B, code, bye } = await pair(); const more = [await friend(site.port), await friend(site.port), await friend(site.port)]; assert.ok((await more[0].ask('join', { code, who: { animal: 'dog' } })).ok); assert.ok((await more[1].ask('join', { code, who: { animal: 'cat' } })).ok); const full = await more[2].ask('join', { code, who: {} }); assert.equal(full.ok, false); assert.match(full.err, /أربعة/); void B; for (const m of more) m.close(); bye();
+});
+test('who comes late takes over from a bot, or looks on until the next round', async () => {
+  const A = await friend(site.port, { animal: 'cat' }), { code } = await A.create(); await A.act('start', { c: 1 }); await until(() => A.go?.chapter === 1); assert.equal(A.go.seats.length, 2, 'alone there is a bot along'); assert.equal(A.go.seats[1].id, null); const B = await friend(site.port, { animal: 'horse', name: 'متأخر' }); await B.join(code); await until(() => B.go && A.go.seats[1].id); assert.equal(B.go.seats[1].id, B.seat.id); assert.equal(B.go.seats[1].animal, 'horse'); assert.equal(B.go.chapter, 1);
+  const C = await friend(site.port, {}); await C.join(code); await until(() => C.go); assert.equal(C.go.seats.some((s) => s.id === C.seat.id), false); await A.act('lobby'); await until(() => C.go.chapter === 0 && C.go.seats.some((s) => s.id === C.seat.id)); for (const f of [A, B, C]) f.close();
+});
+test('leaving: the seat goes to a bot, the crown to a friend, an empty room disappears', async () => {
+  const { A, B, code, bye } = await pair(); await A.act('start', { c: 1 }); await until(() => B.go.chapter === 1); await A.ask('leave'); await until(() => B.room.host === B.seat.id); assert.equal(B.room.people.length, 1); assert.ok(site.rooms.get(code).bots.has(0)); assert.ok((await B.act('lobby')).ok); await B.ask('leave'); assert.throws(() => site.rooms.get(code)); bye();
+});
+test('changing clothes, filling seats with bots, choosing a chapter', async () => {
+  const { A, B, bye } = await pair(); await B.act('me', { animal: 'jackal', tint: 3, name: '<b>طويل جداً هذا الاسم كلش</b>' }); await until(() => A.room.people[1].animal === 'jackal'); assert.equal(A.room.people[1].tint, 3); assert.ok(A.room.people[1].name.length <= 12 && !/[<>]/.test(A.room.people[1].name)); await A.act('extra', { n: 5 }); await until(() => A.go.seats.length === 4); assert.equal(A.room.extra, 2); await A.act('chapter', { c: 3 }); await until(() => B.room.chapter === 3); await A.act('chapter', { c: 77 }); await until(() => B.room.chapter === 1); bye();
+});
+test('again, and on to the next: only when it is time', async () => {
+  const { A, B, code, bye } = await pair(); await A.act('start', { c: 1 }); await until(() => B.go.chapter === 1); const room = site.rooms.get(code), n = A.go.n; await A.act('next'); assert.equal(A.go.n, n, 'not before the end'); room.run.amount = 0.001; await until(() => A.seen.some((e) => e.k === 'lose') && A.room.phase === 'lost'); await B.act('retry'); await until(() => A.go.n === n + 1); assert.equal(A.go.fresh, false); room.run.body.setTranslation({ x: 0, y: 211.8 }, true); room.run.body.setLinvel({ x: 0, y: 3 }, true); await until(() => A.seen.some((e) => e.k === 'finish') && A.room.phase === 'end'); assert.equal(A.seen.find((e) => e.k === 'finish').result.crew.length, 2); await B.act('next'); await until(() => A.go.chapter === 2); bye();
+});
+test('rubbish and shouting do not hurt', async () => {
+  const { A, B, bye } = await pair(); for (const bad of [null, 5, 'x', [], ['p'], ['p', 'a', {}], ['r', NaN, 1, 'z'], ['zz', 1], [{}], new Array(50).fill('p')]) { A.s.emit('in', bad); A.s.emit('act', bad); A.s.emit('join', bad); A.s.emit('back', bad); A.s.emit('create', bad?.length ? bad : { who: bad }, bad); } await wait(200); const C = await friend(site.port, {}), all = await Promise.all(Array.from({ length: 30 }, () => C.ask('create', { who: {} }))); assert.ok(all.filter((r) => r.ok).length <= 13); assert.ok(all.some((r) => !r.ok && /محاولات/.test(r.err))); C.close(); const D = await friend(site.port); assert.ok((await D.create()).ok, 'others are not touched by it'); D.close(); void B; bye();
+});
+test('the door sign, the QR and the page itself', async () => {
+  const { A, code, bye } = await pair(), get = (p, h = {}) => fetch(`http://127.0.0.1:${site.port}${p}`, { headers: h }); assert.equal((await get('/health')).status, 200); const page = await (await get('/')).text(); assert.match(page, /لعنة الفاصولية/); const invite = await (await get(`/?r=${code}`)).text(); assert.match(invite, /og:title/); const qr = await A.ask('qr', { origin: 'http://10.0.0.2:4000' }); assert.match(qr.svg, /^<svg/); assert.equal((await A.ask('qr', { origin: 'javascript:alert(1)' })).ok, false); for (const p of ['/package.json', '/server/rooms.js', '/%2e%2e/package.json', '/a/00/../../package.json']) assert.ok([302, 404].includes((await fetch(`http://127.0.0.1:${site.port}${p}`, { redirect: 'manual' })).status), p); const js = page.match(/src="([^"]*main\.js)"/)[1]; assert.equal((await get(js.replace(/^\.\//, '/'))).status, 200); bye();
+});
+test('nobody looks: the river stands still, and the forgotten room is swept away', async () => {
+  const { A, B, code } = await pair(); const room = site.rooms.get(code); A.close(); B.close(); await until(() => !room.here.length); const t = room.run.time; await wait(300); assert.equal(room.run.time, t); site.rooms.sweep(Date.now() + 31 * 60_000); assert.throws(() => site.rooms.get(code));
+});

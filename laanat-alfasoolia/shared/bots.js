@@ -28,7 +28,7 @@ export class Bot {
   }
   /** a duck at the pot, or on its way there, right behind this bottom: a small one is enough */
   #shoo(run, p) {
-    const at = run.seatAt(p, RAFT.bottom), a = run.angle(p); if (!run.ducks.some((d) => { if (d.s !== 'ring' && d.s !== 'chase') return false; const dx = d.x - at.x, dy = d.y - at.y, r = Math.hypot(dx, dy); return r < (d.s === 'ring' ? 2.2 : 1.8) && (r < 0.6 || Math.abs(wrap(Math.atan2(dy, dx) - a)) < 0.65); })) return false;
+    const at = run.seatAt(p, RAFT.bottom), a = run.angle(p); if (!run.ducks.some((d) => { if (d.s === 'ring') return Math.abs(wrap(run.body.rotation() + d.spot - a)) < 0.7; if (d.s !== 'chase') return false; const dx = d.x - at.x, dy = d.y - at.y, r = Math.hypot(dx, dy); return r < 1.8 && (r < 0.6 || Math.abs(wrap(Math.atan2(dy, dx) - a)) < 0.65); })) return false;
     if (this.dice() > 0.05 + 0.1 * this.skill || !run.press(this.i)) return false; this.plan = { t: 0.16 + this.dice() * 0.2 }; return true;
   }
   /** nobody's bottom looks the right way: one of them pushes sideways, and the raft turns until somebody's does */

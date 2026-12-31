@@ -34,7 +34,7 @@ export class Run {
       return { i, name: s.name ?? '', animal: s.animal, tint: s.tint ?? 0, a, skin: skinOf, t: -1, aim: { x: 0, y: 0 }, tilt: 0, side: 0, heat: 0, lock: 0, gap: 0, mode: 'sit', body: null, rope: 0, patch: false, pull: false, wait: 3, on: 0, wet: 0, hungry: 0, away: 0, food: null, shots: [],
         stats: { farts: 0, power: 0, mega: 0, bursts: 0, falls: 0, spilled: 0, pulls: 0, mended: 0, throws: 0, ducks: 0, kicked: 0, eaten: 0 } };
     });
-    this.start = { x, y: y0 };
+    this.start = { x, y: y0 }; body.recomputeMassPropertiesFromColliders(); // otherwise it weighs nothing until the first step
   }
   free() { this.world.free(); }
   tell(k, more) { this.events.push({ k, ...more }); }
@@ -119,7 +119,7 @@ export class Run {
   #blow(x, y, a, power, p) {
     const reach = 2.2 + 2.4 * power;
     for (const d of this.ducks) {
-      if (d.s === 'gone') continue; const dx = d.x - x, dy = d.y - y, r = Math.hypot(dx, dy); if (r > reach || (r > 0.8 && Math.abs(wrap(Math.atan2(dy, dx) - a)) > 0.75)) continue;
+      if (d.s === 'gone') continue; if (d.s === 'ring') { if (Math.abs(wrap(this.body.rotation() + d.spot - this.angle(p))) < 0.8) this.#scare(d, Math.cos(a) * 6, Math.sin(a) * 6, p); continue; } const dx = d.x - x, dy = d.y - y, r = Math.hypot(dx, dy); if (r > reach || (r > 0.8 && Math.abs(wrap(Math.atan2(dy, dx) - a)) > 0.75)) continue;
       this.#scare(d, Math.cos(a) * (4 + 4 * power), Math.sin(a) * (4 + 4 * power), p);
     }
   }
@@ -281,8 +281,8 @@ export class Run {
   }
   #pot(dt) {
     this.heat = Math.max(0, this.heat - (dt * this.small) / (this.chapter.warm ?? 185)); const w = Math.abs(this.body.angvel());
-    if (w > POT.spinSafe && this.z <= 0) { this.#spill((w - POT.spinSafe) * POT.spinSpill * dt, this.#blame(), 'spin'); } if (w > POT.dizzy && this.z <= 0) { this.spun += dt; if (this.spun > 0.9 && this.rested.dizzy <= 0) { this.rested.dizzy = 7; this.tell('dizzy', {}); } } else this.spun = Math.max(0, this.spun - dt * 2);
-    if (w > FALL.spin && this.spun > 0.7 && this.rested.fall <= 0) { const on = this.p.filter((q) => q.mode === 'sit'); if (on.length > 1) this.fall(on[Math.floor(this.dice() * on.length)], 'spin'); }
+    if (w > POT.spinSafe && this.z <= 0) { this.#spill((w - POT.spinSafe) * POT.spinSpill * dt, this.#blame(), 'spin'); } if (w > POT.dizzy && this.z <= 0) { this.spun += dt; if (this.spun > 0.6 && this.rested.dizzy <= 0) { this.rested.dizzy = 7; this.tell('dizzy', {}); } } else this.spun = Math.max(0, this.spun - dt * 2);
+    if (w > FALL.spin && this.spun > 0.5 && this.rested.fall <= 0) { const on = this.p.filter((q) => q.mode === 'sit'); if (on.length > 1) this.fall(on[Math.floor(this.dice() * on.length)], 'spin'); }
     if (this.amount <= 0.004) { this.amount = 0; this.#lose('empty'); }
   }
   #air(dt) { if (this.holes.length) this.air = Math.max(0, this.air - AIR.leak * this.small * this.holes.length ** 0.8 * dt); if (this.air < AIR.low && !this.warned) { this.warned = true; this.tell('sinking', {}); } if (this.air > 0.6) this.warned = false; if (this.air <= 0) this.#lose('sunk'); }

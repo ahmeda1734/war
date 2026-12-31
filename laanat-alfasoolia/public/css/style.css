@@ -25,7 +25,7 @@ section{position:absolute;inset:0;display:flex;flex-direction:column;visibility:
 .load{width:min(60vw,280px);height:18px;border-radius:12px;background:#0f353240;padding:4px}.load i{display:block;height:100%;width:4%;border-radius:8px;background:linear-gradient(#ffe588,#ffb01f);transition:width .3s}#boot p{font:400 21px Lalezar;color:var(--ink);min-height:1.5em}
 @keyframes float{50%{transform:translateY(-8px) rotate(.8deg)}}
 #home,#room{justify-content:space-between;pointer-events:none!important}#home>*,#room>*{pointer-events:none}#home button,#room button,#room .friends{pointer-events:auto}#home header{display:flex;align-items:flex-start;gap:4px;padding:var(--t) 14px 0}#home header img{flex:1;min-width:0;width:100%;max-width:440px;height:auto;margin:16px auto 0;filter:drop-shadow(0 10px 14px #0f353233);animation:float 4s ease-in-out infinite}
-#home footer,#room footer{padding:0 20px calc(var(--b) + 6px);display:grid;gap:16px;width:100%;max-width:480px;margin:0 auto}[data-alone] .online{display:none!important}
+#home footer,#room footer{padding:0 20px calc(var(--b) + 6px);display:grid;gap:16px;width:100%;max-width:480px;margin:0 auto}.alone{display:none!important}[data-alone] .alone{display:flex!important}[data-alone] .online{display:none!important}
 
 /* sheets come from below, one thing each */
 .sheet{inset:auto 0 0;max-width:520px;margin:0 auto;max-height:calc(100% - var(--t) - 24px);overflow:auto;background:linear-gradient(#fffdf6,#e9fbf6);border-radius:34px 34px 0 0;padding:26px 20px calc(var(--b) + 10px);gap:16px;box-shadow:0 -10px 40px #0f353240;transform:translateY(40px);transition:transform .32s var(--pop),opacity .2s,visibility 0s .2s!important;touch-action:pan-y;scrollbar-width:none}

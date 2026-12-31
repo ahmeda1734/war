@@ -4,7 +4,7 @@ import { Input } from './input.js';
 import { UI, NAMES } from './ui.js';
 import { Local } from './local.js';
 import * as noise from './sound.js';
-import { CAST, CHAPTER_TEXT, fresh, line, num } from './say.js';
+import { CAST, CHAPTER_TEXT, chance, line, num } from './say.js';
 import { CHAPTERS, HOME, chapterOf } from '../shared/chapters.js';
 import { FART } from '../shared/tuning.js';
 import { SEATS } from '../shared/sim.js';
@@ -21,7 +21,7 @@ const SHIFT = () => (innerHeight > 760 ? 1.1 : 0.4);
 // ---- who sits on the raft ---------------------------------------------------------------------------------------------
 function friends(n = 4) { const rest = [...BASE, ...NAMES.filter((x) => !BASE.includes(x) && open(x))].filter((x) => x !== me.animal), out = [{ animal: me.animal, tint: me.tint, name: '' }]; while (out.length < n) out.push({ animal: rest.shift(), tint: 0, name: '' }); return out; }
 function stage(chapter, seats, mine) {
-  S.chapter = chapter; S.seats = seats; S.mine = mine; S.focus = mine[0]; S.ended = false; S.frozen = 0; S.slow = 1; const at = SEATS[seats.length];
+  S.chapter = chapter; S.told = {}; S.seats = seats; S.mine = mine; S.focus = mine[0]; S.ended = false; S.frozen = 0; S.slow = 1; const at = SEATS[seats.length];
   if (world.chapter !== chapter) world.load(chapter); else world.again(); world.crew(seats.map((s, i) => ({ ...s, a: (at[i] * Math.PI) / 180 }))); world.mark(mine.length === 1 && seats.length > 1 ? mine[0] : null); world.poolShift = SHIFT(); ui.crew(seats, mine); ui.route(chapter); ui.hush(); noise.easeAll(); input.held.clear(); noise.fresh?.();
 }
 function home() { S.mode = 'home'; S.link?.stop?.(); const seats = friends(); S.link = new Local(R, { chapter: HOME, seats, mine: [0, 1, 2, 3] }); stage(HOME, seats, [0, 1, 2, 3]); ui.faces(me); ui.screen('home'); teach.home = 0; }
@@ -55,7 +55,13 @@ function help({ what, on }) {
 function act({ i }) { ears(); if (S.link.act(i)) { teach.did('act'); noise.buzz(20); } else { noise.sound('no'); const p = S.st.p[i]; if (p?.w > 0 && !p.on) ui.toast(`بعد ${num(Math.ceil(p.w))} ثواني`, 900); } }
 
 // ---- jokes: one at a time, the loudest first ---------------------------------------------------------------------------
-const say = { last: 0, rank: 0, go(kind, seat = -1, rank = 1, chance = 1) { const now = performance.now(), gap = now - this.last; if (Math.random() > chance || gap < (rank > this.rank ? 700 : 2600)) return; if (S.chapter.pool && !['mega', 'burst', 'chorus', 'dizzy'].includes(kind)) return; const text = line(kind); if (!text) return; this.last = now; this.rank = rank; const s = S.seats[seat] ?? S.seats[Math.floor(Math.random() * S.seats.length)]; ui.say(text, s?.animal, s?.tint); if (s) noise.talk(text, s.animal, { at: 0.28 }); } };
+const say = {
+  last: 0, rank: 0, key: null, /** set while an event of the server is looked at: then every phone in the room says the same */
+  go(kind, seat = -1, rank = 1, odds = 1) {
+    const now = performance.now(), gap = now - this.last, k = this.key; if ((k === null ? Math.random() : chance(k, kind + 'x')) > odds || gap < (rank > this.rank ? 700 : 2600)) return; if (S.chapter.pool && !['mega', 'burst', 'chorus', 'dizzy'].includes(kind)) return;
+    const text = line(kind, k); if (!text) return; this.last = now; this.rank = rank; const s = S.seats[seat] ?? S.seats[Math.floor((k === null ? Math.random() : chance(k, 'who')) * S.seats.length)]; ui.say(text, s?.animal, s?.tint); if (s) noise.talk(text, s.animal, { at: 0.28 });
+  },
+};
 
 // ---- the teaching hand: three pictures, each only until it was done once ------------------------------------------------
 const teach = {
@@ -74,7 +80,7 @@ const teach = {
 function heard(e, st) {
   const who = S.seats[e.s], a = who?.animal, mine = S.mine.includes(e.s), pan = e.s >= 0 && world.animals[e.s] ? Math.cos(DIR(e.s)) * 0.45 : 0, n = noise.sound;
   switch (e.k) {
-    case 'fart': case 'local-fart': if (e.shown) break; noise.fart(e.p, a, e.kind, pan); if (mine) noise.buzz(12 + 34 * Math.min(1.3, e.p)); if (e.kind === 'mega' || e.kind === 'radish' || e.kind === 'rocket') { stop(0.055); say.go('mega', e.s, 2, S.chapter.pool ? 0.6 : 0.75); } break;
+    case 'fart': case 'local-fart': if (!e.shown) { noise.fart(e.p, a, e.kind, pan); if (mine) noise.buzz(12 + 34 * Math.min(1.3, e.p)); } if (e.kind === 'mega' || e.kind === 'radish' || e.kind === 'rocket') { stop(0.055); if (e.k === 'fart') say.go('mega', e.s, 2, S.chapter.pool ? 0.6 : 0.75); } break;
     case 'burst': n('burst'); noise.cry(a, { at: 0.35, high: 1.25 }); stop(0.09); if (mine) { noise.buzz([60, 40, 90]); input.lost(e.s); noise.ease(e.s); } ui.flash(); say.go('burst', e.s, 4); break;
     case 'hot': if (mine) { input.lost(e.s); noise.ease(e.s); } n('no'); say.go('hot', e.s, 1, 0.35); break; case 'cool': break;
     case 'chorus': n('chorus', e.n); if (e.n > 2) say.go('chorus', e.s, 2, 0.7); break;
@@ -87,7 +93,7 @@ function heard(e, st) {
     case 'throw': n('whoosh'); break; case 'plop': n('splash', 0.3); break; case 'slap': n('slap'); say.go(e.d !== undefined ? 'slap' : 'slapfriend', e.s, 2, 0.8); break;
     case 'duck': if (e.w === 'chase') { noise.cry('duck'); say.go('chase', -1, 2, 0.6); } else if (e.w === 'ring') { noise.cry('duck', { high: 1.1 }); say.go('eat', -1, 3, 0.9); } else { noise.cry('duck', { high: 1.35 }); say.go('duck', -1, 1, 0.4); } break;
     case 'leap': n('leap'); say.go('leap', -1, 5); noise.buzz([80, 40, 120]); if (S.link instanceof Local) S.slow = 0.62; break; case 'land': n('splash', 1.3); n('rubber', e.p); S.slow = 1; if (e.p > 0.7) { noise.buzz(60); stop(0.05); } break; case 'flop': n('no'); noise.fart(0.2, 'sheep'); say.go('flop', -1, 4); break; case 'boing': n('boing'); say.go('boing', -1, 4); break; case 'ready': n('pop'); break;
-    case 'act': noise.cry(a); break; case 'kick': n('slap'); noise.cry('donkey', { at: 0.05 }); if (e.w === 'duck') say.go('duck', e.s, 2); break; case 'blender': n('dizzy'); say.go('blender', e.s, 4); break; case 'scratch': noise.cry('cat', { high: 1.3 }); say.go('scratch', e.s, 4); break;
+    case 'act': noise.cry(a); break; case 'actend': if (a === 'jackal') say.go('hungry', e.s, 3); break; case 'kick': n('slap'); noise.cry('donkey', { at: 0.05 }); if (e.w === 'duck') say.go('duck', e.s, 2); break; case 'blender': n('dizzy'); say.go('blender', e.s, 4); break; case 'scratch': noise.cry('cat', { high: 1.3 }); say.go('scratch', e.s, 4); break;
     case 'dizzy': n('dizzy'); say.go('dizzy', -1, 3); break; case 'fish': n('splash', 0.6); break; case 'hop': noise.cry('dog', { high: 1.2 }); say.go('fish', e.s, 2, 0.8); if (mine) { input.lost(e.s); noise.ease(e.s); } break; case 'stop': n('slap'); break; case 'shake': n('splash', 0.7); break;
     case 'lose': lose(e.w); break; case 'finish': finish(e.result); break;
   }
@@ -106,10 +112,12 @@ function frame(now) {
   if (S.frozen > 0) { S.frozen -= dt; dt = 0.0001; } else dt *= S.slow; input.on = ['play', 'home', 'room'].includes(ui.at) && !(S.ended && !S.chapter.pool); input.tick(); const st = S.link.update(dt); if (!st) return; S.st = st; if (S.waiting) { S.waiting = false; world.cam.y = st.y; world.cam.x = st.x; } step(st, dt, now);
 }
 function step(st, dt) {
-  for (const e of S.link.drain()) { world.event(e, st); heard(e, st); } const mine = {}; for (const i of S.mine) { const h = input.of(i), own = S.link.own?.(i); mine[i] = own ? { ...own, aim: h?.aim ?? own.aim } : { t: st.p[i].c, k: st.p[i].k, aim: h?.aim }; const t = mine[i].t; if (t >= 0) noise.strain(i, clamp(t / FART.full), clamp((t - FART.red) / (FART.burst - FART.red)), S.seats[i].animal); else noise.ease(i); }
+  for (const e of S.link.drain()) { world.event(e, st); say.key = e.t === undefined ? null : Math.round(e.t * 1000); heard(e, st); } say.key = null; milestones(st); const mine = {}; for (const i of S.mine) { const h = input.of(i), own = S.link.own?.(i); mine[i] = own ? { ...own, aim: h?.aim ?? own.aim } : { t: st.p[i].c, k: st.p[i].k, aim: h?.aim }; const t = mine[i].t; if (t >= 0) noise.strain(i, clamp(t / FART.full), clamp((t - FART.red) / (FART.burst - FART.red)), S.seats[i].animal); else noise.ease(i); }
   world.frame(dt, st, { me: S.mine.length === 1 ? S.mine[0] : null, mine }); noise.rush(Math.hypot(st.vx, st.vy));
   if (ui.at === 'play') { const wet = st.p.some((p) => p.m === 1), dry = S.mine.some((i) => st.p[i].m === 0); ui.hud(st, { help: { stop: st.p.some((p, i) => p.n && (S.mine.length > 1 || !S.mine.includes(i))), pull: wet && dry, blow: dry && !st.feast && (st.holes.length > 0 || st.air < 0.9) }, pump: blower !== null ? clamp((mine[blower]?.t ?? 0) / FART.full) : 0 }); } teach.show(st, dt); if (S.tags) ui.tags((i) => world.seatOnScreen(i), S.tagsFor > 0 && (S.tagsFor -= dt) <= 0);
 }
+/** said once on the way: half of it is done, the pot is getting cold */
+function milestones(st) { if (S.chapter.pool || S.ended) return; for (const [k, now, rank] of [['half', st.y > S.chapter.length / 2, 1], ['cold', st.heat < 0.3, 2]]) if (now && !S.told[k]) { S.told[k] = 1; if (S.online) say.key = S.link.n * 100; say.go(k, -1, rank); say.key = null; } }
 /** a phone that cannot keep up gets a little less sharpness, never less movement */
 function pace(ms) { if (ms > 200 || ms <= 0) return; busyFor += ms; if (++count < 50) return; const mean = busyFor / count; busyFor = count = 0; const r = world.ratio; if (mean > 21 && r > 0.95) { world.ratio = Math.max(0.95, r - 0.15); world.resize(); } else if (mean < 17.3 && r < Math.min(devicePixelRatio, phone ? 1.6 : 2) && !pace.fell) { pace.up = (pace.up ?? 0) + 1; if (pace.up > 6) { pace.up = 0; world.ratio = r + 0.1; world.resize(); } } if (mean > 21) pace.fell = true; }
 
@@ -129,13 +137,16 @@ function show() { if (S.mode !== 'home') { S.online?.act('me'); return; } S.seat
 function dress() { document.querySelector('#myName').value = me.name; ui.cast(me, open, (more, shut) => { if (shut) { ui.who(more.animal, true); noise.sound('no'); return; } Object.assign(me, more); keep('me', me); dress(); show(); if (more.animal) noise.cry(me.animal); else noise.sound('pop'); }); }
 
 // ---- the first seconds ---------------------------------------------------------------------------------------------------
+/** a phone network drops a file now and then: ask again before giving up */
+const again = async (get, times = 3) => { for (let k = 1; ; k++) try { return await get(); } catch (e) { if (k >= times) throw e; await new Promise((ok) => setTimeout(ok, 700 * k)); } };
 async function boot() {
   ui = new UI((what, more) => { if (!['help', 'act', 'star'].includes(what)) { ears(); noise.sound('tap'); } DO[what]?.(more); }); ui.muted(noise.isMuted()); let part = 0; const tick = (k, t) => (r) => { part += k; ui.load(part, t); return r; };
   const canvas = document.querySelector('#view'); world = new World(canvas, { phone }); input = new Input(document.querySelector('#pad'), hands); input.keySeat = keySeat; addEventListener('resize', () => { clearTimeout(boot.turn); boot.turn = setTimeout(() => world.resize(), 60); });
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); try { if (!sessionStorage.getItem('fasoolia.lost')) { sessionStorage.setItem('fasoolia.lost', '1'); location.reload(); } } catch { location.reload(); } });
-  const physics = import('../vendor/rapier.js').then(async (m) => { const w = console.warn; console.warn = () => {}; await m.default.init(); console.warn = w; return m.default; }).then(tick(0.4, 'دا نشد الحزام…')); const cast = world.ready(NAMES, `${HERE}models/`).then(tick(0.3, 'دا نصحّي المطي…')); noise.load(`${HERE}sounds/`).then(tick(0.05)).catch(() => {});
+  const physics = again(() => import('../vendor/rapier.js')).then(async (m) => { const w = console.warn; console.warn = () => {}; try { await again(() => m.default.init()); } finally { console.warn = w; } return m.default; }).then(tick(0.4, 'دا نشد الحزام…')); const cast = again(() => world.ready(NAMES, `${HERE}models/`)).then(tick(0.3, 'دا نصحّي المطي…')); noise.load(`${HERE}sounds/`).then(tick(0.05)).catch(() => {});
   [R] = await Promise.all([physics, cast, document.fonts.ready.then(tick(0.1))]); home(); S.st = S.link.update(0); world.frame(0.016, S.st, {}); await world.warm().catch(() => {}); world.frame(0.016, S.st, {}); tick(0.2)(); try { sessionStorage.removeItem('fasoolia.lost'); } catch { /* fine */ }
   if (new URLSearchParams(location.search).has('test')) Object.assign(window, { S, world, ui, input, play, home, noise, save, me, step, retry }); const extra = document.documentElement.dataset.v ? await import('./net.js').catch((e) => { console.warn(e); return null; }) : null; if (!extra) document.body.dataset.alone = ''; // a copy of the page without the server plays alone
   last = performance.now(); requestAnimationFrame(frame); const invited = extra?.start({ S, ui, world, input, me, save, stage, begin, home, noise, keep, DO, say, teach, recast }); if (invited) await Promise.race([invited, new Promise((ok) => setTimeout(ok, 6000))]); if (ui.at === 'boot') ui.screen('home'); window.ready = 1;
 }
-boot().catch((e) => { console.error(e); const p = document.querySelector('#bootSay'); if (p) p.textContent = 'المتصفح ما گدر يفتح اللعبة. جرّب تحدّث الصفحة أو متصفح ثاني.'; });
+boot().then(() => { try { sessionStorage.removeItem('fasoolia.boot'); } catch { /* fine */ } }).catch((e) => {
+  console.error(e); try { if (!sessionStorage.getItem('fasoolia.boot')) { sessionStorage.setItem('fasoolia.boot', '1'); setTimeout(() => location.reload(), 1200); return; } } catch { /* then only say it */ } const p = document.querySelector('#bootSay'); if (p) p.textContent = 'المتصفح ما گدر يفتح اللعبة. جرّب تحدّث الصفحة أو متصفح ثاني.'; });
