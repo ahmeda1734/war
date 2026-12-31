@@ -20,15 +20,18 @@ class Room {
   get here() { return this.people.filter((p) => p.sid); }
   state() { return { code: this.code, host: this.host, phase: this.phase, chapter: this.chapter, extra: this.extra, people: this.people.map((p) => ({ id: p.id, name: p.name, animal: p.animal, tint: p.tint, on: !!p.sid })) }; }
   tell() { this.house.cast(this.code, 'room', this.state()); }
-  go(fresh) { return { n: this.n, chapter: this.phase === 'lobby' ? 0 : this.chapter, fresh, seats: this.seats, lead: this.run?.leader ?? -1, taken: [...(this.run?.taken ?? [])].filter((i) => i < 1000) }; }
+  go(fresh) { return { n: this.n, chapter: this.phase === 'lobby' ? 0 : this.chapter, fresh, seats: this.seats, lead: this.run?.leader ?? -1, station: this.run?.saved?.n ?? 0, taken: [...(this.run?.taken ?? [])].filter((i) => i < 1000) }; }
   /** one person among friends made of code: the friends help and do not drive, as when somebody plays alone */
   lead() { const r = this.run; if (!r) return; const on = this.seats.map((s, i) => i).filter((i) => !this.bots.has(i)), one = !this.pool && on.length === 1 && this.seats.length > 1 ? on[0] : -1; if (one === r.leader) return; r.leader = one; r.p.forEach((p, i) => { p.strong = i === one ? SOLO.strong : 1; }); }
 
   /** same animal in the same colour twice: the newcomer gets another colour */
   dress(p, who) { if (ANIMALS.includes(who.animal)) p.animal = who.animal; if (Number.isInteger(who.tint) && who.tint >= 0 && who.tint < 8) p.tint = who.tint; if (who.name !== undefined) p.name = clean(who.name); const taken = new Set(this.people.filter((q) => q !== p && q.animal === p.animal).map((q) => q.tint)); for (let k = 0; k < 8 && taken.has(p.tint); k++) p.tint = (p.tint + 1) % 8; }
-  /** a new raft for whoever is here now; `from`: the station an earlier try begins again from */
+  /** does the raft still hold exactly those who are here? Who came late waits for a place, who left leaves one */
+  fits() { const now = Date.now(), on = this.people.filter((p) => p.sid || now - p.off < MINUTE).slice(0, MOST), sit = this.seats.filter((s) => s.id); return on.length === sit.length && on.every((p) => sit.some((s) => s.id === p.id)) && this.seats.length === Math.min(MOST, on.length + this.extra); }
+  /** a new raft for whoever is here now, one animal for every person; `from`: the station an earlier try begins again from */
   launch(chapter, fresh = true, from = null) {
-    const now = Date.now(), pool = chapter === HOME, on = this.people.filter((p) => p.sid || now - p.off < MINUTE), base = ANIMALS.filter((a) => !on.some((p) => p.animal === a)); this.seats = on.slice(0, MOST).map((p) => ({ id: p.id, name: p.name, animal: p.animal, tint: p.tint })); const least = pool ? this.extra : Math.max(this.extra, this.seats.length < 2 ? 1 : 0); for (let k = 0; k < least && this.seats.length < MOST; k++) this.seats.push({ id: null, name: '', animal: base[k % base.length] ?? 'dog', tint: 0 });
+    const now = Date.now(), pool = chapter === HOME, on = this.people.filter((p) => p.sid || now - p.off < MINUTE), base = ANIMALS.filter((a) => !on.some((p) => p.animal === a)), was = this.seats; this.seats = on.slice(0, MOST).map((p) => ({ id: p.id, name: p.name, animal: p.animal, tint: p.tint })); for (let k = 0; k < this.extra && this.seats.length < MOST; k++) this.seats.push({ id: null, name: '', animal: base[k % base.length] ?? 'dog', tint: 0 });
+    if (from?.stats) from = { ...from, stats: this.seats.map((s, i) => from.stats[s.id ? was.findIndex((q) => q.id === s.id) : was[i]?.id ? -1 : i]) };
     this.run?.free(); this.run = new Run(this.house.R, { chapter, seats: this.seats, seed: randomInt(1, 1e6), from }); this.bots.clear(); this.seats.forEach((s, i) => { if (!s.id) this.bots.set(i, pool ? new Idler(i) : new Bot(i, { skill: SKILL })); }); this.pool = pool; this.lead(); this.left = 0; this.over = 0; this.shot = 0; this.n++; this.input = now; this.house.cast(this.code, 'go', this.go(fresh));
   }
   lobby() { this.phase = 'lobby'; this.launch(HOME); this.tell(); }
@@ -39,6 +42,7 @@ class Room {
     const dt = Math.min(0.1, (now - this.at) / 1000); this.at = now; if (!this.run || !this.here.length || now - this.input > (this.pool ? 90_000 : 150_000) || (this.over && now - this.over > 3500)) return; // nobody is looking: the river stands still and costs nothing
     for (const [i, s] of this.seats.entries()) if (s.id && !this.pool) { const p = this.who(s.id), away = !p || (!p.sid && now - p.off > NAP); if (away && !this.bots.has(i)) { this.run.cancel(i); this.bots.set(i, new Bot(i, { skill: SKILL })); this.lead(); } else if (!away && this.bots.has(i)) { this.run.cancel(i); this.run.pull(i, false); this.bots.delete(i); this.lead(); } }
     const said = []; this.left += dt; while (this.left >= STEP) { this.left -= STEP; for (const b of this.bots.values()) b.think(this.run, STEP); this.run.step(); said.push(...this.run.drain()); }
+    if (!this.pool && said.some((e) => e.k === 'return') && !this.fits()) return this.play(this.chapter, false, this.run.again(true)); // everybody is back at the checkpoint: the moment for another number of animals
     if (said.length) { this.house.cast(this.code, 'ev', [this.n, Math.round(this.run.time * 1000), said]); for (const e of said) { if (e.k === 'lose') { this.over = now; this.phase = 'lost'; } if (e.k === 'finish') { this.over = now; this.phase = 'end'; } } if (this.over === now) this.tell(); }
     this.shot -= dt * 1000; if (this.shot <= 0) { const calm = this.pool && now - this.input > 15_000 && !this.bots.size; this.shot = Math.max(this.shot + (calm ? 400 : FRAME), 0); this.house.cast(this.code, 's', [this.n, pack(this.run.view())], true); }
   }

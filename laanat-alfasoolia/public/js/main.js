@@ -13,7 +13,7 @@ const read = (k, or) => { try { return JSON.parse(localStorage.getItem(`fasoolia
 const HERE = new URL('..', import.meta.url).href; // works at the top of a site and in any folder
 const phone = matchMedia('(pointer:coarse)').matches || innerWidth < 700, BASE = ['buffalo', 'donkey', 'sheep', 'dog'], UP = Math.PI / 2;
 const me = { animal: 'donkey', tint: 0, name: '', ...read('me', {}) }, save = { done: {}, open: {}, seen: {}, ...read('save', {}) }; if (!NAMES.includes(me.animal)) me.animal = 'donkey';
-const S = { link: null, seats: [], mine: [], focus: 0, mode: 'home', chapter: HOME, alone: read('alone', false), fails: 0, station: 0, st: null, frozen: 0, slow: 1, ended: false, online: null, told: {}, loud: [] };
+const S = { link: null, seats: [], mine: [], focus: 0, mode: 'home', chapter: HOME, alone: read('solo', 'one') === 'one', fails: 0, station: 0, st: null, frozen: 0, slow: 1, ended: false, online: null, told: {}, loud: [], dread: 0, heart: 0, tries: 0 };
 let R = null, world, ui, input;
 const open = (n) => !CAST[n].after || !!save.done[CAST[n].after] || S.gift === n;
 
@@ -22,15 +22,15 @@ const SHIFT = () => (innerHeight > 760 ? 1.1 : 0.4);
 function friends(n = 4) { const rest = [...BASE, ...NAMES.filter((x) => !BASE.includes(x) && open(x))].filter((x) => x !== me.animal), out = [{ animal: me.animal, tint: me.tint, name: '' }]; while (out.length < n) out.push({ animal: rest.shift(), tint: 0, name: '' }); return out; }
 /** a chapter with these animals in the picture; taken: the beans that are gone already */
 function stage(chapter, seats, mine, taken = [], station = 0) {
-  Object.assign(S, { chapter, seats, mine, focus: mine[0], ended: false, frozen: 0, slow: 1, station, told: {}, loud: (chapter.things ?? []).filter((q) => BEDS[q.k]) }); if (world.chapter !== chapter) world.load(chapter); world.again(taken); world.crew(seats); world.mark(mine.length === 1 ? mine[0] : null); world.poolShift = SHIFT();
+  Object.assign(S, { chapter, seats, mine, focus: mine[0], ended: false, frozen: 0, slow: 1, station, tries: 0, dread: 0, told: {}, loud: (chapter.things ?? []).filter((q) => BEDS[q.k]) }); if (world.chapter !== chapter) world.load(chapter); world.again(taken); world.crew(seats); world.mark(mine.length === 1 ? mine[0] : null); world.poolShift = SHIFT();
   ui.crew(seats, mine); ui.route(chapter, station); ui.hush(); noise.easeAll(); noise.scene({}); input.held.clear(); input.lift?.();
 }
 function home() { S.mode = 'home'; S.link?.stop?.(); const seats = friends(); S.link = new Local(R, { chapter: HOME, seats, mine: [0, 1, 2, 3] }); stage(HOME, seats, [0, 1, 2, 3]); ui.faces(me); ui.screen('home'); teach.start(); }
-/** one phone: the own animal with three friends made of code, or alone with the whole ring */
+/** one phone: one animal and the whole ring is its own; or with three friends made of code */
 function play(id) { S.mode = 'solo'; S.link?.stop?.(); const seats = friends(S.alone ? 1 : 4), chapter = chapterOf(id); S.link = new Local(R, { chapter, seats, mine: [0] }); stage(chapter, seats, [0]); begin(); }
 function begin() { const c = CHAPTER_TEXT[S.chapter.id]; ui.screen('play'); ui.card(`الفصل ${num(S.chapter.id)}`, c.name, c.say); noise.sound('go'); teach.start(); say.last = performance.now() + 1500; }
 /** a lost try goes on from its last station, everything else from the beginning */
-function retry() { if (S.link.run.over) S.link.again(); else S.link.start(); const { taken, n } = S.link.run.saved; stage(S.chapter, S.seats, S.mine, taken, n); ui.screen('play'); noise.sound('go'); teach.start(); }
+function retry() { const tries = S.tries; if (S.link.run.over) S.link.again(); else S.link.start(); const { taken, n } = S.link.run.saved; stage(S.chapter, S.seats, S.mine, taken, n); S.tries = tries; ui.screen('play'); noise.sound('go'); teach.start(); }
 
 // ---- what the finger does ---------------------------------------------------------------------------------------------
 /** where a seat's bottom is on the glass: 0 = right, a quarter turn = up. The rules count from the river's own direction, the eye is always a little behind it */
@@ -100,10 +100,18 @@ function heard(e, st) {
     case 'leap': S.mine.forEach(lost); n('leap'); say.go('leap', -1, 5); noise.buzz([80, 40, 120]); if (S.link instanceof Local) S.slow = 0.62; break; case 'boing': n('boing'); say.go(e.w === 'over' ? 'over' : 'boing', -1, 4); break; case 'ready': n('pop'); break; case 'feastend': n('no'); say.go('feastend', -1, 3); break;
     case 'act': noise.cry(a); break; case 'actend': if (a === 'jackal') say.go('hungry', e.s, 3); break; case 'kick': n('slap'); noise.cry('donkey', { at: 0.05 }); if (e.w === 'duck') say.go('duck', e.s, 2); break; case 'blender': n('dizzy'); say.go('blender', e.s, 4); break; case 'scratch': noise.cry('cat', { high: 1.3 }); say.go('scratch', e.s, 4); break;
     case 'dizzy': n('dizzy'); say.go('dizzy', -1, 3); break; case 'fish': n('splash', 0.6); break; case 'hop': lost(e.s); noise.cry('dog', { high: 1.2 }); say.go('fish', e.s, 2, 0.6); break; case 'stop': n('slap'); break; case 'shake': n('splash', 0.7); break;
-    case 'save': S.station = e.n; ui.station(e.n); n('save'); noise.buzz([20, 40, 20]); say.go('save', -1, 5); break;
-    case 'wreck': S.mine.forEach(lost); S.slow = 1; n(e.w === 'sunk' ? 'glug' : 'gone'); noise.buzz([90, 50, 90]); say.go(e.w === 'sunk' ? 'sunk' : 'gorge', -1, 6); break; case 'return': ui.cut(); n('back'); say.go('return', -1, 5, 0.8); break;
+    case 'wool': n('boing'); noise.cry('sheep', { high: 1.25 }); noise.buzz([40, 30, 40]); stop(0.06); say.go('wool', e.s, 5); break; case 'close': n('phew'); say.go('close', -1, 1, 0.4); break; case 'hiss': n('sizzle'); noise.buzz(20); say.go('hiss', e.s, 3, 0.6); break;
+    case 'hunt': n(e.w === 'flood' ? 'drop' : 'rev'); noise.buzz([60, 40, 60, 40, 120]); say.go('hunt', -1, 5); break; case 'stuck': n('clunk'); say.go('stuck', -1, 5); break;
+    case 'save': S.tries = 0; S.station = e.n; ui.station(e.n); n('save'); noise.buzz([20, 40, 20]); say.go('save', -1, 5); break;
+    case 'wreck': S.mine.forEach(lost); wrecked(e); break; case 'return': ui.cut(); n('back'); ui.bump('amount'); say.go('return', -1, 5, 0.8); break;
     case 'lose': lose(e.w); break; case 'finish': finish(e.result); break;
   }
+}
+/** the ring is gone: what did it is heard first, then the crack, then everybody on board */
+const TOUCH = { stake: 'wood', burr: 'wood', wheel: 'wood', swing: 'metal', saw: 'sawn', jaws: 'crush', crash: 'crash' }, BLAME = { wheel: 'wheel', saw: 'saw', swing: 'swing', jaws: 'crush', crash: 'crash', fire: 'boom', dredger: 'dredger', cutter: 'cutter', flood: 'flood' };
+function wrecked(e) {
+  const n = noise.sound, dry = !['sunk', 'gorge'].includes(e.w); S.slow = 1; S.tries++; noise.buzz(dry ? [120, 40, 60, 40, 160] : [90, 50, 90]); if (!dry) { n(e.w === 'sunk' ? 'glug' : 'gone'); return say.go(e.w, -1, 6); }
+  if (TOUCH[e.by]) n(TOUCH[e.by], 1); n({ boom: 'blast', caught: 'caught' }[e.w] ?? 'blow'); ui.flash('pop'); stop(0.07); S.seats.forEach((s, i) => noise.cry(s.animal, { at: 0.16 + i * 0.13, high: 1.3, vol: 0.75 })); say.go(S.tries > 3 && S.tries % 3 === 1 ? 'many' : BLAME[e.by] ?? 'pop', e.s ?? -1, 6, 0.85);
 }
 const stop = (s) => { if (S.link instanceof Local) S.frozen = Math.max(S.frozen, s); };
 function lose(why) { if (S.ended) return; S.ended = true; S.fails++; input.drop(); noise.easeAll(); noise.sound('sad'); ui.hush(); ui.lost(why, S.mode === 'solo' && S.fails >= 2 && S.chapter.id < CHAPTERS.length, S.station); setTimeout(() => { if (S.ended && ui.at === 'play') ui.screen('lost'); }, 900); }
@@ -114,10 +122,15 @@ function finish(result) {
 
 // ---- what stands along the river ---------------------------------------------------------------------------------------
 /** heard from so many metres away */
-const BEDS = { wheel: ['wheel', 34], pump: ['pump', 30], whirl: ['falls', 16], wind: ['wind', 18], jaws: ['pump', 26] }, MEET = { pump: 'pump', wind: 'wind', dark: 'dark' }; let ear = 0;
+const BEDS = { wheel: ['wheel', 34], pump: ['pump', 30], whirl: ['falls', 16], wind: ['wind', 18], jaws: ['pump', 26], saw: ['saw', 19], fire: ['fire', 15] }, MEET = { pump: 'pump', wind: 'wind', dark: 'dark' }; let ear = 0;
 function around(st, dt) {
   if ((ear -= dt) > 0) return; ear = 0.1; const near = {}, hear = (k, v) => { if (v > (near[k] ?? 0)) near[k] = Math.min(1, v); }; if (!S.ended || S.st.wreck) { for (const q of S.loud) { const [k, far] = BEDS[q.k], half = (q.len ?? 0) / 2; hear(k, 1 - Math.max(0, Math.abs(q.s + half - st.s) - half) / far); } for (const f of world.river.falls) hear('falls', 1 - Math.abs(f.s + 1 - st.s) / 34); }
-  if (!S.chapter.pool) { hear('cave', world.land.dark(st.s)); hear('feast', 1 - (S.chapter.length + 12 - st.s) / (S.chapter.id === 3 ? 110 : 60)); } noise.scene(near);
+  if (st.chase !== null && st.chase !== undefined && !st.wreck) hear(S.chapter.hunt?.kind === 'flood' ? 'falls' : 'engine', 0.45 + 0.55 * S.dread); if (!S.chapter.pool) { hear('cave', world.land.dark(st.s)); hear('feast', 1 - (S.chapter.length + 12 - st.s) / (S.chapter.id === 3 ? 110 : 60)); } noise.scene(near);
+}
+/** what is worth a heartbeat: somebody comes from behind, or the pot is good for one more knock. The edge of the glass beats with it */
+function dread(st, dt) {
+  const hunted = st.chase !== null && st.chase !== undefined && !st.wreck ? clamp(1.25 - (st.s - st.chase) / 13) : 0, k = S.ended || S.chapter.pool ? 0 : Math.max(hunted, st.amount < 0.13 && !st.wreck ? 0.3 : 0); S.dread += (k - S.dread) * Math.min(1, dt * 5); if (S.dread < 0.05) { S.heart = 0.9; return 0; }
+  S.heart += dt / (1 - 0.56 * S.dread); if (S.heart >= 1) { S.heart -= 1; noise.sound('heart', S.dread); if (S.dread > 0.6) noise.buzz(14); } return S.dread * (0.35 + 0.65 * Math.exp(-5 * S.heart));
 }
 /** said once on the way: half of it is done, the pot is getting cold, here comes something */
 function milestones(st) {
@@ -134,7 +147,7 @@ function frame(now) {
 function step(st, dt) {
   for (const e of S.link.drain()) { world.event(e, st); say.key = e.t === undefined ? null : Math.round(e.t * 1000); heard(e, st); } say.key = null; milestones(st); around(st, dt); const own = S.mine.length === 1 ? S.mine[0] : null, p = st.p[own];
   st.p.forEach((q, i) => { if (q.c >= 0 && !q.m && !(q.l > 0) && !st.wreck && !S.ended) noise.gas(i, q.h, S.seats[i]?.animal, { mine: S.mine.includes(i), kind: q.f === 'laban' ? 'laban' : st.turbo > 0 ? 'rapid' : '', pan: Math.cos(glass(i)) * 0.45 }); else noise.ease(i); });
-  world.frame(dt, st, { me: own, rush: tempo.drops > 1 ? 0.6 : 1 }); noise.rush(Math.hypot(st.vx, st.vy)); ui.warn(p && p.c >= 0 && !p.m ? clamp((p.h - FART.red) / (1 - FART.red)) : 0);
+  world.frame(dt, st, { me: own, rush: tempo.drops > 1 ? 0.6 : 1 }); noise.rush(Math.hypot(st.vx, st.vy)); ui.warn(Math.max(dread(st, dt), p && p.c >= 0 && !p.m ? clamp((p.h - FART.red) / (1 - FART.red)) : 0));
   if (ui.at === 'play') { const wet = st.p.some((q) => q.m === 1), dry = S.mine.some((i) => st.p[i].m === 0); ui.hud(st, { stop: st.p.some((q, i) => q.n && (S.mine.length > 1 || !S.mine.includes(i))), pull: wet && dry && st.p.length > 1 }); } teach.show(st, dt); if (S.tags) ui.tags((i) => world.seatOnScreen(i), S.tagsFor > 0 && (S.tagsFor -= dt) <= 0);
 }
 /** keeps the picture smooth: less sharp when the phone cannot follow. If that does not help (an iPhone that saves its battery draws 30 pictures a second whatever we do), sharp again and left alone */
@@ -153,7 +166,7 @@ const DO = {
   skip() { save.open[S.chapter.id + 1] = 1; keep('save', save); S.fails = 0; play(S.chapter.id + 1); }, next() { if (S.online) return S.online.act('next'); if (S.chapter.id >= CHAPTERS.length) { ui.toast('الفصل الرابع: البط والسمچ المفترس... بالطريق'); return; } play(S.chapter.id + 1); },
   pick() { S.from = ui.at; dress(); ui.screen('pick'); world.poolShift = -4.6; world.wantNear = 0.66; turnToMe(); }, 'pick-done'() { const n = document.querySelector('#myName').value.trim().slice(0, 12); me.name = n; keep('me', me); world.poolShift = SHIFT(); world.wantNear = 1; if (S.online) { S.online.act('me'); ui.faces(me); ui.screen('room'); } else home(); },
 };
-function sheetSolo() { ui.chapters(document.querySelector('#solo .chapters'), save, (id, shut) => { if (shut && !save.open[id]) { save.open[id] = 1; keep('save', save); ui.toast('مستعجل؟ يلا فتحناه إلك'); noise.sound('pop'); sheetSolo(); return; } ears(); play(id); }); for (const b of document.querySelectorAll('#soloWho button')) { b.classList.toggle('on', (b.dataset.v === 'one') === !!S.alone); b.onclick = () => { S.alone = b.dataset.v === 'one'; keep('alone', S.alone); noise.sound('tap'); sheetSolo(); }; } }
+function sheetSolo() { ui.chapters(document.querySelector('#solo .chapters'), save, (id, shut) => { if (shut && !save.open[id]) { save.open[id] = 1; keep('save', save); ui.toast('مستعجل؟ يلا فتحناه إلك'); noise.sound('pop'); sheetSolo(); return; } ears(); play(id); }); for (const b of document.querySelectorAll('#soloWho button')) { b.classList.toggle('on', (b.dataset.v === 'one') === !!S.alone); b.onclick = () => { S.alone = b.dataset.v === 'one'; keep('solo', b.dataset.v); noise.sound('tap'); sheetSolo(); }; } }
 /** in the own pool: the raft turns so that the chosen one looks at you */
 function turnToMe() { const b = S.link?.run?.body; if (S.mode !== 'home' || !b) return; b.setTranslation({ x: 0, y: 0 }, true); b.setLinvel({ x: 0, y: 0 }, true); b.setAngvel(0, true); b.setRotation(Math.PI, true); }
 /** the same raft with other clothes */

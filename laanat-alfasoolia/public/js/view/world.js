@@ -29,7 +29,7 @@ export class World {
     this.goods = matter({ near: false, dim: true }); const many = (g, n) => { const m = new THREE.InstancedMesh(g, this.goods, n); m.count = 0; m.frustumCulled = false; m.castShadow = true; this.scene.add(m); return m; }; this.dishes = many(dishShape(), HANDFULS); this.heaps = many(heapShape(), HANDFULS); this.foodShape = {}; this.cord = dress(new THREE.MeshLambertMaterial({ color: '#e9d9b0', side: THREE.DoubleSide }), 'cord', null, { dim: true });
     const dot = new THREE.CircleGeometry(0.2, 14); dot.rotateX(-Math.PI / 2); this.path = new THREE.InstancedMesh(dot, dress(new THREE.MeshBasicMaterial({ color: '#ffc233', transparent: true, opacity: 0.92, depthWrite: false }), 'dots'), 30); this.path.frustumCulled = false; this.path.renderOrder = 3; this.path.visible = false; this.scene.add(this.path);
     const tag = new THREE.ConeGeometry(0.17, 0.3, 4, 1); tag.rotateX(Math.PI); this.tag = new THREE.Mesh(tag, dress(new THREE.MeshStandardMaterial({ color: '#ffc62e', emissive: '#f58d1c', emissiveIntensity: 0.45, roughness: 0.4, flatShading: true }), 'tag')); this.tag.visible = false; this.scene.add(this.tag);
-    this.shreds = new THREE.InstancedMesh(shred('#ffffff'), this.goods, 16); this.shreds.count = 0; this.shreds.frustumCulled = false; this.shreds.castShadow = true; this.scene.add(this.shreds); for (let i = 0; i < 16; i++) this.shreds.setColorAt(i, new THREE.Color(PAINT[i % 4])); this.bang = null;
+    this.shreds = new THREE.InstancedMesh(shred('#ffffff'), this.goods, 16); this.shreds.count = 0; this.shreds.frustumCulled = false; this.shreds.castShadow = true; this.scene.add(this.shreds); this.#dye(4); this.bang = null;
     this.tmp = V(); this.tmp2 = V(); this.o = new THREE.Object3D(); this.P = { x: 0, y: 0 }; this.F = { s: 0, d: 0 }; this.resize();
   }
   /** everything a picture needs: the animals, the matters, the skies, and the letters on the signs */
@@ -37,7 +37,7 @@ export class World {
   resize() { const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); const a = this.camera.aspect = w / h; this.fov = a < 0.8 ? 62 : a < 1.3 ? 56 : 50; this.camera.fov = this.fov; this.camera.updateProjectionMatrix(); }
   /** seats: [{ animal, tint }] in their order around the ring */
   crew(seats) {
-    for (const a of this.animals) { a.group.removeFromParent(); a.dispose(); } this.seats = seatsFor(seats.length); this.animals = seats.map((s, i) => { const a = new Animal(s.animal, TINTS[s.tint ?? 0], this.eyes, { shadow: this.renderer.shadowMap.enabled }); a.at = V(); a.was = this.seats[i].start; a.walk = 0; a.swims = false; this.raft.tilt.add(a.group); this.#sit(a, a.was); return a; }); this.raft.crew(this.seats, this.mine ?? null);
+    for (const a of this.animals) { a.group.removeFromParent(); a.dispose(); } this.seats = seatsFor(seats.length); this.animals = seats.map((s, i) => { const a = new Animal(s.animal, TINTS[s.tint ?? 0], this.eyes, { shadow: this.renderer.shadowMap.enabled }); a.at = V(); a.was = this.seats[i].start; a.walk = 0; a.swims = false; this.raft.tilt.add(a.group); this.#sit(a, a.was); return a; }); this.raft.crew(this.seats, this.mine ?? null); this.#dye(seats.length);
     for (const r of this.ropes) { this.scene.remove(r); r.geometry.dispose(); } this.ropes = seats.map(() => { const g = new THREE.BufferGeometry(), n = 26; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); const idx = []; for (let i = 0; i < 12; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(idx); const m = new THREE.Mesh(g, this.cord); m.frustumCulled = false; m.visible = false; this.scene.add(m); return m; });
   }
   #sit(a, q) { const c = Math.cos(q), s = Math.sin(q); a.group.position.set(c * 1.6, 0.52, -s * 1.6); a.group.rotation.set(0, (a.face = Math.atan2(-c, s)), 0); }
@@ -52,6 +52,8 @@ export class World {
   }
   /** the same chapter from its beginning or from a station, at once. taken: the beans that are gone already */
   again(taken = []) { this.land.restore(); const gone = new Set(taken); for (const b of this.beanList) { b.got = gone.has(b.i) ? 2 : 0; b.t = 0; } for (const f of this.foods) f.on = true; for (const d of this.ducks.values()) this.#dropDuck(d); this.ducks.clear(); this.#noFish(); this.showPath(false); this.last = null; this.trauma = 0; this.sink = 0; this.snap = true; this.fx.clear(); for (const a of this.animals) { a.mood = {}; a.group.scale.setScalar(1); } this.#whole(); }
+  /** the pieces of the ring in the colours of its parts: one for every seat */
+  #dye(n) { const c = new THREE.Color(); for (let i = 0; i < 16; i++) this.shreds.setColorAt(i, c.set(PAINT[i % n])); this.shreds.instanceColor.needsUpdate = true; }
   #whole() { this.bang = null; this.raft.gone(null); this.shreds.count = 0; }
   /** the ring is gone: rubber, beans and friends fly away from whatever it met */
   #burst(e, st) {

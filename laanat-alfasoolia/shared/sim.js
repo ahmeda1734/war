@@ -29,7 +29,7 @@ export class Run {
   constructor(R, { chapter, seats, seed = 7, from = null, leader = -1 }) {
     this.leader = leader; this.R = R; this.chapter = chapter; this.river = new River(chapter); this.way = chapter.way ?? null; this.dice = dice(seed); this.tick = 0; this.events = []; this.over = this.done = this.wreck = null;
     this.saved = from ?? { n: 0, s: chapter.pool ? 1 : 2, amount: 1, heat: 1, time: 0, taken: [] }; this.time = this.saved.time; this.amount = this.saved.amount; this.heat = this.saved.heat; this.taken = new Set(this.saved.taken); this.got = this.saved.taken.length;
-    this.air = 1; this.holes = []; this.z = 0; this.vz = 0; this.turbo = 0; this.feast = null; this.chorus = { gain: 1, till: 0 }; this.slippers = []; this.back = []; this.last = []; this.wrecks = 0;
+    this.air = 1; this.holes = []; this.z = 0; this.vz = 0; this.turbo = 0; this.feast = null; this.chorus = { gain: 1, till: 0 }; this.slippers = []; this.back = []; this.last = []; this.wrecks = this.saved.wrecks ?? 0;
     this.rested = { fall: 0, hole: 0, bump: 0, spill: 0, fish: 8, dizzy: 0, net: 0, crush: 0, shock: 0, close: 4 }; this.spun = 0; this.grace = 0; this.tense = 9; this.hunt = null;
     const w = this.world = new R.World({ x: 0, y: 0 }); w.timestep = STEP; this.#banks(); this.#things();
     const at = this.river.put(this.saved.s, 0), body = this.body = w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x, at.y).setRotation(this.river.dir(this.saved.s) - Math.PI / 2).setCanSleep(false).setCcdEnabled(true).setAdditionalMassProperties(RAFT.mass, { x: 0, y: 0 }, RAFT.inertia));
@@ -37,7 +37,7 @@ export class Run {
     const place = seatsFor(seats.length); this.p = seats.map((s, i) => {
       const { mid, wide, start: a } = place[i], own = skin(R.ColliderDesc.ball(RAFT.bottomR).setTranslation(Math.cos(a) * RAFT.bottom, Math.sin(a) * RAFT.bottom)); this.skins.push(own);
       return { i, name: s.name ?? '', animal: s.animal, tint: s.tint ?? 0, mid, wide, a, start: a, skin: own, t: -1, want: null, lean: 0, side: 0, heat: 0, lock: 0, gap: 0, idle: 9, strong: s.strong ?? (i === leader ? SOLO.strong : 1), mode: 'sit', body: null, rope: 0, pump: false, pull: false, wait: 3, on: 0, rocket: 0, wet: 0, hungry: 0, away: 0, food: null,
-        stats: { farts: 0, power: 0, mega: 0, bursts: 0, falls: 0, spilled: 0, pulls: 0, mended: 0, throws: 0, ducks: 0, kicked: 0, eaten: 0 } };
+        stats: { farts: 0, power: 0, mega: 0, bursts: 0, falls: 0, spilled: 0, pulls: 0, mended: 0, throws: 0, ducks: 0, kicked: 0, eaten: 0, ...this.saved.stats?.[i] } };
     });
     body.recomputeMassPropertiesFromColliders(); // otherwise it weighs nothing until the first step
     this.s = this.saved.s; this.d = 0; this.dir = this.river.dir(this.s); this.here = { s: this.s, d: 0 }; this.passed = this.river.falls.map((f) => f.s < this.s);
@@ -45,8 +45,8 @@ export class Run {
   free() { this.world.free(); }
   tell(k, more) { this.events.push({ k, ...more }); }
   drain() { const e = this.events; this.events = []; return e; }
-  /** what the next try begins with, after the pot was empty */
-  again() { return { ...this.saved, amount: Math.max(POT.again, this.saved.amount), heat: Math.max(0.5, this.saved.heat) }; }
+  /** what the next try begins with, after the pot was empty; `going`: nothing was lost, only the crew changes */
+  again(going = false) { const more = { wrecks: this.wrecks, stats: this.p.map((p) => p.stats) }; return going ? { ...this.saved, ...more, amount: this.amount, heat: this.heat, time: this.time, taken: [...this.taken].filter((i) => i < 1000) } : { ...this.saved, ...more, amount: Math.max(POT.again, this.saved.amount), heat: Math.max(0.5, this.saved.heat) }; }
 
   // ---- building the river -------------------------------------------------------------------------------------------
   open(s, side) { return this.chapter.gaps?.some((g) => g.side === side && s >= g.from && s <= g.to); }

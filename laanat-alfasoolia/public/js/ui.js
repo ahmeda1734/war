@@ -1,5 +1,5 @@
 // Everything on the glass: gauges, buttons, sayings, sheets, the board of shame. It is told what to show and tells back what was pressed.
-import { CAST, CHAPTER_TEXT, COLOURS, LOST, num, shame, verdict } from './say.js';
+import { CAST, CHAPTER_TEXT, COLOURS, LOST, num, rings, shame, verdict } from './say.js';
 import { ABILITY, JUMP } from '../shared/tuning.js';
 import { CHAPTERS } from '../shared/chapters.js';
 const HERE = new URL('..', import.meta.url).href;
@@ -56,10 +56,11 @@ export class UI {
   say(text, animal, tint) { const s = $('#say'), p = make('p', '', text); s.replaceChildren(...(animal ? [face(make('i', 'face'), animal, tint)] : []), p); s.classList.remove('show'); void s.offsetWidth; s.classList.add('show'); }
   card(small, big, text) { const c = $('#card'); c.children[0].textContent = small; c.children[1].textContent = big; c.children[2].textContent = text; c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); }
   hush() { $('#say').classList.remove('show'); $('#card').classList.remove('show'); }
-  flash() { const f = $('#flash'); f.classList.remove('show'); void f.offsetWidth; f.classList.add('show'); }
-  /** the own bottom is about to go off: the edge of the glass glows */
+  /** a red ring for the own bottom, a white blink when the whole raft goes */
+  flash(kind = '') { const f = $('#flash'); f.className = ''; void f.offsetWidth; f.className = `show ${kind}`; }
+  /** the own bottom is about to go off, or something is behind the raft: the edge of the glass glows */
   warn(k) { if (Math.abs((this.was.warn ?? 0) - k) < 0.03 && (k > 0 || !this.was.warn)) return; this.was.warn = k; $('#warn').style.opacity = (k * 0.85).toFixed(2); }
-  /** from the place of the wreck to the station: a blink */
+  /** from the place of the wreck to the checkpoint: a blink */
   cut() { const c = $('#cut'); c.classList.remove('show'); void c.offsetWidth; c.classList.add('show'); }
   confetti(n = 46) { for (let i = 0; i < n; i++) { const b = make('i', 'bit'); b.style.cssText = `left:${Math.random() * 100}%;background:${['#ffc62e', '#f4452f', '#5fd0c4', '#fffdf6', '#8f7bea'][i % 5]};--d:${1.7 + Math.random() * 1.6}s;--x:${(Math.random() - 0.5) * 160}px;--r:${Math.random() * 1400 - 700}deg;animation-delay:${Math.random() * 0.7}s`; b.addEventListener('animationend', () => b.remove()); document.body.append(b); } }
 
@@ -73,9 +74,9 @@ export class UI {
   }
   who(n, shut) { const c = CAST[n]; $('.who b').textContent = `${c.name} «${c.nick}»`; $('.who .good').textContent = shut ? `ينفتح بعد ما تكملون الفصل ${num(c.after)}` : c.good; $('.who .bad').textContent = shut ? '' : c.bad; }
   faces(me) { for (const f of document.querySelectorAll('.face-btn .face')) face(f, me.animal, me.tint); }
-  lost(why, skip, station = 0) { $('#lost [data-go=retry]').lastChild.textContent = station ? 'كمّل من المحطة' : 'مرة ثانية'; const t = LOST[why] ?? LOST.empty; $('#lost h1').textContent = t.t; $('#lost p').textContent = t.s; $('.skip').classList.toggle('show', skip); }
+  lost(why, skip, station = 0) { $('#lost [data-go=retry]').lastChild.textContent = station ? 'كمّل من الچك بوينت' : 'مرة ثانية'; const t = LOST[why] ?? LOST.empty; $('#lost h1').textContent = t.t; $('#lost p').textContent = t.s; $('.skip').classList.toggle('show', skip); }
   end(result, seats, { unlock = null, last = false, chapter }) {
-    const v = verdict(result.amount, result.heat), box = $('#end'), nicks = [...new Set(result.crew.map((p) => CAST[p.animal].nick))].slice(0, 4); $('.sheikh', box).innerHTML = sheikh(v.good); $('h2', box).textContent = v.t; $('.sub', box).textContent = v.good === 2 ? `«ها خوتي ها... جابوها حارّة ${nicks.join(' و')}!»` : v.s;
+    const v = verdict(result.amount, result.heat), box = $('#end'), nicks = [...new Set(result.crew.map((p) => CAST[p.animal].nick))].slice(0, 4); $('.sheikh', box).innerHTML = sheikh(v.good); $('h2', box).textContent = v.t; $('.sub', box).textContent = v.good === 2 ? `«ها خوتي ها... جابوها حارّة ${nicks.join(' و')}!»` : v.s; $('.rings', box).textContent = rings(result.wrecks ?? 0);
     const got = [result.amount >= 0.75, result.heat >= 0.55, result.beans / result.all >= 0.85]; [...box.querySelectorAll('.stars i')].forEach((s, i) => { s.classList.remove('on'); clearTimeout(s.wait); if (got[i]) s.wait = setTimeout(() => { s.classList.add('on'); this.tell('star', i); }, 500 + 330 * i); });
     $('.shame', box).replaceChildren(...shame(result.crew).map((r, k) => { const li = make('li'), t = make('div'), p = result.crew[r.i]; t.append(make('b', '', p.name ? `${r.t}: ${p.name}` : r.t), make('span', '', r.s)); li.append(face(make('i', 'face'), p.animal, p.tint), t); li.style.animationDelay = `${1.4 + k * 0.16}s`; return li; }));
     const u = $('.unlock', box); u.classList.toggle('show', !!unlock); if (unlock) { const t = make('div'); t.append(make('b', '', `${unlock === 'cat' ? 'انفتحت' : 'انفتح'} ${CAST[unlock].name} «${CAST[unlock].nick}»!`), make('span', '', CAST[unlock].good)); u.replaceChildren(face(make('i', 'face'), unlock, 0), t); } $('[data-go=next]', box).textContent = last ? 'يتبع...' : 'الفصل الجاي'; void seats; void chapter;
