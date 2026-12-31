@@ -210,7 +210,7 @@ export class Run {
     const { body, river } = this, s = this.saved.s, at = river.put(s, 0); this.wreck = null; for (const p of this.p) { if (p.mode === 'water') this.#climb(p, true); Object.assign(p, { heat: 0, lock: 0, away: 0, hungry: 0, food: null, rocket: 0 }); this.#put(p, p.start); }
     body.setTranslation(at, true); body.setRotation(river.dir(s) - Math.PI / 2, true); body.setLinvel({ x: 0, y: 0 }, true); body.setAngvel(0, true); this.s = s; this.d = 0; this.dir = river.dir(s); this.z = this.vz = 0; this.#fly(false); this.holes = []; this.air = 1; this.spun = 0;
     this.passed = river.falls.map((f) => f.s < s); for (const i of [...this.taken]) if (i >= 1000) this.taken.delete(i); this.back = []; this.#flock(this.flocks); for (const b of this.booms) if (b.s > s) { b.state = b.k = b.still = 0; b.gone = false; b.wall.setEnabled(true); } for (const k in this.rested) this.rested[k] = 0; this.rested.fish = 7; this.rested.fall = 2; this.grace = SHARP.grace; this.tense = 9; this.hunt = null; for (const f of this.fires) f.k = 0;
-    this.amount = Math.max(0, this.amount - POT.wreck * (POT.few[this.p.length] ?? 1)); this.tell('return', { n: this.saved.n, food: true }); if (this.amount <= 0.004) { this.amount = 0; this.#lose('empty'); }
+    this.amount = Math.max(0, this.amount - POT.wreck * (POT.few[this.p.length] ?? 1) * (this.chapter.toll ?? 1)); this.tell('return', { n: this.saved.n, food: true }); if (this.amount <= 0.004) { this.amount = 0; this.#lose('empty'); }
   }
   #lose(why) { this.over = { why, time: this.time }; this.feast = null; for (const p of this.p) this.release(p.i); this.tell('lose', { w: why }); }
 
