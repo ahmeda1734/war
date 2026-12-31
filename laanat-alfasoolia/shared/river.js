@@ -1,5 +1,6 @@
 // The course as numbers: a line that winds through the land, how wide it is, how high, how fast the water runs, and the way through.
 // Two ways to name a place: x, y on the map, or s, d on the river: s = metres down the river, d = metres to the right of its middle.
+import { SHARP } from './tuning.js';
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const mix = (a, b, t) => a + (b - a) * t;
 export const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
@@ -23,12 +24,15 @@ export class River {
     const b = smooth(smooth(bend, 4), 4); this.H = smooth(smooth(half, 4), 4); this.V = smooth(smooth(run, 4), 3); this.Z = smooth(high, 3); for (const f of this.falls) for (let i = 0; i < n; i++) if (this.from + i > f.s) this.Z[i] -= f.h; this.B = b;
     let a = Math.PI / 2, x = 0, y = this.from; for (let i = 0; i < n; i++) { this.X[i] = x; this.Y[i] = y; this.A[i] = a; const m = a + b[i] / 2; x += Math.cos(m); y += Math.sin(m); a += b[i]; }
     this.eye = smooth(this.A, 9); const o = clamp(-this.from, 0, n - 1), zero = this.Z[o]; for (let i = 0; i < n; i++) this.Z[i] -= zero;
+    this.T = [F(), F()]; for (const w of chapter.thorns ?? []) for (let i = 0; i < n; i++) { const s = this.from + i; if (s >= w.from && s <= w.to) this.T[w.side < 0 ? 0 : 1][i] = SHARP.reach; }
     this.pulls = (chapter.things ?? []).filter((q) => q.k === 'whirl' || q.k === 'pump'); this.hit = { s: 0, d: 0 };
   }
   get(a, s) { const f = clamp(s - this.from, 0, this.n - 1.001), i = f | 0; return a[i] + (a[i + 1] - a[i]) * (f - i); }
   half(s) { return this.get(this.H, s); }
   high(s) { return this.get(this.Z, s); }
   run(s) { return this.get(this.V, s); }
+  /** how far spikes stick out of the bank on one side (-1 left, 1 right); 0 = none here */
+  thorn(s, side) { const a = this.T[side < 0 ? 0 : 1], f = clamp(s - this.from, 0, this.n - 1.001), i = f | 0; return a[i] && a[i + 1] ? a[i] : 0; }
   /** the way the river goes, an angle; `look` is the same, calmer, for the eye */
   dir(s) { return this.get(this.A, s); }
   look(s) { return this.get(this.eye, s); }
@@ -67,7 +71,7 @@ export function wayThrough(river, solid, reach = 2.6) {
   for (let s = from; s <= to; s++) {
     const h = river.half(s), c = river.put(s, 0), near = solid.filter((q) => Math.abs(q.x - c.x) < q.r + h + 4 && Math.abs(q.y - c.y) < q.r + h + 4), cost = new Float32Array(cols), step = new Int8Array(cols), open = [river.edge(s, -1) === 'open', river.edge(s, 1) === 'open'];
     for (let i = 0; i < cols; i++) {
-      const d = at(i), side = h - Math.abs(d), wide = reach + (open[d < 0 ? 0 : 1] ? 0.5 : 0); let v = side < reach - 0.5 ? INF : side < wide + 1 ? (wide + 1 - side) * 1.3 : 0; if (v < INF) { river.put(s, d, P);
+      const d = at(i), side = h - Math.abs(d) - Math.max(river.thorn(s, d < 0 ? -1 : 1), river.thorn(s + 2, d < 0 ? -1 : 1), river.thorn(s - 2, d < 0 ? -1 : 1)), wide = reach + (open[d < 0 ? 0 : 1] ? 0.5 : 0); let v = side < reach - 0.5 ? INF : side < wide + 1 ? (wide + 1 - side) * 1.3 : 0; if (v < INF) { river.put(s, d, P);
         for (const q of near) { const l = Math.hypot(P.x - q.x, P.y - q.y) - q.r; if (l < reach - 0.3) v += q.soft ? 6 : 400 * (reach - l); else if (l < reach + 1.1) v += (reach + 1.1 - l) * 2; } }
       cost[i] = v;
     }

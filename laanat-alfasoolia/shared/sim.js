@@ -1,10 +1,10 @@
 // The rules of the river. One Run is one try at one chapter; the server runs it for a room, the phone runs it for whoever plays alone.
 // Nothing here draws or makes noise: what happened is put in `events`, what is there is in `view()`.
 // Places: x, y on the map for the bodies; s, d on the river (metres down, metres right of the middle) for everything that knows the course.
-import { STEP, RAFT, SEATS, WALK, FART, POT, AIR, FALL, JUMP, WRECK, BOOM, ABILITY, FOOD, SOLO } from './tuning.js';
+import { STEP, RAFT, SEATS, WALK, FART, POT, AIR, FALL, JUMP, WRECK, BOOM, ABILITY, FOOD, SOLO, SHARP, FIRE, CHASE } from './tuning.js';
 import { River, clamp, dice, wrap } from './river.js';
 import { isle } from './chapters.js';
-import { MOVES, LOW as LOWEST, FALL_TIME, dropAt, gust, netLow, onMap, parts } from './movers.js';
+import { DEADLY, MOVES, LOW as LOWEST, FALL_TIME, dropAt, gust, netLow, onMap, parts } from './movers.js';
 
 const BANK = 1, LOW = 2, RING = 8, SWIM = 16, group = (is, meets) => (is << 16) | meets, RAD = Math.PI / 180;
 /** where on the ring somebody may go: their own part of it, and not into the neighbour. `was` keeps the side when the wish is right opposite */
@@ -12,8 +12,14 @@ export function reachOf(seat, wish, was = 0) {
   if (seat.wide >= 179 * RAD) return { a: wish, over: 0 }; let q = wrap(wish - seat.mid); if (Math.abs(q) > Math.PI - 0.6 && was) q = Math.sign(was) * Math.abs(q);
   const most = seat.wide - WALK.margin, over = Math.abs(q) - most; return over > 0 ? { a: seat.mid + Math.sign(q) * most, over: Math.sign(q) * Math.min(1, over / WALK.over) } : { a: seat.mid + q, over: 0 };
 }
+/** how fast somebody goes along the ring: the longer the own part, the faster */
+export const paceOf = (seat) => WALK.speed + WALK.wide * clamp(seat.wide / Math.PI);
+/** how much of the push is left while still far from where the finger is */
+export const onWay = (gap) => 1 - WALK.weak * clamp((Math.abs(gap) - WALK.far) / 1.1);
 /** one step of walking along the ring towards a place in the own part */
-export function walk(seat, a, to, dt) { const gap = seat.wide >= 179 * RAD ? wrap(to - a) : wrap(to - seat.mid) - wrap(a - seat.mid), v = clamp(gap * WALK.snap, -WALK.speed, WALK.speed); return a + (Math.abs(v * dt) > Math.abs(gap) ? gap : v * dt); }
+export function walk(seat, a, to, dt) { const gap = seat.wide >= 179 * RAD ? wrap(to - a) : wrap(to - seat.mid) - wrap(a - seat.mid), most = paceOf(seat), v = clamp(gap * WALK.snap, -most, most); return a + (Math.abs(v * dt) > Math.abs(gap) ? gap : v * dt); }
+/** seconds of holding until the bang, for a crew of so many */
+export const holdTime = (n) => FART.burst * (FART.last[n] ?? 1);
 /** how hard a bottom pushes: `heat` 0..1 */
 export const thrust = (n, heat) => FART.push * (FART.crew[n] ?? 0.5) * (1 + FART.greed * clamp((heat - FART.red) / (1 - FART.red)));
 export const seatsFor = (n) => (SEATS[n] ?? SEATS[4]).map(([mid, wide, start]) => ({ mid: mid * RAD, wide: wide * RAD, start: start * RAD }));
@@ -24,7 +30,7 @@ export class Run {
     this.leader = leader; this.R = R; this.chapter = chapter; this.river = new River(chapter); this.way = chapter.way ?? null; this.dice = dice(seed); this.tick = 0; this.events = []; this.over = this.done = this.wreck = null;
     this.saved = from ?? { n: 0, s: chapter.pool ? 1 : 2, amount: 1, heat: 1, time: 0, taken: [] }; this.time = this.saved.time; this.amount = this.saved.amount; this.heat = this.saved.heat; this.taken = new Set(this.saved.taken); this.got = this.saved.taken.length;
     this.air = 1; this.holes = []; this.z = 0; this.vz = 0; this.turbo = 0; this.feast = null; this.chorus = { gain: 1, till: 0 }; this.slippers = []; this.back = []; this.last = []; this.wrecks = 0;
-    this.rested = { fall: 0, hole: 0, bump: 0, spill: 0, fish: 8, dizzy: 0, net: 0, crush: 0, shock: 0 }; this.spun = 0;
+    this.rested = { fall: 0, hole: 0, bump: 0, spill: 0, fish: 8, dizzy: 0, net: 0, crush: 0, shock: 0, close: 4 }; this.spun = 0; this.grace = 0; this.tense = 9; this.hunt = null;
     const w = this.world = new R.World({ x: 0, y: 0 }); w.timestep = STEP; this.#banks(); this.#things();
     const at = this.river.put(this.saved.s, 0), body = this.body = w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x, at.y).setRotation(this.river.dir(this.saved.s) - Math.PI / 2).setCanSleep(false).setCcdEnabled(true).setAdditionalMassProperties(RAFT.mass, { x: 0, y: 0 }, RAFT.inertia));
     const skin = (d) => w.createCollider(d.setDensity(0).setRestitution(RAFT.bounce).setFriction(RAFT.friction).setCollisionGroups(group(RING, BANK | LOW)), body); this.skins = [skin(R.ColliderDesc.ball(RAFT.ring))];
@@ -51,10 +57,11 @@ export class Run {
   }
   #things() {
     const { R, world, chapter } = this, fixed = (d, bounce) => world.createCollider(d.setRestitution(bounce).setFriction(0.1).setCollisionGroups(group(LOW, RING | SWIM)));
-    this.solid = []; this.movers = []; this.nets = []; this.drops = []; this.booms = []; this.winds = []; this.bridges = []; this.food = []; const ducks = [];
+    this.solid = []; this.movers = []; this.nets = []; this.drops = []; this.booms = []; this.winds = []; this.bridges = []; this.food = []; this.sharp = []; this.fires = []; const ducks = [];
     const stand = (kind, q, x, y, r, { l = 0, a = 0, bounce = 0.4, more = {} } = {}) => { const wall = fixed((l ? R.ColliderDesc.capsule(l, r).setRotation(a - Math.PI / 2) : R.ColliderDesc.ball(r)).setTranslation(x, y), bounce); const o = { kind, id: q.id, x, y, r, l, a, s: q.s, wall, ...more }; this.solid.push(o); return o; };
     for (const q of chapter.things ?? []) {
-      if (q.k === 'pier' || q.k === 'rock' || q.k === 'stake') stand(q.k, q, q.x, q.y, q.r);
+      if (q.k === 'pier' || q.k === 'rock') stand(q.k, q, q.x, q.y, q.r);
+      else if (q.k === 'stake' || q.k === 'burr') this.sharp.push(q); else if (q.k === 'fire') this.fires.push({ q, k: 0 });
       else if (q.k === 'reed') stand(q.weak ? 'weak' : q.dry ? 'dry' : 'reed', q, q.x, q.y, q.r, { bounce: 0.1 });
       else if (q.k === 'isle') for (const b of isle(this.river, q)) stand('isle', q, b.x, b.y, b.r, { bounce: 0.2 });
       else if (q.k === 'wall') stand('wall', q, q.x, q.y, 0.42, { l: q.w - 0.42, a: q.a - Math.PI / 2, bounce: 0.3 });
@@ -62,7 +69,8 @@ export class Run {
       else if (q.k === 'bridge') { stand('bridge', q, q.mx, q.my, 0.75, { l: q.half + 0.6, a: q.a - Math.PI / 2, bounce: 0.3 }); this.bridges.push(q); }
       else if (q.k === 'net') this.nets.push(q); else if (q.k === 'drop') this.drops.push({ q, n: null }); else if (q.k === 'wind') this.winds.push(q); else if (q.k === 'food') this.food.push(q); else if (q.k === 'duck') ducks.push(q);
       else if (MOVES.has(q.k)) {
-        const many = q.k === 'wheel' ? q.n : q.k === 'herd' ? q.row.length : q.k === 'boat' ? Math.ceil((2 * q.half + 7) / q.v / q.every) + 1 : q.k === 'rotor' || q.k === 'swing' ? 1 : 2, p0 = parts(q, 0)[0];
+        const p0 = parts(q, 0)[0]; if (DEADLY.has(q.k)) { this.movers.push({ q, deadly: true, on: parts(q, 0).map(() => ({ live: false, part: null, at: { x: 0, y: 0, a: 0 } })) }); continue; }
+        const many = q.k === 'herd' ? q.row.length : q.k === 'boat' ? Math.ceil((2 * q.half + 7) / q.v / q.every) + 1 : q.k === 'rotor' ? 1 : 2;
         this.movers.push({ q, on: Array.from({ length: many }, () => { const body = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(q.mx, q.my)), c = world.createCollider((p0.l ? R.ColliderDesc.capsule(p0.l, p0.r).setRotation(-Math.PI / 2) : R.ColliderDesc.ball(p0.r)).setRestitution(0.35).setFriction(0.1).setCollisionGroups(group(LOW, RING | SWIM)), body); c.setEnabled(false); return { body, c, live: false, off: 0, part: null, at: { x: 0, y: 0, a: 0 } }; }) });
       }
     }
@@ -116,7 +124,8 @@ export class Run {
     if (p.animal === 'donkey') {
       let hit = null; const cone = (x, y, r = 0) => { const dx = x - at.x, dy = y - at.y, d = Math.hypot(dx, dy) - r; return d < 2.6 && (d < 0.5 || Math.abs(wrap(Math.atan2(dy, dx) - out)) < 1.1); };
       for (const o of this.solid) if (!o.gone && Math.abs(o.s - this.s) < 16) { const q = nearest(o, at.x, at.y); if (cone(q.x, q.y, o.r)) hit = o.kind; }
-      for (const m of this.movers) for (const o of m.on) if (o.live && o.part) { const q = nearest({ ...o.at, l: o.part.l }, at.x, at.y); if (cone(q.x, q.y, o.part.r)) hit = m.q.k; }
+      for (const o of this.sharp) if (Math.abs(o.s - this.s) < 16 && cone(o.x, o.y, o.r)) hit = o.k;
+      for (const m of this.movers) for (const o of m.on) if ((o.live || m.deadly) && o.part && o.part.h < LOWEST) { const q = nearest({ ...o.at, l: o.part.l }, at.x, at.y); if (cone(q.x, q.y, o.part.r)) hit = m.q.k; }
       for (const d of this.ducks) if (d.s !== 'gone' && cone(d.x, d.y, 0.3)) { hit = 'duck'; this.#scare(d, Math.cos(out) * 11, Math.sin(out) * 11, p); d.s = 'flee'; d.t = 4; }
       const e = this.river.find(at.x, at.y, this.s, { s: 0, d: 0 }); if (this.river.half(e.s) - Math.abs(e.d) < 1.7 && !this.open(e.s, Math.sign(e.d))) hit ??= 'bank';
       if (hit) { if (hit !== 'duck') this.body.applyImpulse({ x: -Math.cos(out) * RAFT.mass * 4.4, y: -Math.sin(out) * RAFT.mass * 4.4 }, true); this.tell('kick', { s: i, w: hit }); }
@@ -163,15 +172,45 @@ export class Run {
       if (!in_) continue; d.gas += dt * 2; if (d.gas > 0.36) { d.gas = 0; this.#scare(d, Math.cos(a) * 7, Math.sin(a) * 7, p); }
     }
   }
-  #wreck(why) {
-    if (!this.playing) return; for (const p of this.p) { this.release(p.i); p.gap = 0; } this.wrecks++; this.wreck = { why, t: 0 }; this.feast = null; this.turbo = 0; this.tell('wreck', { w: why });
+  #wreck(why, more = {}) {
+    if (!this.playing) return; for (const p of this.p) { this.release(p.i); p.gap = 0; } this.wrecks++; this.wreck = { why, t: 0 }; this.feast = null; this.turbo = 0; const c = this.body.translation(); this.tell('wreck', { w: why, x: +c.x.toFixed(1), y: +c.y.toFixed(1), ...more });
+  }
+  /** something sharp touched the ring or a bottom. Wool takes one such touch, once; nothing else helps */
+  #pop(by, seat, x, y) {
+    const wool = this.p.find((p) => p.animal === 'sheep' && p.on > 0); if (!wool) return this.#wreck('pop', { by, s: seat, x: +x.toFixed(1), y: +y.toFixed(1) });
+    const c = this.body.translation(), dx = c.x - x, dy = c.y - y, l = Math.hypot(dx, dy) || 1; wool.on = 0; wool.wet = 7; this.grace = 0.9; this.body.setLinvel({ x: (dx / l) * SHARP.bounce, y: (dy / l) * SHARP.bounce }, true); this.tell('wool', { s: wool.i, x: +x.toFixed(1), y: +y.toFixed(1) });
+  }
+  /** the ring and every bottom against spikes on the banks, stakes, wheels, saws: the first touch bursts it, a hair's breadth is told as well */
+  #sharps(dt) {
+    if (this.grace > 0) { this.grace -= dt; return; } if (this.z > 1.1) return; const { river } = this, c = this.body.translation(), E = { s: 0, d: 0 }; let best = 9;
+    const try_ = (x, y, r, seat, e) => {
+      const side = e.d < 0 ? -1 : 1, t = river.thorn(e.s, side); if (t) { const gap = river.half(e.s) - t - Math.abs(e.d) - r; best = Math.min(best, gap); if (gap < -SHARP.mercy) { const q = river.put(e.s, side * (river.half(e.s) - t)); this.#pop('thorn', seat, q.x, q.y); return true; } }
+      const meet = (o, l, a, or, k) => { const q = l ? nearest({ x: o.x, y: o.y, a, l }, x, y) : o, gap = Math.hypot(q.x - x, q.y - y) - or - r; best = Math.min(best, gap); if (gap >= -SHARP.mercy) return false; this.#pop(k, seat, q.x, q.y); return true; };
+      for (const o of this.sharp) if (Math.abs(o.s - this.s) < 7 && meet(o, 0, 0, o.r, o.k)) return true;
+      for (const m of this.movers) if (m.deadly && Math.abs(m.q.s - this.s) < 11) for (const o of m.on) if (o.part && o.part.h < LOWEST && meet(o.at, o.part.l, o.at.a, o.part.r, m.q.k)) return true;
+      return false;
+    };
+    if (try_(c.x, c.y, RAFT.ring, -1, this.here)) return; for (const p of this.p) if (p.mode === 'sit' && !p.thin) { const q = this.seatAt(p, RAFT.bottom); if (try_(q.x, q.y, RAFT.bottomR, p.i, river.find(q.x, q.y, this.s, E))) return; }
+    if (best < SHARP.near) this.tense = Math.min(this.tense, best); else if (best > 1.1 && this.tense < SHARP.near) { this.tense = 9; if (this.rested.close <= 0) { this.rested.close = 7; this.tell('close', {}); } }
+  }
+  /** gas and open fire: a short puff only hisses, a longer one sets the river alight */
+  #flames(dt) {
+    for (const f of this.fires) {
+      const { q } = f; if (Math.abs(q.s - this.s) > q.r + 6) { f.k = 0; continue; } const p = this.p.find((w) => { if (w.mode !== 'sit' || w.t < 0) return false; const a = this.seatAt(w, RAFT.bottom + 0.5); return Math.hypot(a.x - q.x, a.y - q.y) < q.r; });
+      if (!p) { f.k = Math.max(0, f.k - dt * FIRE.calm); continue; } if (f.k === 0) this.tell('hiss', { i: q.id, s: p.i }); f.k += dt; if (f.k > FIRE.fuse && this.grace <= 0) { f.k = 0; const a = this.seatAt(p, RAFT.bottom); this.#wreck('boom', { by: 'fire', s: p.i, i: q.id, x: +a.x.toFixed(1), y: +a.y.toFixed(1) }); return; }
+    }
+  }
+  /** what comes from behind and does not stop; at the end of its stretch it gets stuck */
+  #chase(dt) {
+    const h = this.chapter.hunt, w = this.hunt; if (!h) return; if (!w) { if (this.s > h.from && this.s < h.to - 12) { this.hunt = { s: h.from - h.gap, stuck: false }; this.tell('hunt', { w: h.kind }); } return; }
+    if (w.stuck) return; const gap = this.s - RAFT.ring - w.s; w.s += (h.v + Math.min(CHASE.more, Math.max(0, gap - CHASE.far) * CHASE.eager)) * dt; if (w.s + CHASE.body > this.s - RAFT.ring) return this.#wreck('caught', { by: h.kind }); if (w.s >= h.to) { w.s = h.to; w.stuck = true; this.tell('stuck', { w: h.kind }); }
   }
   /** back to the last station: a dry crew, a whole ring, and a little less in the pot */
   #return() {
     const { body, river } = this, s = this.saved.s, at = river.put(s, 0); this.wreck = null; for (const p of this.p) { if (p.mode === 'water') this.#climb(p, true); Object.assign(p, { heat: 0, lock: 0, away: 0, hungry: 0, food: null, rocket: 0 }); this.#put(p, p.start); }
     body.setTranslation(at, true); body.setRotation(river.dir(s) - Math.PI / 2, true); body.setLinvel({ x: 0, y: 0 }, true); body.setAngvel(0, true); this.s = s; this.d = 0; this.dir = river.dir(s); this.z = this.vz = 0; this.#fly(false); this.holes = []; this.air = 1; this.spun = 0;
-    this.passed = river.falls.map((f) => f.s < s); for (const i of [...this.taken]) if (i >= 1000) this.taken.delete(i); this.back = []; this.#flock(this.flocks); for (const b of this.booms) if (b.s > s) { b.state = b.k = b.still = 0; b.gone = false; b.wall.setEnabled(true); } for (const k in this.rested) this.rested[k] = 0; this.rested.fish = 7; this.rested.fall = 2;
-    this.amount = Math.max(0, this.amount - POT.wreck); this.tell('return', { n: this.saved.n, food: true }); if (this.amount <= 0.004) { this.amount = 0; this.#lose('empty'); }
+    this.passed = river.falls.map((f) => f.s < s); for (const i of [...this.taken]) if (i >= 1000) this.taken.delete(i); this.back = []; this.#flock(this.flocks); for (const b of this.booms) if (b.s > s) { b.state = b.k = b.still = 0; b.gone = false; b.wall.setEnabled(true); } for (const k in this.rested) this.rested[k] = 0; this.rested.fish = 7; this.rested.fall = 2; this.grace = SHARP.grace; this.tense = 9; this.hunt = null; for (const f of this.fires) f.k = 0;
+    this.amount = Math.max(0, this.amount - POT.wreck * (POT.few[this.p.length] ?? 1)); this.tell('return', { n: this.saved.n, food: true }); if (this.amount <= 0.004) { this.amount = 0; this.#lose('empty'); }
   }
   #lose(why) { this.over = { why, time: this.time }; this.feast = null; for (const p of this.p) this.release(p.i); this.tell('lose', { w: why }); }
 
@@ -186,8 +225,8 @@ export class Run {
 
     const v0 = body.linvel(), bx = v0.x, by = v0.y; this.world.step(); const v1 = body.linvel(), hit = Math.hypot(v1.x - bx, v1.y - by), fast = Math.hypot(v1.x, v1.y);
     if (hit > 0.35 && playing) this.#bump(hit / (1 + RAFT.bounce), bx, by); if (fast > RAFT.fastest) { const v = body.linvel(), k = RAFT.fastest / fast; body.setLinvel({ x: v.x * k, y: v.y * k }, true); }
-    const was = this.s, q = body.translation(), at = river.find(q.x, q.y, this.s, this.here); if (!this.wreck || this.wreck.why !== 'gorge') { this.s = at.s; this.d = at.d; }
-    this.#height(dt, was); if (playing && !this.chapter.pool) { this.#pot(dt); this.#air(dt); this.#pick(); this.#gates(dt); this.#fish(); } this.#duck(dt); this.#shoes(dt);
+    const was = this.s, q = body.translation(), at = river.find(q.x, q.y, this.s, this.here); if (!this.wreck) { this.s = at.s; this.d = at.d; }
+    this.#height(dt, was); if (playing && !this.chapter.pool) { this.#pot(dt); this.#air(dt); this.#pick(); this.#gates(dt); this.#fish(); this.#sharps(dt); if (this.playing) this.#flames(dt); if (this.playing) this.#chase(dt); } this.#duck(dt); this.#shoes(dt);
     if (this.playing && !this.chapter.pool && this.s >= this.chapter.length) { this.done = { time: this.time }; this.feast = null; for (const p of crew) { this.release(p.i); p.food = null; if (p.mode === 'water') this.#climb(p); } this.tell('finish', { result: this.result() }); }
   }
   #player(p, dt) {
@@ -203,9 +242,9 @@ export class Run {
     // walking: the finger says where on the glass, the raft turns under the feet, the own part has two ends
     const { a, over } = reachOf(p, this.onRing(p.want), wrap(p.a - p.mid)); this.#put(p, wrap(walk(p, p.a, a, dt))); p.lean += (over - p.lean) * Math.min(1, dt * 12);
     p.t += dt; const milk = p.food?.kind === 'laban', h = this.#hole(p), n = this.p.length, was = p.heat;
-    if (h) { if (!p.pump) { p.pump = true; this.tell('pump', { s: p.i }); } h.open -= dt * AIR.mend * (n < 3 ? 1.3 : 1); this.air = Math.min(1, this.air + AIR.pump * dt); p.heat += (dt / FART.burst) * 0.4; if (h.open <= 0) { this.holes.splice(this.holes.indexOf(h), 1); p.stats.mended++; p.pump = false; this.tell('mended', { s: p.i }); } }
+    if (h) { if (!p.pump) { p.pump = true; this.tell('pump', { s: p.i }); } h.open -= dt * AIR.mend * (n < 3 ? 1.3 : 1); this.air = Math.min(1, this.air + AIR.pump * dt); p.heat += (dt / holdTime(n)) * 0.4; if (h.open <= 0) { this.holes.splice(this.holes.indexOf(h), 1); p.stats.mended++; p.pump = false; this.tell('mended', { s: p.i }); } }
     else {
-      p.pump = false; if (this.turbo <= 0 && !milk) p.heat += dt / FART.burst; const gain = (this.time < this.chorus.till ? this.chorus.gain : 1) * (this.turbo > 0 ? 1.35 : 1) * (milk ? 0.62 : 1) * (this.p.some((q) => q.wet > 0) ? 0.88 : 1) * p.strong;
+      p.pump = false; if (this.turbo <= 0 && !milk) p.heat += dt / holdTime(n); const gain = (this.time < this.chorus.till ? this.chorus.gain : 1) * (this.turbo > 0 ? 1.35 : 1) * (milk ? 0.62 : 1) * (this.p.some((q) => q.wet > 0) ? 0.88 : 1) * p.strong * onWay(wrap(a - p.a));
       this.#shove(p, thrust(n, p.heat) * gain * dt); this.#blow(p, dt);
     }
     if (was < FART.red && p.heat >= FART.red) this.tell('red', { s: p.i }); if (p.heat >= 1) this.#burst(p);
@@ -223,7 +262,7 @@ export class Run {
   #fly(on) { this.flying = on; for (const s of this.skins) s.setCollisionGroups(group(RING, on ? BANK : BANK | LOW)); }
   /** the water: carried along, held back, turned by whirlpools, blown aside by the wind */
   #water(dt, c) {
-    const { body, river, p: crew } = this, v = body.linvel(), w = body.angvel(), F = { x: 0, y: 0 }, mean = { x: 0, y: 0 }; let curl = 0; if (this.wreck) { if (this.wreck.why !== 'gorge') { body.applyImpulse({ x: -v.x * RAFT.mass * dt * 2, y: -v.y * RAFT.mass * dt * 2 }, true); } return; }
+    const { body, river, p: crew } = this, v = body.linvel(), w = body.angvel(), F = { x: 0, y: 0 }, mean = { x: 0, y: 0 }; let curl = 0; if (this.wreck) { if (this.wreck.why !== 'gorge') body.applyImpulse({ x: -v.x * RAFT.mass * dt * 5, y: -v.y * RAFT.mass * dt * 5 }, true); return; }
     for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 2, rx = Math.cos(a) * 1.4, ry = Math.sin(a) * 1.4; river.flow(c.x + rx, c.y + ry, this.time, this.s, F); mean.x += F.x / 4; mean.y += F.y / 4; curl += (rx * F.y - ry * F.x) / (1.96 * 4); }
     const on = (n) => crew.some((q) => q.animal === n && q.on > 0 && q.mode === 'sit'), sits = on('buffalo'), dog = on('dog'), hang = this.ducks.filter((d) => d.s === 'ring').length;
     const wet = this.flying ? 0.05 : 1, still = this.done ? 3 : 1, dx = Math.cos(this.dir), dy = Math.sin(this.dir), sx = v.x - mean.x * (sits ? 0.2 : this.done ? 0 : 1), sy = v.y - mean.y * (sits ? 0.2 : this.done ? 0 : 1), slow = (RAFT.drag * (1 + (1 - this.air) * 1.3 + hang * 0.13) * (sits ? 2.4 : 1) * still + RAFT.dragFast * Math.hypot(sx, sy)) * wet;
@@ -239,7 +278,7 @@ export class Run {
   #move(dt, c) {
     for (const m of this.movers) {
       if (Math.abs(m.q.s - this.s) > 34) { for (const o of m.on) if (o.live) { o.live = false; o.c.setEnabled(false); } continue; } const list = parts(m.q, this.time);
-      m.on.forEach((o, i) => { const p = list[i], on = !!p && p.h < LOWEST && (o.off -= dt) <= 0; o.part = p ?? null; if (p) onMap(m.q, p, o.at); if (on !== o.live) { o.live = on; o.c.setEnabled(on); if (on) { o.body.setTranslation(o.at, true); o.body.setRotation(o.at.a, true); } } if (on) { o.body.setNextKinematicTranslation(o.at); o.body.setNextKinematicRotation(o.at.a); } });
+      m.on.forEach((o, i) => { const p = list[i], on = !m.deadly && !!p && p.h < LOWEST && (o.off -= dt) <= 0; o.part = p ?? null; if (p) onMap(m.q, p, o.at); if (on !== o.live) { o.live = on; o.c.setEnabled(on); if (on) { o.body.setTranslation(o.at, true); o.body.setRotation(o.at.a, true); } } if (on) { o.body.setNextKinematicTranslation(o.at); o.body.setNextKinematicRotation(o.at.a); } });
     } void c;
   }
   #swim(dt, c) {
@@ -270,7 +309,7 @@ export class Run {
     const by = this.#blame(), soft = this.shielded() ? 0.25 : 1; this.#shock(speed * soft * (moves ? 1.25 : 1), by);
     if (moves) { const v = this.body.linvel(), l = Math.hypot(v.x, v.y); if (l > 7.5) this.body.setLinvel({ x: (v.x * 7.5) / l, y: (v.y * 7.5) / l }, true); }
     const cat = this.p.find((q) => q.animal === 'cat' && q.on > 0); if (cat && speed > 2.6) { cat.on = 0; this.tell('scratch', { s: cat.i }); this.rested.hole = 0; this.#prick(best.x, best.y, 'cat'); }
-    if (best.kind === 'dry' && speed > 0.9) this.#prick(best.x, best.y, 'dry'); else if ((best.kind === 'rock' && best.seat < 0 && speed > 3.2) || (best.kind === 'stake' && speed > 1.7)) this.#prick(best.x, best.y, 'rock');
+    if (best.kind === 'dry' && speed > 0.9) this.#prick(best.x, best.y, 'dry'); else if (best.kind === 'rock' && best.seat < 0 && speed > 3.2) this.#prick(best.x, best.y, 'rock');
     if (best.seat >= 0 && speed > 1.6 && this.p[best.seat].t < 0 && !this.p[best.seat].lock) { const p = this.p[best.seat]; this.#shove(p, 0.7); this.tell('fart', { s: p.i, kind: 'slap', p: 0.45 }); } // whoever is hit on the bottom lets one go
     if (speed * soft > FALL.hit && this.rested.fall <= 0) { const a = Math.atan2(vy, vx), out = this.p.filter((q) => q.mode === 'sit').sort((q, r) => Math.cos(this.angle(r) - a) - Math.cos(this.angle(q) - a))[0]; if (out) this.fall(out, best.kind); }
   }
@@ -297,7 +336,7 @@ export class Run {
     this.heat = Math.max(0, this.heat - dt / (this.chapter.warm ?? 300)); const w = Math.abs(this.body.angvel());
     if (w > POT.spinSafe && this.z <= 0) this.#spill((w - POT.spinSafe) * POT.spinSpill * dt, this.#blame(), 'spin'); if (w > POT.dizzy && this.z <= 0) { this.spun += dt; if (this.spun > 0.6 && this.rested.dizzy <= 0) { this.rested.dizzy = 7; this.tell('dizzy', {}); } } else this.spun = Math.max(0, this.spun - dt * 2);
     if (w > FALL.spin && this.spun > 0.5 && this.rested.fall <= 0) { const on = this.p.filter((q) => q.mode === 'sit'); if (on.length > 1) this.fall(on[Math.floor(this.dice() * on.length)], 'spin'); }
-    if (this.amount <= 0.004) { this.amount = 0; this.#lose('empty'); }
+    if (this.amount <= 0.004) { this.amount = 0; this.#lose('empty'); } else if (this.heat <= 0) this.#lose('cold');
   }
   #air(dt) {
     if (this.holes.length) { this.air = Math.max(0, this.air - AIR.leak * this.holes.length ** 0.8 * dt); for (const h of this.holes) { const a = this.body.rotation() + h.a; this.body.applyImpulse({ x: -Math.cos(a) * RAFT.mass * 0.35 * dt, y: -Math.sin(a) * RAFT.mass * 0.35 * dt }, true); } } else this.air = Math.min(1, this.air + AIR.back * dt);
@@ -326,12 +365,12 @@ export class Run {
     for (const o of this.drops) {
       const { q } = o; if (Math.abs(q.s - this.s) > 40) { o.n = null; continue; } const f = dropAt(q, this.time), was = o.n; o.n = f.p >= FALL_TIME ? f.n : f.n - 1; if (was === null || o.n === was) continue;
       const p = body.translation(), dx = p.x - q.x, dy = p.y - q.y, r = Math.hypot(dx, dy) || 0.01, hit = r < RAFT.ring + 0.75 && this.z < 1; this.tell('crash', { i: q.id, hit, r: Math.round(r) }); if (!hit) { if (r < 5.5) body.applyImpulse({ x: (dx / r) * RAFT.mass * (5.5 - r) * 0.4, y: (dy / r) * RAFT.mass * (5.5 - r) * 0.4 }, true); continue; }
-      body.applyImpulse({ x: (dx / r) * RAFT.mass * 3.2, y: (dy / r) * RAFT.mass * 3.2 }, true); body.applyTorqueImpulse((this.dice() < 0.5 ? -1 : 1) * 260, true); this.#spill(0.09, null, 'shock'); this.#prick(q.x, q.y, 'crash'); this.vz = Math.max(this.vz, 1.8); this.z = Math.max(this.z, 0.02); if (this.rested.fall <= 0 && this.dice() < 0.5) { const sit = this.p.filter((w) => w.mode === 'sit').sort((m, n) => { const a = this.seatAt(m), b = this.seatAt(n); return Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y); })[0]; if (sit) this.fall(sit, 'crash'); }
+      if (this.grace <= 0) { this.#pop('crash', -1, q.x, q.y); return; }
     }
     const p = body.translation(); for (const m of this.movers) for (const o of m.on) {
-      if (!o.live) continue; const q = nearest({ x: o.at.x, y: o.at.y, a: o.at.a, l: o.part.l }, p.x, p.y), deep = RAFT.ring + o.part.r - Math.hypot(q.x - p.x, q.y - p.y); if (deep < (m.q.k === 'jaws' ? 0.3 : 0.4)) continue; // squeezed between it and the bank: it goes over them
+      if (!o.live) continue; const q = nearest({ x: o.at.x, y: o.at.y, a: o.at.a, l: o.part.l }, p.x, p.y), deep = RAFT.ring + o.part.r - Math.hypot(q.x - p.x, q.y - p.y); if (deep < 0.4) continue; // squeezed between it and the bank: it goes over them
       for (const e of m.on) { e.off = 0.9; } if (this.rested.crush > 0) continue; this.rested.crush = 1.4;
-      if (m.q.k === 'jaws') { const ahead = this.s > m.q.s - 0.6 ? 8 : -5; shove(ahead); this.vz = 2.6; this.z = 0.05; this.#spill(0.13, null, 'shock'); this.rested.hole = 0; this.#prick(q.x, q.y, 'crash'); this.tell('crush', { x: +p.x.toFixed(1), y: +p.y.toFixed(1), w: ahead > 0 ? 'on' : 'back' }); } else { this.#spill(0.06, null, 'shock'); this.tell('squash', { x: +q.x.toFixed(1), y: +q.y.toFixed(1), w: m.q.k }); }
+      this.#spill(0.06, null, 'shock'); this.tell('squash', { x: +q.x.toFixed(1), y: +q.y.toFixed(1), w: m.q.k });
     }
     for (const g of chapter.saves ?? []) if (this.s >= g.s && this.saved.n < g.n) { this.holes = []; this.air = 1; this.heat = Math.min(1, this.heat + 0.08); this.saved = { n: g.n, s: g.s, amount: this.amount, heat: this.heat, time: this.time, taken: [...this.taken].filter((i) => i < 1000) }; this.tell('save', { n: g.n }); }
     void river;
@@ -366,7 +405,7 @@ export class Run {
   // ---- what there is to see ----------------------------------------------------------------------------------------
   view() {
     const c = this.body.translation(), v = this.body.linvel();
-    return { t: this.time, s: this.s, x: c.x, y: c.y, a: this.body.rotation(), vx: v.x, vy: v.y, w: this.body.angvel(), z: this.z, air: this.air, amount: this.amount, heat: this.heat, turbo: this.turbo, holes: this.holes.map((h) => h.a), feast: this.feast ? { left: this.feast.left, got: this.feast.n, near: !!this.feast.near } : null, wreck: this.wreck ? this.wreck.why : null, booms: this.booms.map((b) => (b.state === 2 ? 2 : b.k)),
+    return { t: this.time, s: this.s, x: c.x, y: c.y, a: this.body.rotation(), vx: v.x, vy: v.y, w: this.body.angvel(), z: this.z, air: this.air, amount: this.amount, heat: this.heat, turbo: this.turbo, holes: this.holes.map((h) => h.a), feast: this.feast ? { left: this.feast.left, got: this.feast.n, near: !!this.feast.near } : null, wreck: this.wreck ? this.wreck.why : null, chase: this.hunt ? this.hunt.s : null, booms: this.booms.map((b) => (b.state === 2 ? 2 : b.k)),
       p: this.p.map((p) => { const b = p.body?.translation(); return { m: p.mode === 'sit' ? 0 : 1, c: p.t < 0 ? -1 : p.t, a: p.a, k: p.lean, h: p.heat, l: p.lock, on: p.on, w: p.wait, f: p.food?.kind ?? null, x: b?.x ?? 0, y: b?.y ?? 0, r: p.rope, b: p.pump, u: p.pull, n: p.hungry > 0, d: p.away > 0, wet: p.wet > 0 }; }),
       ducks: this.ducks.filter((d) => d.s !== 'gone' && Math.abs(d.near - this.s) < 40).map((d) => ({ id: d.id, x: d.x, y: d.y, a: d.a, s: d.s })) };
   }

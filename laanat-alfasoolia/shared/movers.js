@@ -4,7 +4,9 @@
 import { clamp, wrap } from './river.js';
 
 const TAU = Math.PI * 2, round = (x, n) => ((x % n) + n) % n, ease = (t) => { const k = clamp(t); return k * k * (3 - 2 * k); };
-export const MOVES = new Set(['wheel', 'herd', 'net', 'rotor', 'boat', 'swing', 'doors', 'jaws', 'drop']);
+export const MOVES = new Set(['wheel', 'herd', 'net', 'rotor', 'boat', 'swing', 'doors', 'jaws', 'drop', 'saw']);
+/** a touch of these bursts the ring; the others only push */
+export const DEADLY = new Set(['wheel', 'swing', 'jaws', 'saw']);
 /** lower than this it meets the raft */
 export const LOW = 0.95;
 export const FALL_TIME = 1.25, SINK_TIME = 0.55;
@@ -30,6 +32,7 @@ export function parts(q, t) {
     q.row.forEach((o) => { const x = clamp(gone - o, 0, way), d = dir * (x - way / 2); out.push({ d, f: 0, a: 0, l: 0.72, r: 0.6, h: Math.abs(d) > half + 1.2 ? 9 : 0, dir, walks: x > 0 && x < way }); });
   } else if (q.k === 'net') { const { low } = netLow(q, t); out.push({ d: 0, f: 0, a: 0, l: half + 0.2, r: 0.22, h: low > 0.55 ? 0 : 9, wall: true }); }
   else if (q.k === 'rotor') out.push({ d: q.d, f: 0, a: q.v * T, l: q.len / 2 - q.w * 0.6, r: q.w, h: 0 });
+  else if (q.k === 'saw') { out.push({ d: (q.d ?? 0) + q.A * Math.sin(q.v * T), f: 0, a: 0, l: 0.95, r: 0.18, h: 0, dir: Math.sign(q.v) * Math.cos(q.v * T) }); }
   else if (q.k === 'boat') { const way = 2 * half + 7, last = way / q.v, p = round(T, q.every), n = Math.floor(T / q.every); for (let k = 0; p + k * q.every < last; k++) { const d = q.dir * ((p + k * q.every) * q.v - way / 2); out.push({ d, f: 0, a: 0, l: q.len / 2 - 0.5, r: 0.5, h: Math.abs(d) > half + 1.5 ? 9 : 0, dir: q.dir, id: n - k }); } }
   else if (q.k === 'swing') { const x = Math.sin(q.v * T); out.push({ d: q.A * x, f: 0, a: 0, l: 0, r: q.r, h: 0.12 + 1.1 * x * x * x * x }); }
   else if (q.k === 'doors') { const k = doorOpen(q, t) * 1.24, len = half - 0.1; for (const e of [-1, 1]) out.push({ d: e * (half + 0.1) - (e * Math.cos(k) * len) / 2, f: (Math.sin(k) * len) / 2, a: Math.atan2(Math.sin(k), -e * Math.cos(k)), l: len / 2 - 0.42, r: 0.42, h: 0 }); }

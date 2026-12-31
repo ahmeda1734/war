@@ -1,6 +1,6 @@
 // One raft that lives on the server; the same calls as Local. It sends what the finger does, draws a little behind the news so that nothing jerks,
 // and shows the own gas, the own walking and the own red bottom before the answer arrives.
-import { reachOf, thrust, walk } from '../shared/sim.js';
+import { reachOf, thrust, walk, holdTime, onWay } from '../shared/sim.js';
 import { AIR, FART, RAFT, WALK } from '../shared/tuning.js';
 import { clamp, wrap } from '../shared/river.js';
 import { blend, unpack } from '../shared/wire.js';
@@ -49,8 +49,8 @@ export class Line {
     const now = this.now(), O = this.own, rot = this.last?.a ?? v.a; this.gap = Math.max(0, this.gap - dt); if (p.l > 0 || p.d || p.m || v.wreck) { if (this.t >= 0) this.#end(false); if (p.l > 0) this.heat = 0; } let jx = 0, jy = 0, jw = 0;
     if (this.t >= 0) {
       this.t += dt; const wish = wrap(this.want + (this.river?.look(v.s) ?? Math.PI / 2) - Math.PI / 2 - rot), r = reachOf(this.place, wish, wrap(this.a - this.place.mid)); this.a = wrap(walk(this.place, this.a, r.a, dt)); this.lean += (r.over - this.lean) * Math.min(1, dt * 12);
-      const hole = v.holes.some((h) => Math.abs(wrap(h - this.a)) < AIR.reach), milk = p.f === 'laban'; if (v.turbo <= 0 && !milk) this.heat = Math.min(0.995, this.heat + (dt / FART.burst) * (hole ? 0.4 : 1));
-      if (!hole) { const n = this.seats.length, j = (thrust(n, this.heat) * (v.turbo > 0 ? 1.35 : 1) * (milk ? 0.62 : 1) * dt + (this.fresh ? FART.kick * (FART.crew[n] ?? 0.5) * (milk ? 0.5 : 1) : 0)) * this.strong * (v.z > 0.05 ? 0.15 : 1), tilt = -this.lean * WALK.lean, a = rot + this.a + Math.PI + tilt; jx = Math.cos(a) * j; jy = Math.sin(a) * j; jw = -((RAFT.seat * RAFT.mass) / RAFT.inertia) * Math.sin(tilt) * j; } this.fresh = false;
+      const hole = v.holes.some((h) => Math.abs(wrap(h - this.a)) < AIR.reach), milk = p.f === 'laban'; if (v.turbo <= 0 && !milk) this.heat = Math.min(0.995, this.heat + (dt / holdTime(this.seats.length)) * (hole ? 0.4 : 1));
+      if (!hole) { const n = this.seats.length, j = (thrust(n, this.heat) * (v.turbo > 0 ? 1.35 : 1) * (milk ? 0.62 : 1) * onWay(wrap(r.a - this.a)) * dt + (this.fresh ? FART.kick * (FART.crew[n] ?? 0.5) * (milk ? 0.5 : 1) : 0)) * this.strong * (v.z > 0.05 ? 0.15 : 1), tilt = -this.lean * WALK.lean, a = rot + this.a + Math.PI + tilt; jx = Math.cos(a) * j; jy = Math.sin(a) * j; jw = -((RAFT.seat * RAFT.mass) / RAFT.inertia) * Math.sin(tilt) * j; } this.fresh = false;
       if (this.dirty && now - this.sent > 0.05) { this.sent = now; this.dirty = false; this.send(['a', +this.want.toFixed(2)]); }
     } else { this.idle += dt; this.heat = Math.max(0, this.heat - dt / FART.cool); if (now - this.left > this.delay + 0.1) this.a = wrap(this.a + wrap(p.a - this.a) * Math.min(1, dt * 8)); }
     if (jx || jy) this.hist.push({ t: now, x: jx, y: jy, w: jw }); O.vx += jx; O.vy += jy; O.w += jw; const ask = this.expect[0] ?? 1e9, far = now - ask > 1.2 ? 1e9 : ask - 1e-6; // of a push the server has not confirmed yet nothing is taken out

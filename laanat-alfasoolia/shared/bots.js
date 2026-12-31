@@ -1,7 +1,7 @@
 // Friends made of code: they hold a seat when nobody does, and they test every chapter before people see it.
 import { BOOM, FART, JUMP, RAFT, WALK } from './tuning.js';
 import { clamp, wrap } from './river.js';
-import { LOW, MOVES, gapTo, parts } from './movers.js';
+import { DEADLY, LOW, MOVES, gapTo, parts } from './movers.js';
 
 const PILOTS = new WeakMap(), WIDE = RAFT.ring + 0.22;
 /** One pair of eyes for all bots of a raft: looks down the river a few times a second and says how the raft should move now. */
@@ -11,7 +11,7 @@ export class Pilot {
   think() {
     const run = this.run; if (run.time < this.next && run.time >= this.next - 0.2) return; this.next = run.time + 0.1; const { river, s, d } = run, e0 = this.wrong; if (this.blur && run.time > e0.till) { const r = () => (this.dice() + this.dice() - 1) * this.blur; Object.assign(e0, { t: r() * 0.7, d: r() * 1.7, v: r() * 1.8, till: run.time + 1 + this.dice() * 2.5, bold: this.dice() < 0.3 * this.blur }); } const v = run.body.linvel(), c = Math.cos(run.dir), i = Math.sin(run.dir), on = v.x * c + v.y * i, side = v.x * i - v.y * c;
     if (run.chapter.pool) { this.x = -run.body.translation().x * 0.3; this.y = -run.body.translation().y * 0.3; return; }
-    let bend = 0; for (let k = 2; k < 17; k += 3) bend = Math.max(bend, Math.abs(river.get(river.B, s + k))); let top = Math.min(7.2, bend > 0.004 ? Math.sqrt(3.1 / bend) : 9), tight = 9; for (let k = 0; k < 12; k += 3) tight = Math.min(tight, river.half(s + k)); if (tight < 5.4) top = Math.min(top, 5.6);
+    let bend = 0; for (let k = 2; k < 17; k += 3) bend = Math.max(bend, Math.abs(river.get(river.B, s + k))); let top = Math.min(7.2, bend > 0.004 ? Math.sqrt(3.1 / bend) : 9), tight = 9; for (let k = 0; k < 12; k += 3) tight = Math.min(tight, river.half(s + k)); if (tight < 5.4) top = Math.min(top, 5.6); let sharp = false; for (let k = 0; k < 13; k += 3) if (river.thorn(s + k, -1) || river.thorn(s + k, 1)) sharp = true; if (sharp || run.sharp.some((o) => o.s > s && o.s - s < 14)) top = Math.min(top, 5.2);
     const look = 3 + Math.max(0, on) * 0.75; let td = run.way.at(s + look) + e0.d, wait = false; top += e0.v;
     // what moves by itself: when to be there, and on which side
     const q = this.ahead.find((o) => o.s > s - (o.k === 'doors' ? 0.8 : 2.2) && o.s - s < 15); if (q) { const plan = e0.bold ? { d: td, v: top } : this.#thread(q, s, d, on, top); if (plan) { td = plan.d; top = Math.min(top, plan.v); } else { wait = true; td = d; top = Math.min(top, (q.s - 5.6 - s) * 0.7); } }
@@ -25,9 +25,9 @@ export class Pilot {
   }
   /** tries speeds and places until one goes through without touching */
   #thread(q, s, d, on, top) {
-    const h = q.half - WIDE - 0.1, far = q.s - s, home = this.run.way.at(q.s), was = this.go.id === q.id ? this.go : null; let best = null; const T = this.run.time + this.wrong.t;
+    const wide = DEADLY.has(q.k) ? RAFT.bottom + RAFT.bottomR + 0.1 : WIDE, { river } = this.run, left = -(q.half - river.thorn(q.s, -1) - wide - 0.1), right = q.half - river.thorn(q.s, 1) - wide - 0.1, far = q.s - s, home = this.run.way.at(q.s), was = this.go.id === q.id ? this.go : null; let best = null; const T = this.run.time + this.wrong.t;
     for (const v of [Math.max(1.4, on), 1.8, 2.8, 4, 5.4, top]) { if (v > top + 0.3) continue; for (let k = -4; k <= 4; k++) {
-      const to = (k / 4) * h; if (far > 0.5 && Math.abs(to - d) / Math.max(0.4, (far - 1.5) / v) > 3) continue; let room = 9; for (let f = -WIDE - 0.5; f <= WIDE + 0.5; f += 0.8) { const at = (far + f) / v; if (at < 0) continue; for (const p of parts(q, T + at)) if (p.h < LOW) room = Math.min(room, gapTo(p, to, f) - WIDE); if (room < 0) break; }
+      const to = (left + right) / 2 + (k / 4) * ((right - left) / 2); if (far > 0.5 && Math.abs(to - d) / Math.max(0.4, (far - 1.5) / v) > 3) continue; let room = 9; for (let f = -wide - 0.5; f <= wide + 0.5; f += 0.8) { const at = (far + f) / v; if (at < 0) continue; for (const p of parts(q, T + at)) if (p.h < LOW) room = Math.min(room, gapTo(p, to, f) - wide); if (room < 0) break; }
       if (room < 0.05) continue; const cost = Math.abs(to - home) * 0.16 + Math.abs(v - top) * 0.35 + Math.abs(to - d) * 0.12 - Math.min(room, 1.6) * 1.3 - (was && Math.abs(was.d - to) < 1 ? 0.5 : 0); if (!best || cost < best.cost) best = { cost, d: to, v, id: q.id };
     } } if (best) this.go = best; return best;
   }
@@ -46,6 +46,8 @@ export class Bot {
     if (run.leader >= 0 && run.leader !== this.i) return this.#help(run, p, eyes, dt);
     // a hole in the own part comes first
     const hole = run.holes.find((h) => Math.abs(wrap(h.a - p.mid)) < p.wide); if (hole && (run.air < 0.93 || run.p.length > 1)) { if (p.t < 0) { if (this.wait <= 0) run.press(this.i, run.seen(hole.a)); } else run.aim(this.i, run.seen(hole.a)); if (p.heat > 0.93) { run.release(this.i); this.wait = 0.8; } return; }
+    // no gas beside open fire: whoever sees it in time lets the river carry them past
+    if (this.#fire(run, p)) return;
     if (this.#shoo(run, p)) return;
     if (run.feast?.near) { if (p.t < 0 && this.wait <= 0) run.press(this.i, null); if (p.heat > 0.9) { run.release(this.i); this.wait = 0.7; } return; }
     // late eyes: what they act on is what was there a moment ago
@@ -61,12 +63,15 @@ export class Bot {
   /** somebody plays alone: where that finger wants to push and that animal cannot get to, the friends push; they close holes, chase ducks, and brake when the finger lets go before a thing that is shut */
   #help(run, p, eyes, dt) {
     const boss = run.p[run.leader], hole = run.holes.find((h) => Math.abs(wrap(h.a - p.mid)) < p.wide), hold = (seen) => { if (p.t < 0) { if (p.heat < 0.6 && this.wait <= 0) run.press(this.i, seen); } else { run.aim(this.i, seen); if (p.heat > 0.86) { run.release(this.i); this.wait = 0.5; } } }, free = () => { if (p.t >= 0) { run.release(this.i); this.wait = 0.05; } };
-    if (hole) return hold(run.seen(hole.a)); if (this.#shoo(run, p)) return; if (run.feast?.near) return boss.t >= 0 ? hold(run.seen(p.a)) : free();
+    if (this.#fire(run, p)) return; if (hole) return hold(run.seen(hole.a)); if (this.#shoo(run, p)) return; if (run.feast?.near) return boss.t >= 0 ? hold(run.seen(p.a)) : free();
     if (boss.t >= 0) {
       const wish = run.onRing(boss.want), rel = wrap(wish - p.mid), most = p.wide - WALK.margin, best = p.mid + clamp(rel, -most, most), fit = Math.cos(wrap(best - wish)), v = run.body.linvel(), beyond = Math.abs(wrap(wish - boss.mid)) > boss.wide - WALK.margin + 0.1;
       return fit > 0.5 && (beyond || run.turbo > 0 || Math.hypot(v.x, v.y) < 2.4) ? hold(run.seen(best)) : free();
     }
     if ((eyes.stop && Math.hypot(eyes.x, eyes.y) > 1.2) || Math.hypot(eyes.x, eyes.y) > 6.5) { const to = wrap(Math.atan2(eyes.y, eyes.x) + Math.PI - run.body.rotation()), rel = clamp(wrap(to - p.mid), -(p.wide - WALK.margin), p.wide - WALK.margin); if (Math.cos(wrap(p.mid + rel - to)) > 0.75) return hold(run.seen(p.mid + rel)); } free(); void dt;
+  }
+  #fire(run, p) {
+    const near = run.fires.find((f) => Math.abs(f.q.s - run.s) < f.q.r + 5); if (!near) { this.nerve = null; return false; } this.nerve ??= 0.3 + (this.dice() - (1 - this.skill) * 0.75) * 0.9; const at = run.seatAt(p, RAFT.bottom + 0.5); if (Math.hypot(at.x - near.q.x, at.y - near.q.y) > near.q.r + this.nerve) return false; if (p.t >= 0) { run.release(this.i); this.wait = 0.1; } return true;
   }
   /** a duck at the pot, or on its way there: the own bottom towards it, and gas */
   #shoo(run, p) {
