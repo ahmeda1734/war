@@ -203,7 +203,7 @@ export class Run {
   /** what comes from behind and does not stop; at the end of its stretch it gets stuck */
   #chase(dt) {
     const h = this.chapter.hunt, w = this.hunt; if (!h) return; if (!w) { if (this.s > h.from && this.s < h.to - 12) { this.hunt = { s: h.from - h.gap, stuck: false }; this.tell('hunt', { w: h.kind }); } return; }
-    if (w.stuck) return; const gap = this.s - RAFT.ring - w.s; w.s += (h.v + Math.min(CHASE.more, Math.max(0, gap - CHASE.far) * CHASE.eager)) * dt; if (w.s + CHASE.body > this.s - RAFT.ring) return this.#wreck('caught', { by: h.kind }); if (w.s >= h.to) { w.s = h.to; w.stuck = true; this.tell('stuck', { w: h.kind }); }
+    if (w.stuck) return; const gap = this.s - RAFT.ring - w.s; w.s += (h.v * (gap < CHASE.breath ? CHASE.spare : 1) + Math.min(CHASE.more, Math.max(0, gap - CHASE.far) * CHASE.eager)) * dt; if (w.s + CHASE.body > this.s - RAFT.ring) return this.#wreck('caught', { by: h.kind }); if (w.s >= h.to) { w.s = h.to; w.stuck = true; this.tell('stuck', { w: h.kind }); }
   }
   /** back to the last station: a dry crew, a whole ring, and a little less in the pot */
   #return() {

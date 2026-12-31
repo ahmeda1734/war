@@ -46,8 +46,9 @@ export const WRECK = 1.45;   // seconds from a wreck to the last checkpoint
 export const SHARP = { reach: 1.05, mercy: 0.13, near: 0.42, grace: 1.3, bounce: 4.2 };
 /** open fire: whoever lets gas go inside its circle, for so many seconds, sets the river alight */
 export const FIRE = { fuse: 0.32, calm: 0.5 };
-/** what comes from behind: faster when it has been left far behind, so it is never forgotten */
-export const CHASE = { far: 11, eager: 0.3, more: 3.2, body: 0.7 };
+/** what comes from behind: faster when it has been left more than `far` metres behind, so that it is always in the picture; within `breath`
+ *  metres it slows down to `spare` of its speed, so that a near thing happens more often than a catch */
+export const CHASE = { far: 4.2, eager: 0.5, more: 3.2, body: 0.7, breath: 2.4, spare: 0.72 };
 export const BOOM = { zone: 9, still: 1.15, wait: 0.9, ram: 2.6 };
 export const ABILITY = {
   buffalo: { last: 3, wait: 15 }, donkey: { last: 0.5, wait: 12 }, sheep: { last: 6, wait: 17 }, dog: { last: 5, wait: 15 },

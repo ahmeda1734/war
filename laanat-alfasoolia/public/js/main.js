@@ -125,11 +125,13 @@ function finish(result) {
 const BEDS = { wheel: ['wheel', 34], pump: ['pump', 30], whirl: ['falls', 16], wind: ['wind', 18], jaws: ['pump', 26], saw: ['saw', 19], fire: ['fire', 15] }, MEET = { pump: 'pump', wind: 'wind', dark: 'dark' }; let ear = 0;
 function around(st, dt) {
   if ((ear -= dt) > 0) return; ear = 0.1; const near = {}, hear = (k, v) => { if (v > (near[k] ?? 0)) near[k] = Math.min(1, v); }; if (!S.ended || S.st.wreck) { for (const q of S.loud) { const [k, far] = BEDS[q.k], half = (q.len ?? 0) / 2; hear(k, 1 - Math.max(0, Math.abs(q.s + half - st.s) - half) / far); } for (const f of world.river.falls) hear('falls', 1 - Math.abs(f.s + 1 - st.s) / 34); }
-  if (st.chase !== null && st.chase !== undefined && !st.wreck) hear(S.chapter.hunt?.kind === 'flood' ? 'falls' : 'engine', 0.45 + 0.55 * S.dread); if (!S.chapter.pool) { hear('cave', world.land.dark(st.s)); hear('feast', 1 - (S.chapter.length + 12 - st.s) / (S.chapter.id === 3 ? 110 : 60)); } noise.scene(near);
+  if (hunted(st)) hear(S.chapter.hunt.kind === 'flood' ? 'falls' : 'engine', 0.35 + 0.65 * hunted(st)); if (!S.chapter.pool) { hear('cave', world.land.dark(st.s)); hear('feast', 1 - (S.chapter.length + 12 - st.s) / (S.chapter.id === 3 ? 110 : 60)); } noise.scene(near);
 }
+/** how near the one behind is: 1 right at the ring, never nothing while it still comes, nothing once it has been left behind */
+function hunted(st) { const h = S.chapter.hunt; return !h || typeof st.chase !== 'number' || st.wreck ? 0 : Math.max(st.chase < h.to - 0.02 ? 0.15 : 0, clamp(1.6 - (st.s - st.chase) / 6.8)); }
 /** what is worth a heartbeat: somebody comes from behind, or the pot is good for one more knock. The edge of the glass beats with it */
 function dread(st, dt) {
-  const hunted = st.chase !== null && st.chase !== undefined && !st.wreck ? clamp(1.25 - (st.s - st.chase) / 13) : 0, k = S.ended || S.chapter.pool ? 0 : Math.max(hunted, st.amount < 0.13 && !st.wreck ? 0.3 : 0); S.dread += (k - S.dread) * Math.min(1, dt * 5); if (S.dread < 0.05) { S.heart = 0.9; return 0; }
+  const k = S.ended || S.chapter.pool ? 0 : Math.max(hunted(st), st.amount < 0.13 && !st.wreck ? 0.3 : 0); S.dread += (k - S.dread) * Math.min(1, dt * 5); if (S.dread < 0.05) { S.heart = 0.9; return 0; }
   S.heart += dt / (1 - 0.56 * S.dread); if (S.heart >= 1) { S.heart -= 1; noise.sound('heart', S.dread); if (S.dread > 0.6) noise.buzz(14); } return S.dread * (0.35 + 0.65 * Math.exp(-5 * S.heart));
 }
 /** said once on the way: half of it is done, the pot is getting cold, here comes something */
