@@ -60,7 +60,7 @@ const STORY = [
       { len: 58, turn: 30, half: 7.8, run: 1.6, edge: 'reed', name: 'boats', things: [{ k: 'boat', at: 11, dir: 1, v: 3.2, every: 5.8, len: 4.6 }, { k: 'boat', at: 28, dir: -1, v: 3.9, every: 5.1, len: 4.6, at0: 1 }, { k: 'boat', at: 45, dir: 1, v: 4.4, every: 4.9, len: 4.6, at0: 2.4 }], thorns: [[13, 26, 1], [30, 43, -1]], beans: [[2, 52]] },
       { len: 24, turn: -4, half: 7.2, run: 0.9, edge: 'reed', save: 3, name: 'save3' },
       { len: 62, turn: -40, half: 6.4, run: 2, edge: 'reed', name: 'hunt', hunt: { kind: 'cutter', at: 1, len: 58, v: 4.6, gap: 13 }, things: [burr(18, 2.5), burr(34, -2.5), burr(50, 2.5)], beans: [[6, 58]] },
-      { len: 76, turn: -128, half: 8, run: 2, edge: 'reed', name: 'maze', things: [...hedge(10, -8, 12, 1.5, { dry: [6] }), ...hedge(26, 8, 28, -1.6, { dry: [5, 6] }), ...hedge(43, -8, 45, 1.8, { dry: [5, 6] }), ...hedge(60, 8, 62, -1.8, { dry: [5, 6] }), burr(36, 0.4), { k: 'whirl', at: 52, d: -4.4, r: 4.4, v: -2.2 }], beans: [[4, 70]] },
+      { len: 76, turn: -128, half: 8, run: 2, edge: 'reed', name: 'maze', things: [...hedge(10, -8, 12, 1.5, { dry: [6] }), ...hedge(26, 8, 28, -1.6, { dry: [5, 6] }), ...hedge(43, -8, 45, 1.8, { dry: [5, 6] }), ...hedge(60, 8, 62, -1.8, { dry: [5, 6] }), burr(35.2, 3.6), { k: 'whirl', at: 52, d: -4.4, r: 4.4, v: -2.2 }], beans: [[4, 70]] },
       { len: 24, turn: 20, half: 7.2, run: 0.9, edge: 'reed', save: 4, name: 'save4' },
       { len: 52, turn: 42, half: 5.8, run: 3.5, edge: 'reed', name: 'ducks', things: [{ k: 'duck', at: 6, d: 3, n: 2 }, { k: 'duck', at: 16, d: -3, n: 2 }, stake(14, -3.5), stake(26, 3.5), stake(38, -3.4), stake(48, 3.6)], beans: [[6, 48]] },
       { len: 26, turn: 26, half: 8, run: 1.2, edge: 'reed', name: 'home' },
