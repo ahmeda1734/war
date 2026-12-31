@@ -129,7 +129,7 @@ export class Run {
   shielded() { return this.p.some((p) => p.animal === 'sheep' && p.on > 0); }
   #spill(n, by, why) {
     if (n <= 0 || this.chapter.pool || this.p.some((p) => p.animal === 'cat' && p.on > 0 && p.mode === 'sit') || (this.shielded() && !['spin', 'water', 'eat', 'fine', 'wreck'].includes(why))) return;
-    n = Math.min(n, this.amount); this.amount -= n; if (by) by.stats.spilled += n; this.lost = (this.lost ?? 0) + n;
+    if (why === 'shock' || why === 'spin') n *= (this.chapter.rough ?? 1) * (this.leader >= 0 ? POT.led : POT.crew[this.p.length] ?? 1); n = Math.min(n, this.amount); this.amount -= n; if (by) by.stats.spilled += n; this.lost = (this.lost ?? 0) + n;
     if (this.rested.spill <= 0 && this.lost > 0.012) { this.tell('spill', { n: +this.lost.toFixed(3), w: why, s: by?.i }); this.lost = 0; this.rested.spill = 0.35; }
   }
   /** a knock spills; many small ones right after it (squeezed against a bank) count as one */

@@ -15,7 +15,7 @@ function hedge(at0, d0, at1, d1, { r = 1.05, dry = [], weak = false } = {}) {
 
 const STORY = [
   {
-    id: 1, name: 'استلام الجدر', warm: 300, look: 'morning',
+    id: 1, name: 'استلام الجدر', warm: 300, rough: 1.9, look: 'morning', // rough: how much a knock spills here
     course: [
       { len: 24, half: 7, run: 0.7, name: 'jetty' },
       { len: 42, turn: 80, half: 6.5, run: 1.6, name: 'bend' },
@@ -24,10 +24,10 @@ const STORY = [
       { len: 14, fall: 1.1, half: 6.8, run: 2.4, bank: 'quay', name: 'weir' },
       { len: 48, turn: 4, half: 6.8, run: 1.7, name: 'wheel', things: [{ k: 'wheel', at: 26, R: 9.4, up: 8, n: 5, v: 0.26 }] },
       { len: 26, turn: 42, half: 7.8, run: 0.9, save: 1, name: 'save1' },
-      { len: 52, turn: 104, half: 7.4, run: 1.4, name: 'herd', things: [{ k: 'herd', at: 16, dir: 1, v: 1.7, row: [0, 2.5, 9.6, 12.1, 14.6], rest: 3.2 }, { k: 'herd', at: 36, dir: -1, v: 2, row: [0, 2.5, 5, 12.4], rest: 3, at0: 4 }] },
+      { len: 52, turn: 104, half: 7.4, run: 1.4, name: 'herd', things: [{ k: 'herd', at: 16, dir: 1, v: 2, row: [0, 2.5, 9.6, 12.1, 14.6], rest: 2.8 }, { k: 'herd', at: 36, dir: -1, v: 2.4, row: [0, 2.5, 5, 12.4], rest: 2.6, at0: 4 }] },
       { len: 46, half: 5.8, run: 1.5, bank: 'quay', name: 'check', things: [{ k: 'wall', at: 10, d: -5.4, w: 1.9 }, { k: 'wall', at: 20, d: 5.4, w: 1.9 }, { k: 'boom', at: 33, zone: 9 }] },
-      { len: 44, turn: -138, half: 4.9, run: 2.4, bank: 'quay', name: 'twist', things: [stake(10, 4.2), stake(16, 4.3), stake(22, 4.3), stake(28, 4.2)] },
-      { len: 34, turn: 62, half: 4.9, run: 2.5, bank: 'quay', name: 'twist2', things: [stake(10, -4.2), stake(16, -4.3), stake(22, -4.2)] },
+      { len: 44, turn: -138, half: 4.9, run: 2.4, bank: 'quay', name: 'twist', things: [stake(10, 3.7), stake(17, 3.6), stake(24, 3.6), stake(31, 3.8)] },
+      { len: 34, turn: 62, half: 4.9, run: 2.5, bank: 'quay', name: 'twist2', things: [stake(9, -3.7), stake(16, -3.6), stake(23, -3.7)] },
       { len: 26, turn: -34, half: 7.6, run: 0.9, save: 2, name: 'save2' },
       { len: 60, turn: -30, half: 6.8, run: 1.9, name: 'wheels', things: [{ k: 'wheel', at: 18, R: 9.4, up: 8, n: 6, v: 0.32 }, { k: 'wheel', at: 45, R: 9.4, up: 8, n: 6, v: -0.36, at0: 1.4 }] },
       { len: 62, turn: 138, half: 5.8, run: 6.4, drop: 7, bank: 'boulder', name: 'slide', things: [rock(16, -2.9, 1.3), rock(29, 2.7, 1.3), rock(42, -2.2, 1.2), rock(52, 3.4, 1.1)] },
@@ -36,7 +36,7 @@ const STORY = [
     trails: [[8, 40], [62, 108], [150, 158], [190, 232], [262, 292], [312, 330], [346, 368], [388, 418], [470, 500], [518, 560]],
   },
   {
-    id: 2, name: 'متاهة الگصب', warm: 330, look: 'marsh',
+    id: 2, name: 'متاهة الگصب', warm: 330, rough: 2.4, look: 'marsh',
     course: [
       { len: 22, half: 7, run: 0.8, edge: 'reed', name: 'gate' },
       { len: 34, turn: -84, half: 5.3, run: 1.5, edge: 'reed', name: 'lane', things: [...hedge(10, 5.2, 27, 5.2, { r: 0.9, dry: [2, 3, 4, 8, 9] })] },
@@ -45,19 +45,19 @@ const STORY = [
       { len: 60, turn: 4, half: 10.4, run: 1.4, edge: 'reed', name: 'fork', things: [{ k: 'isle', at: 11, len: 37, d0: -1.6, d1: -1.9, w: 2.7, look: 'reed' }, stake(20, -8.6), stake(27, -6.6), stake(35, -8.8), stake(42, -6.8), { k: 'whirl', at: 31, d: 5.8, r: 4.4, v: 2.3 }] },
       { len: 34, turn: -66, half: 6, run: 1.5, edge: 'reed', name: 'burst', things: [food(5, 0, 'lablabi'), ...hedge(24, -6, 24, 6, { r: 0.95, weak: true })] },
       { len: 26, turn: -46, half: 7.6, run: 0.9, edge: 'reed', save: 1, name: 'save1' },
-      { len: 56, turn: -52, half: 6.2, run: 1.9, edge: 'reed', name: 'nets', things: [{ k: 'net', at: 16, every: 5.2, down: 2.7 }, { k: 'net', at: 40, every: 4.4, down: 2.3, at0: 1.8 }] },
-      { len: 60, turn: 6, half: 7.2, run: 1.8, edge: 'mud', name: 'pumps', things: [{ k: 'pump', at: 15, d: -6.9, r: 11, v: 5.4, every: 6, on: 3.6 }, { k: 'pump', at: 42, d: 6.9, r: 11, v: 5.8, every: 5.4, on: 3.4, at0: 2 }, rock(29, 1.2, 1.2)] },
-      { len: 48, turn: 120, half: 10, run: 1.1, edge: 'reed', name: 'rotor', things: [{ k: 'rotor', at: 24, d: 0, len: 7.6, w: 1.5, v: 0.55 }] },
+      { len: 56, turn: -52, half: 6.2, run: 1.9, edge: 'reed', name: 'nets', things: [{ k: 'net', at: 16, every: 5, down: 2.8 }, { k: 'net', at: 40, every: 4.4, down: 2.6, at0: 1.8 }] },
+      { len: 60, turn: 6, half: 7.2, run: 1.8, edge: 'mud', name: 'pumps', things: [{ k: 'pump', at: 15, d: -6.9, r: 11, v: 6, every: 6, on: 3.8 }, { k: 'pump', at: 42, d: 6.9, r: 11, v: 6.4, every: 5.4, on: 3.6, at0: 2 }, rock(29, 1.4, 1.4)] },
+      { len: 48, turn: 120, half: 10, run: 1.1, edge: 'reed', name: 'rotor', things: [{ k: 'rotor', at: 24, d: 0, len: 7.9, w: 1.5, v: 0.7 }] },
       { len: 26, turn: 34, half: 7.4, run: 0.9, edge: 'reed', save: 2, name: 'save2' },
-      { len: 58, turn: -4, half: 8.6, run: 1.6, edge: 'reed', name: 'boats', things: [{ k: 'boat', at: 11, dir: 1, v: 3, every: 6.4, len: 4.6 }, { k: 'boat', at: 27, dir: -1, v: 3.6, every: 5.6, len: 4.6, at0: 1 }, { k: 'boat', at: 43, dir: 1, v: 4.2, every: 5.2, len: 4.6, at0: 2.4 }] },
-      { len: 76, turn: -148, half: 8, run: 2.1, edge: 'reed', name: 'maze', things: [...hedge(10, -8, 12, 1.2, { dry: [6] }), ...hedge(26, 8, 28, -1.2, { dry: [6] }), ...hedge(43, -8, 45, 1.4, { dry: [5, 6] }), ...hedge(60, 8, 62, -1.2, { dry: [6] }), { k: 'whirl', at: 52, d: -4.4, r: 4.4, v: -2.4 }] },
+      { len: 58, turn: -4, half: 8.6, run: 1.6, edge: 'reed', name: 'boats', things: [{ k: 'boat', at: 11, dir: 1, v: 3.2, every: 5.8, len: 4.6 }, { k: 'boat', at: 27, dir: -1, v: 3.9, every: 5.1, len: 4.6, at0: 1 }, { k: 'boat', at: 43, dir: 1, v: 4.6, every: 4.7, len: 4.6, at0: 2.4 }] },
+      { len: 76, turn: -148, half: 8, run: 2.1, edge: 'reed', name: 'maze', things: [...hedge(10, -8, 12, 1.5, { dry: [6] }), ...hedge(26, 8, 28, -1.6, { dry: [5, 6] }), ...hedge(43, -8, 45, 1.8, { dry: [5, 6] }), ...hedge(60, 8, 62, -1.8, { dry: [5, 6] }), { k: 'whirl', at: 52, d: -4.4, r: 4.4, v: -2.4 }] },
       { len: 50, turn: 42, half: 5.7, run: 3.6, edge: 'reed', name: 'ducks', things: [{ k: 'duck', at: 6, d: 3, n: 2 }, { k: 'duck', at: 16, d: -3, n: 2 }, stake(12, -3.6), stake(22, 3.6), stake(32, -3.5), stake(41, 3.6)] },
       { len: 26, turn: 26, half: 8, run: 1.2, edge: 'reed', name: 'home' },
     ],
     trails: [[8, 50], [62, 104], [126, 170], [190, 200], [252, 266], [282, 300], [320, 362], [416, 438], [462, 494], [518, 580], [594, 634]],
   },
   {
-    id: 3, name: 'الجسر المكسور', warm: 360, look: 'evening',
+    id: 3, name: 'الجسر المكسور', warm: 360, rough: 1.6, look: 'evening',
     course: [
       { len: 20, half: 6.8, run: 1, edge: 'stone', name: 'gorge' },
       { len: 54, turn: -78, half: 6.2, run: 5, drop: 5, edge: 'stone', name: 'rapids', things: [rock(12, 2.9, 1.3), rock(22, -2.8, 1.4), rock(33, 1.2, 1.2), rock(43, -3.4, 1.3)] },

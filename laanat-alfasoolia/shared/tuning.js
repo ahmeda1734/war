@@ -34,7 +34,9 @@ export const FART = {
 };
 /** somebody who plays alone with three friends made of code: pushes harder, and the friends keep that seat behind (they turn the raft back: this eagerly, this calmly) */
 export const SOLO = { strong: 1.45, keep: 3, calm: 1.7, most: 3.2 };
-export const POT = { spinSafe: 1.7, spinSpill: 0.055, dizzy: 2.2, shockSafe: 2, shockSpill: 0.034, bean: 0.0045, wreck: 0.08, again: 0.55, fine: 0.12 };
+export const POT = { spinSafe: 1.7, spinSpill: 0.055, dizzy: 2.2, shockSafe: 2, shockSpill: 0.034, bean: 0.0045, wreck: 0.08, again: 0.55, fine: 0.12,
+  crew: { 1: 0.28, 2: 0.54, 3: 0.75, 4: 1 }, led: 0.55 }; // fewer people, or one person with friends made of code: every knock costs less. A chapter's `rough` is the same for all
+
 export const AIR = { leak: 0.034, back: 0.14, pump: 0.3, mend: 1.15, reach: 0.34, low: 0.35 };
 export const FALL = { hit: 4.7, spin: 4.6, rest: 6, rope: 3.6, climb: 2.35, pull: 1.6, alone: 0.45, after: 3.4 };
 export const JUMP = { gravity: 9, lift: 9.3, ahead: 6.6, together: 0.42, time: 22, near: 2.4, far: 9 };
